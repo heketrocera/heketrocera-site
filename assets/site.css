@@ -1,47 +1,185 @@
-html {
+@font-face {
+  font-family: "WF Schelter Antiqua";
+  src: url("fonts/WFSchelterAntiqua.otf") format("opentype");
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Arnold Böcklin";
+  src: url("fonts/Bocklin.ttf") format("truetype");
+  font-display: swap;
+}
+
+:root {
   color-scheme: dark;
-  background: #111;
-  color: #f5f2e9;
+  --background: #000;
+  --foreground: #f5f2e9;
+  --gold: #ffd563;
+  --hover-gold: #fdb900;
+  --display-type: "WF Schelter Antiqua", Georgia, serif;
+  background: var(--background);
+  color: var(--foreground);
   font-family: system-ui, sans-serif;
   line-height: 1.6;
 }
 
 body {
-  max-width: 68rem;
-  margin: 0 auto;
-  padding: 1.5rem;
-}
-
-.site-header {
-  padding-bottom: 1rem;
-  border-bottom: 1px solid #555;
-}
-
-nav ul {
+  box-sizing: border-box;
   display: flex;
-  flex-wrap: wrap;
-  gap: .5rem 1.25rem;
-  padding: 0;
-  list-style: none;
+  flex-direction: column;
+  min-height: 100vh;
+  max-width: 77rem;
+  margin: 0 auto;
+  padding: clamp(1rem, 3vw, 2rem);
+}
+
+main {
+  flex: 1;
+  width: 100%;
+  max-width: 68rem;
+  margin-inline: auto;
 }
 
 a {
-  color: #ffe16c;
+  color: var(--gold);
   text-underline-offset: .2em;
 }
 
 a:focus-visible {
-  outline: 2px solid currentColor;
+  outline: 2px solid var(--gold);
   outline-offset: 4px;
-}
-
-.wordmark {
-  font-weight: 700;
 }
 
 .skip-link:not(:focus) {
   position: absolute;
   clip-path: inset(50%);
+}
+
+.site-header {
+  padding-bottom: clamp(1rem, 3vw, 2rem);
+}
+
+.site-banner {
+  display: block;
+  margin: 0 auto clamp(.75rem, 2vw, 1.5rem);
+}
+
+.site-banner img,
+.footer-banner img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.site-nav ul,
+.social-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.site-nav ul {
+  justify-content: center;
+  gap: .25rem .7rem;
+  font-family: var(--display-type);
+}
+
+.site-nav li {
+  display: flex;
+  align-items: center;
+}
+
+.site-nav li + li::before {
+  content: "";
+  flex: none;
+  width: .25rem;
+  height: .25rem;
+  margin-right: .7rem;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.site-nav a,
+.site-footer a {
+  color: var(--foreground);
+  text-decoration: none;
+}
+
+.site-nav a,
+.footer-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.5rem;
+}
+
+.site-nav a[aria-current="page"],
+.site-nav a:hover,
+.site-footer a:hover {
+  color: var(--hover-gold);
+}
+
+.site-nav a:hover,
+.social-links a:hover {
+  text-shadow: 0 0 .6rem #fff9, 0 0 1.2rem #adff2f99;
+}
+
+.site-footer {
+  margin-top: clamp(2.5rem, 6vw, 5rem);
+}
+
+.footer-banner {
+  display: grid;
+  grid-template-columns: minmax(0, 31fr) minmax(0, 59fr) minmax(0, 10fr);
+  gap: clamp(.5rem, 2vw, 1.5rem);
+  align-items: center;
+  font-family: var(--display-type);
+  color: var(--gold);
+}
+
+.footer-banner p {
+  margin: 0;
+  text-align: center;
+}
+
+.footer-banner .footer-bat-moth {
+  max-width: 5rem;
+  justify-self: end;
+}
+
+.footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .4rem 1rem;
+  margin-top: .65rem;
+  font-size: .8rem;
+}
+
+.footer-home img {
+  display: block;
+  object-fit: contain;
+}
+
+.social-links {
+  gap: .25rem;
+}
+
+.social-links a {
+  justify-content: center;
+  min-width: 2.75rem;
+  font: 1.5rem/1 "Arnold Böcklin", Georgia, serif;
+}
+
+.footer-email:hover {
+  text-decoration: underline;
+}
+
+.footer-links small {
+  font-size: inherit;
 }
 
 figure {
@@ -53,4 +191,28 @@ video {
   max-width: 100%;
   width: 48rem;
   height: auto;
+}
+
+@media (max-width: 36rem) {
+  .site-nav {
+    font-size: .95rem;
+  }
+
+  .footer-banner {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 3rem);
+  }
+
+  .footer-banner .footer-ornament {
+    grid-column: 1 / -1;
+    max-width: 23rem;
+    justify-self: center;
+  }
+
+  .footer-banner p {
+    justify-self: end;
+  }
+
+  .footer-links {
+    justify-content: center;
+  }
 }
