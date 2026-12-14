@@ -104,8 +104,15 @@ a:focus-visible {
 
 .site-nav a,
 .site-footer a {
-  color: var(--foreground);
   text-decoration: none;
+}
+
+.site-nav a {
+  color: var(--foreground);
+}
+
+.site-footer a {
+  color: inherit;
 }
 
 .site-nav a,
@@ -128,24 +135,25 @@ a:focus-visible {
 
 .site-footer {
   margin-top: clamp(2.5rem, 6vw, 5rem);
+  color: var(--gold);
 }
 
 .footer-banner {
   display: grid;
-  grid-template-columns: minmax(0, 31fr) minmax(0, 59fr) minmax(0, 10fr);
+  grid-template-columns: minmax(0, 32fr) minmax(0, 31fr) minmax(0, 31fr);
   gap: clamp(.5rem, 2vw, 1.5rem);
   align-items: center;
   font-family: var(--display-type);
-  color: var(--gold);
 }
 
 .footer-banner p {
   margin: 0;
-  text-align: center;
+  font-size: clamp(1.25rem, 2.2vw, 1.85rem);
+  line-height: 1.35;
 }
 
 .footer-banner .footer-bat-moth {
-  max-width: 5rem;
+  max-width: 22rem;
   justify-self: end;
 }
 
@@ -199,17 +207,13 @@ video {
   }
 
   .footer-banner {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 3rem);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 7.5rem);
   }
 
   .footer-banner .footer-ornament {
     grid-column: 1 / -1;
     max-width: 23rem;
     justify-self: center;
-  }
-
-  .footer-banner p {
-    justify-self: end;
   }
 
   .footer-links {
