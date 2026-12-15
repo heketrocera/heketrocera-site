@@ -220,3 +220,84 @@ video {
     justify-content: center;
   }
 }
+
+@font-face {
+  font-family: "WF Dahlia";
+  src: url("fonts/WFDahlia.otf") format("opentype");
+  font-display: swap;
+}
+
+iframe {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: clamp(24rem, 90vh, 56rem);
+  height: clamp(24rem, 90svh, 56rem);
+  border: 5px solid var(--hover-gold);
+  border-radius: 15px;
+  background: #111;
+}
+
+.cv-embed {
+  max-width: 61.25rem;
+  margin-inline: auto;
+}
+
+.embed-actions {
+  margin: 1rem 0 0;
+  text-align: center;
+}
+
+button,
+.button {
+  font-family: "WF Dahlia", Georgia, serif;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  gap: .35em;
+  padding: .55em 1em;
+  color: var(--gold);
+  background: #111;
+  border: 1px solid currentColor;
+  border-radius: .25rem;
+  text-decoration: none;
+}
+
+.button:hover {
+  color: var(--background);
+  background: var(--gold);
+  border-color: var(--gold);
+}
+
+.adventure {
+  max-width: 46rem;
+}
+
+.story {
+  font: clamp(1.1rem, 2vw, 1.35rem)/1.65 var(--display-type);
+}
+
+.adventure-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .75rem 1rem;
+  margin: 1.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .story-word {
+    animation: reveal-story-word 500ms ease-out backwards;
+    animation-delay: var(--word-delay);
+  }
+}
+
+@keyframes reveal-story-word {
+  from {
+    opacity: 0;
+  }
+}
