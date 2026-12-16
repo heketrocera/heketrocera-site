@@ -3,9 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Rats | Heketrocera</title>
+  <title>Rats | K.A.F.K.A-TRON</title>
   <link rel="stylesheet" href="../../assets/site.css">
   <link rel="icon" type="image/png" href="../../assets/images/HeketroceraFavicon.png">
+  <link rel="stylesheet" href="../../assets/adventure.css">
+  <script src="../../assets/story-reveal.js" defer></script>
+  <script src="../../assets/visual-loops.js" defer></script>
+  <script src="../../assets/adventure-audio.js" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -26,12 +30,43 @@
       </ul>
     </nav>
   </header>
-  <main id="main">
+  <main id="main" class="adventure-page adventure-page--animal">
+    <div class="adventure-audio" data-adventure-audio>
+      <audio controls preload="none" loop aria-label="Scene audio"
+        src="../../assets/sounds/rats.mp3"></audio>
+      <div class="adventure-audio-panel" hidden>
+        <button class="button adventure-audio-toggle" type="button" aria-label="Play scene audio">Play</button>
+        <div class="adventure-audio-signal">
+          <canvas width="500" height="56" aria-hidden="true"></canvas>
+          <input class="adventure-audio-position" type="range" min="0" max="1" value="0" step="any" aria-label="Audio position" disabled>
+        </div>
+        <span class="adventure-audio-time">0:00</span>
+        <p class="adventure-audio-error" role="status"></p>
+      </div>
+    </div>
     <h1>Rats</h1>
-    <p>Scene text and media will be added during the migration.</p>
-    <ul aria-label="Adventure links">
-      <li><a href="../felice/">Felice’s Engagement</a></li>
-    </ul>
+    <div class="adventure-animal-story">
+    <video class="adventure-animal-video" data-visual-loop width="1024" height="824" muted loop playsinline preload="none" aria-hidden="true">
+      <source src="https://heketrocera.co.uk/wp-content/uploads/2024/05/Ratsblackborder_1.mp4" type="video/mp4">
+    </video>
+    <div class="story" data-story-reveal>
+      <p>You traverse the concrete streets, your acceptance of Musil’s offer clutched in your hand. Others scurry past you, scattering dust in their wake. Employees call the corporate open-space office their home, often referred to as &quot;office rats&quot; for reasons beyond mere linguistic eccentricity. The parallels between the human workers and the rodents become apparent as you observe the peculiar behaviours that characterise both. The office rats, much like their rodent counterparts, seem reluctant to venture beyond the confines of their metropolis, navigating the labyrinthine Blanka tunnel complex like seasoned explorers. Their nests, warm and cosy, are perched on the highest floors, far from the grimy depths below. Witnessing them crawl through the tubes of the metro and elevators, you realise the extent of their agility and knack for navigating the intricate network of the city. The office rats exhibit a certain intelligence, yet their wanderings within the office labyrinth suggest a struggle to find purpose within their confined world. The office nests, filled with a mix of papers and mysterious substances, hint at the complexities of their existence. Obstacles imposed by unseen forces above them form an elaborate prison of nobody’s making. Experimentation and manipulation are part of the daily grind.</p>
+      <p>It becomes evident that, much like their rodent counterparts, these office rats endure suffering in their labyrinthine workplace. The allure of assembling in packs, driven by a common motivation for food and a breeding instinct expressed during Christmas parties, keeps them tethered to their corporate colonies. Amidst the kitchen gatherings, where the rats congregate around a refrigerator stocked with perfectly packaged soylent greens, you sense an unspoken camaraderie among them. Packs ranging from 20 to 60 individuals coexist in a confined space, navigating their shared territory without resorting to biting each other. A realisation strikes – the office rats are creatures with a purpose, intelligent and quick to learn, yet undeniably trapped within the constraints of their own labyrinth. You, too, feel the weight of responsibilities, much like a creature turning a machine, aware that tomorrow will dawn with the obligation to be alert, adaptable, and sociable. If there is such a thing as the soul, then surely they must know. “Od přírody jsme pohyblivými tvory a ne kancelářskými krysami.” &quot;By nature, we are mobile creatures and not office rats.&quot;</p>
+      <p>In this world, rules are followed without question, for they are the fabric that prevents the cannibalization of the colony. An innate sense of spite for an irreparably futile existence fuels your dreams of overcoming these senseless structures, but if the foundations were to crumble, would your brethren eat each other alive?</p>
+    </div>
+    </div>
+    <div class="adventure-extras">
+    <figure class="adventure-newspaper">
+      <a href="https://heketrocera.co.uk/wp-content/uploads/2024/01/ratsconfinedpages.png"><img src="https://heketrocera.co.uk/wp-content/uploads/2024/01/ratsconfinedpages-2048x1499.png" srcset="https://heketrocera.co.uk/wp-content/uploads/2024/01/ratsconfinedpages-300x220.png 300w, https://heketrocera.co.uk/wp-content/uploads/2024/01/ratsconfinedpages-1024x750.png 1024w, https://heketrocera.co.uk/wp-content/uploads/2024/01/ratsconfinedpages-768x562.png 768w, https://heketrocera.co.uk/wp-content/uploads/2024/01/ratsconfinedpages-1536x1124.png 1536w, https://heketrocera.co.uk/wp-content/uploads/2024/01/ratsconfinedpages-2048x1499.png 2048w" sizes="(max-width: 77rem) 94vw, 74rem" width="7796" height="5707" loading="lazy" alt="Rats: Confined newspaper spread"></a>
+    </figure>
+    <video data-visual-loop width="1024" height="1024" muted loop playsinline preload="none" aria-hidden="true">
+      <source src="https://heketrocera.co.uk/wp-content/uploads/2024/05/Tunnelblackborder_1-1.mp4" type="video/mp4">
+    </video>
+    </div>
+    <a class="adventure-continuation adventure-continuation--felice" href="../felice/">
+      <img src="../../assets/images/kafka-felice.webp" alt="" loading="lazy">
+      <span>Felice’s Engagement</span>
+    </a>
   </main>
   <footer class="site-footer">
     <div class="footer-banner">

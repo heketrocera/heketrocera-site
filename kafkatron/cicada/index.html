@@ -3,9 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Cicada | Heketrocera</title>
+  <title>Cicada | K.A.F.K.A-TRON</title>
   <link rel="stylesheet" href="../../assets/site.css">
   <link rel="icon" type="image/png" href="../../assets/images/HeketroceraFavicon.png">
+  <link rel="stylesheet" href="../../assets/adventure.css">
+  <script src="../../assets/story-reveal.js" defer></script>
+  <script src="../../assets/visual-loops.js" defer></script>
+  <script src="../../assets/adventure-audio.js" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -26,12 +30,71 @@
       </ul>
     </nav>
   </header>
-  <main id="main">
+  <main id="main" class="adventure-page adventure-page--animal">
+    <div class="adventure-audio" data-adventure-audio>
+      <audio controls preload="none" loop aria-label="Scene audio"
+        src="../../assets/sounds/cicada.mp3"></audio>
+      <div class="adventure-audio-panel" hidden>
+        <button class="button adventure-audio-toggle" type="button" aria-label="Play scene audio">Play</button>
+        <div class="adventure-audio-signal">
+          <canvas width="500" height="56" aria-hidden="true"></canvas>
+          <input class="adventure-audio-position" type="range" min="0" max="1" value="0" step="any" aria-label="Audio position" disabled>
+        </div>
+        <span class="adventure-audio-time">0:00</span>
+        <p class="adventure-audio-error" role="status"></p>
+      </div>
+    </div>
     <h1>Cicada</h1>
-    <p>Scene text and media will be added during the migration.</p>
-    <ul aria-label="Adventure links">
-      <li><a href="../felice/">Felice’s Engagement</a></li>
-    </ul>
+    <div class="adventure-animal-story">
+    <video class="adventure-animal-video" data-visual-loop width="1024" height="768" muted loop playsinline preload="none" aria-hidden="true">
+      <source src="https://heketrocera.co.uk/wp-content/uploads/2024/04/CICADAblackborder.mp4" type="video/mp4">
+    </video>
+    <div class="story" data-story-reveal>
+      <p>In the shadowed corners of your artistic sanctuary, a peculiar fate unfolds as you tear the proposal in two. Threads woven by your steadfast reluctance to yield your creative principles. The spectre of inevitable invisibility and rejection lurks in the recesses of your mind, a phantom that haunts the corridors of your existence. Within the cocoon of your mental carapace, your innate creative drive persists, guarded at all costs.</p>
+      <p>When questioned about the price you&#x27;re willing to pay, your answer echoes with unwavering resolve: everything. The carbon molecules within you fracture, folding into themselves repeatedly. The pointless animus of the mortal realm begins to wane, replaced by a new mantra echoing from the depths of your soul. A newfound apatheia promises a refuge, a sanctuary where your purpose may flourish.</p>
+      <p>Can you truly reject the unsolicited dictates of human society, seeking meaning, beauty, and immortality? Yet, the weight of solitude looms, the knowledge that this inconceivable life must be embraced alone. Seventeen long years of banishment to the chthonic underworld await, the price for the gift of profound insight.</p>
+      <p>Emerging from this chrysalis, a vociferous prophecy may accompany you – a sage, a genius, a hermit. Will they call you these names, and will it matter if you won&#x27;t be alive to hear their echoes?</p>
+      <p>In this contemplative journey, cicadas, like stars fallen in the dew, play a poignant refrain. Their singing cauldron bubbles with the essence of your childhood and youth, and their distant steam rains upon your verses, imbuing them with the days and nights of yearning. Cicadas once yearned only for love, but that yearning has transformed and solidified through the years. As you stumble and sing, lamenting the presence of death, you ponder whether it is still here, whether it ever truly departs.</p>
+      <p>In the symphony of cicadas, as you grapple with the worthiness of your sacrifice, a timeless question lingers: does it feel worthwhile when others recoil in reverence, a spectacle you won&#x27;t be alive to witness? In the delicate dance between creation and isolation, the words of a poet, a sage, a recluse resonate like the cicadas&#x27; song, a melancholic echo that defies the boundaries of time and mortality.</p>
+    </div>
+    </div>
+    <div class="adventure-extras">
+    <figure class="adventure-newspaper">
+      <a href="https://heketrocera.co.uk/wp-content/uploads/2024/01/Censorship_Dissent2page.png"><img src="https://heketrocera.co.uk/wp-content/uploads/2024/01/Censorship_Dissent2page-2048x1496.png" srcset="https://heketrocera.co.uk/wp-content/uploads/2024/01/Censorship_Dissent2page-300x219.png 300w, https://heketrocera.co.uk/wp-content/uploads/2024/01/Censorship_Dissent2page-1024x748.png 1024w, https://heketrocera.co.uk/wp-content/uploads/2024/01/Censorship_Dissent2page-768x561.png 768w, https://heketrocera.co.uk/wp-content/uploads/2024/01/Censorship_Dissent2page-1536x1122.png 1536w, https://heketrocera.co.uk/wp-content/uploads/2024/01/Censorship_Dissent2page-2048x1496.png 2048w" sizes="(max-width: 77rem) 94vw, 74rem" width="7813" height="5707" loading="lazy" alt="Censorship and Dissent newspaper spread"></a>
+    </figure>
+    <details class="adventure-transcript">
+      <summary>Read the newspaper text</summary>
+      <p>CYNOSURE NEWS</p>
+      <p>Censorship and Dissent</p>
+      <p>The XX Congress of the Communist Party of the Soviet Union (CPSU) is the 20th Congress held in 1956. This congress is particularly notable for the secret speech delivered by Soviet leader Nikita Khrushchev on February 25, 1956. In this speech, titled “On the Cult of Personality and Its Consequences,” Khrushchev openly criticized the policies and cult of personality surrounding Joseph Stalin, who had been the leader of the Soviet Union until his death in 1953.</p>
+      <p>Khrushchev’s speech marked a significant moment in Soviet history as it acknowledged and condemned Stalin’s excesses, including mass purges, political repression, and violations of human rights. The revelations in the speech had profound effects both within the Soviet Union and internationally. It led to a process of de-Stalinisation, during which Stalin’s personality cult was dismantled, and some of his policies were revised.</p>
+      <p>The XX Congress is often seen as a pivotal event that contributed to shifts in the Soviet political landscape, influencing subsequent political developments and intellectual debates within the Eastern Bloc countries, including Czechoslovakia. The speech had a considerable impact on intellectuals and party members who began to question and criticize the rigid Stalinist model, leading to discussions about political and cultural reforms.</p>
+      <p>In January 1981, the Italian Communist Party’s publishing house released a book featuring interviews with Eduard Goldstücker, conducted by Franco Bertone. Goldstücker, who began writing essays in the 1930s, faced political challenges in Czechoslovakia. In 1964, his essay on Franz Kafka had a notable impact in a cultural and political climate marked by antisemitism. Goldstücker became a member of the Communist Party’s Central Committee but was forced to emigrate in 1968, later losing his nationality in 1974. The text includes translated excerpts from Chapter VI of Goldstücker’s interviews, focusing on the political and cultural atmosphere in Prague. It critiques those who simplify Czechoslovakia’s historical process to 1968 and Soviet intervention. The narrative delves into the aftermath of the XX Congress of the CPSU in 1956, where Czechoslovak intellectuals questioned the applicability of the Stalinist model. The text highlights the struggles of intellectuals like Karel Kosík and Ivan Sviták, who faced punishment for expressing dissent. The text mentions the Writers’ Congress, where poets Jaroslav Seifert and Frantisek Hrubín criticized the oppressive regime. It describes Goldstücker’s role in organizing an international conference on Kafka in 1962 and the subsequent discussions on censorship. A significant episode involves a speech by Frantisek Hrubín, where he addressed the oppressive regime. The Writers’ Congress officially demanded the introduction of censorship, aiming to bring transparency to the existing but officially unrecognised censorship. Alfred Kurella from East Germany criticized the international Kafka conference, labeling Kafka as a decadent writer. The conference participants, however, contested this view, emphasizing the continued relevance of alienation in the transition from capitalism to socialism.</p>
+      <p>The text concludes with an episode involving Ilya Ehrenburg’s visit to Prague, where he expressed surprise at Kafka’s works published in Russian for Bulgarian readers. It hints at the repercussions of the Kafka conference and alludes to the second phase beginning after the Soviet invasion of Czechoslovakia.</p>
+      <p>Photograph of Eduard Goldstücker during a conference in 1968.</p>
+      <p>Lyrical Contemplations</p>
+      <p>In the illustrious pursuit of poetic expression, the enigmatic realm of Cicadas has beckoned the minds of profound thinkers across centuries, transcending cultural landscapes and poetic traditions. This symphony of reflections encompasses the contemplative essence found in the timeless hum of the Cicadas.</p>
+      <p>A departure from the celebrated Muses and Sirens of Greek lore, Plato unfolds a mythic allegory in his Phaedrus, wherein the ethereal voices of Cicadas take center stage. In this philosophical journey, Cicadas engage in a melodic dialogue, blurring boundaries between divine song and earthly cacophony. Through this fanciful narrative, Plato elucidates the liminality of sound—a spectral bridge between the corporeal and the immaterial, echoing the enigmatic essence of the voice.</p>
+      <p>A noteworthy contribution emerges from late 1500s to the early 1600s in Japan. In a portion of the poetry anthology titled “Shinsen Roeishu,” curated by the esteemed Konoe Nobutada, cicadas take center stage, adding a unique resonance to the cultural and poetic landscape of the time.</p>
+      <p>The verses within “Shinsen Roeishu” unveil the delicate dance between words and nature, capturing the ephemeral essence of cicadas in the poetic consciousness. As poets explore the intricate nuances of life, love, and transience, the cicada emerges as a poignant symbol, weaving its song into the verses penned by Konoe Nobutada and fellow wordsmiths of the period. Fast forward to the 20th century, and a luminary in Czech literature, with notable work published amidst the tumultuous backdrop of 1940s Czechoslovakia, ventures into the lyrical and contemplative. The titular poem unfurls a rich tapestry of metaphors, casting the Cicadas as symbols of transience amidst the ephemeral nature of life. These verses delve into themes of love, loss, and the profound interconnectedness of human existence with the natural world. Through the lens of Cicadas, readers are invited to reflect upon the delicate dance between impermanence and the inexorable passage of time.</p>
+      <p>The echo of Cicadas resonates across the annals of literature, intertwining with disquieting verses that conjure visceral imagery. Nestled within an infamous collection, a vivid exploration of decay and beauty entwined invites contemplation. These audacious verses, facing societal censure in 19th-century France, endure as a testament to the exploration of the macabre.</p>
+      <p>As the 19th-century unfolds, a symbiotic encounter between audacious verses and the inherent symbolism of Cicadas materializes. In this collaborative odyssey, the Cicada emerges once again as a potent symbol in the visual lexicon curated by artists. The Cicada, with its unusual life cycle and metaphorical resonance, becomes a muse for visual interpretations and lyrical contemplations. Dead flowers, extinguished candles, and precariously placed objects coalesce in a visual symphony mirroring the transient nature of life. In the labyrinth of literary history, an encounter with Cicadas by Dominique Hecq adds psychoanalytical depth to the ongoing conversation. Drawing inspiration from invocatory drives, a collaborative sound and poetry artwork embarks on a journey titled “Thirst.” The Cicada’s song becomes a poignant motif, symbolizing not only the struggle for life but also the paradoxical intersection of surface relations and their deeper psychological implications. A conceptual framework, rooted in the scopic and invocatory drives, provides a lens to unravel the complexities of auditory reception and the subtle dance between the symbolic and the real.</p>
+      <p>As the Cicada’s song persists through the corridors of literary epochs, each encounter leaves an indelible mark on the poetic landscape. From philosophical musings to lyrical contemplations, audacious verses, visual reinterpretations, and psychoanalytical explorations, the Cicada becomes a timeless muse. A creature that transcends its entomological existence to embody the ephemeral symphony of life and art. In the grand tapestry of literary evolution, the Cicadas continue to hum, inviting poets, artists, and thinkers to join in the eternal dance of creation and reflection.</p>
+      <p>An image showing A portion from Poetry Anthology Shinsen Roeishu</p>
+      <p>The cover of Charles Baudelaire’s Fleurs du Mal</p>
+    </details>
+    <video data-visual-loop width="1024" height="768" muted loop playsinline preload="none" aria-hidden="true">
+      <source src="https://heketrocera.co.uk/wp-content/uploads/2024/04/Lessons-in-Hysteresis.mp4" type="video/mp4">
+    </video>
+    <video data-visual-loop width="1024" height="768" muted loop playsinline preload="none" aria-hidden="true">
+      <source src="https://heketrocera.co.uk/wp-content/uploads/2024/01/cicadaHrubin-1.mp4" type="video/mp4">
+    </video>
+    </div>
+    <a class="adventure-continuation adventure-continuation--felice" href="../felice/">
+      <img src="../../assets/images/kafka-felice.webp" alt="" loading="lazy">
+      <span>Felice’s Engagement</span>
+    </a>
+    <p>This is mostly a work of fiction. Names, characters, places, and incidents either are the product of the author’s imagination or are used mostly fictitiously. Any resemblance to actual persons, living or dead, events, or locales is mostly incidental.</p>
   </main>
   <footer class="site-footer">
     <div class="footer-banner">

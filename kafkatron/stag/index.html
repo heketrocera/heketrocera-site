@@ -3,9 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Stag | Heketrocera</title>
+  <title>Stag | K.A.F.K.A-TRON</title>
   <link rel="stylesheet" href="../../assets/site.css">
   <link rel="icon" type="image/png" href="../../assets/images/HeketroceraFavicon.png">
+  <link rel="stylesheet" href="../../assets/adventure.css">
+  <script src="../../assets/story-reveal.js" defer></script>
+  <script src="../../assets/visual-loops.js" defer></script>
+  <script src="../../assets/adventure-audio.js" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -26,12 +30,45 @@
       </ul>
     </nav>
   </header>
-  <main id="main">
+  <main id="main" class="adventure-page adventure-page--animal">
+    <div class="adventure-audio" data-adventure-audio>
+      <audio controls preload="none" loop aria-label="Scene audio"
+        src="../../assets/sounds/stag.mp3"></audio>
+      <div class="adventure-audio-panel" hidden>
+        <button class="button adventure-audio-toggle" type="button" aria-label="Play scene audio">Play</button>
+        <div class="adventure-audio-signal">
+          <canvas width="500" height="56" aria-hidden="true"></canvas>
+          <input class="adventure-audio-position" type="range" min="0" max="1" value="0" step="any" aria-label="Audio position" disabled>
+        </div>
+        <span class="adventure-audio-time">0:00</span>
+        <p class="adventure-audio-error" role="status"></p>
+      </div>
+    </div>
     <h1>Stag</h1>
-    <p>Scene text and media will be added during the migration.</p>
-    <ul aria-label="Adventure links">
-      <li><a href="../">Return to the title screen</a></li>
-    </ul>
+    <div class="adventure-animal-story">
+    <video class="adventure-animal-video" data-visual-loop width="1024" height="824" muted loop playsinline preload="none" aria-hidden="true">
+      <source src="https://heketrocera.co.uk/wp-content/uploads/2024/05/Stagblackborder_1.mp4" type="video/mp4">
+    </video>
+    <div class="story" data-story-reveal>
+      <p>In a resolve as unyielding as the crags that envelop an unfamiliar homeland, thou embark upon a pilgrimage of spiritual revelation. Seeking solace in the wild, the hushed susurrus of rivers, and the whispering of leaves in the zephyr, thou discover sanctuary by the banks of the Sázava River, within a cavern nestled amidst hoary trees. Ere long, kindred spirits, drawn by the magnetism of thy essence, gather to form a modest fellowship—a clandestine fraternity of Bohemian scriveners and wanderers. Together, they envisage a realm where the Slavonic Rite, with its age-old supplications and sanctified hymns, shall flourish.</p>
+      <p>Yet, as destiny would decree, thy sojourn in the mortal realm meets an untimely demise. A cohort of Benedictines, articulating in the tongue of the German benedicts, seizes the opportunity, imposing their customs upon the woodland and its denizens. Their intent: to extinguish the radiant flame of Slavonic tradition, supplanting it with the frigid austerity of Latin. Under the shroud of night&#x27;s embrace, a spectral figure emerged from the veils between realms. With a voice resonating amidst the paths of the grove, the interlopers were banished from the woods. The forest reclaims its Slavonic heritage—a posthumous marvel, a spectral intervention in the affairs of mortals, reverberating through the scrolls of yore.</p>
+      <p>Legend hath it that in epochs of profound tranquillity, when the woods murmur of impending peril, a spectre transmutes into a regal stag, reclining upon the forest floor and bowing its head to the earth, leaving its antlers amid the foliage. A token that a once illustrious hermetic society of scribes had unearthed insights transcending ages, still concealed in obscurity to this day. The antlers become a treasured relic of solace. It is spoken that they possess mystical virtues—a conduit to the ethereal secrets of the hidden scribes.</p>
+    </div>
+    </div>
+    <div class="adventure-extras">
+    <video data-visual-loop width="4558" height="4558" muted loop playsinline preload="none" aria-hidden="true">
+      <source src="https://heketrocera.co.uk/wp-content/uploads/2024/05/SaintProcopius.mp4" type="video/mp4">
+    </video>
+    <blockquote class="adventure-poem">In the Bohemian Forest, my refuge lies,<br>Where whispers of faith reach the skies.<br>A recluse by choice, in solitude I thrive,<br>My life a testament, to keep faith alive.<br>In Sázava’s shade, I built my retreat,<br>A sanctuary sacred, where silence and peace meet.<br>My name echoes faintly through history’s scroll,<br>A hermit, a saint, do you know my soul?</blockquote>
+    <video data-visual-loop width="1040" height="1024" muted loop playsinline preload="none" aria-hidden="true">
+      <source src="https://heketrocera.co.uk/wp-content/uploads/2024/05/VAPORGRAM_VIDEO_1715783324218_2.mp4" type="video/mp4">
+    </video>
+    </div>
+    <a class="adventure-continuation adventure-continuation--restart" href="../">
+      <img src="../../assets/images/kafka-restart.webp" alt="" loading="lazy">
+      <span>Return to K.A.F.K.A-TRON</span>
+    </a>
+    <p>This is mostly a work of fiction. Names, characters, places, and incidents either are the product of the author’s imagination or are used mostly fictitiously. Any resemblance to actual persons, living or dead, events, or locales is mostly incidental.</p>
   </main>
   <footer class="site-footer">
     <div class="footer-banner">

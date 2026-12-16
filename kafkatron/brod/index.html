@@ -3,9 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Request to Brod | Heketrocera</title>
+  <title>Request to Brod | K.A.F.K.A-TRON</title>
   <link rel="stylesheet" href="../../assets/site.css">
   <link rel="icon" type="image/png" href="../../assets/images/HeketroceraFavicon.png">
+  <link rel="stylesheet" href="../../assets/adventure.css">
+  <script src="../../assets/story-reveal.js" defer></script>
+  <script src="../../assets/visual-loops.js" defer></script>
+  <script src="../../assets/adventure-audio.js" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -26,13 +30,36 @@
       </ul>
     </nav>
   </header>
-  <main id="main">
+  <main id="main" class="adventure-page adventure-page--scene">
+    <div class="adventure-audio" data-adventure-audio>
+      <audio controls preload="none" loop aria-label="Scene audio"
+        src="../../assets/sounds/brod.mp3"></audio>
+      <div class="adventure-audio-panel" hidden>
+        <button class="button adventure-audio-toggle" type="button" aria-label="Play scene audio">Play</button>
+        <div class="adventure-audio-signal">
+          <canvas width="500" height="56" aria-hidden="true"></canvas>
+          <input class="adventure-audio-position" type="range" min="0" max="1" value="0" step="any" aria-label="Audio position" disabled>
+        </div>
+        <span class="adventure-audio-time">0:00</span>
+        <p class="adventure-audio-error" role="status"></p>
+      </div>
+    </div>
+    <div class="adventure-scene">
+    <div class="adventure-scene-copy">
     <h1>Request to Brod</h1>
-    <p>Scene text and media will be added during the migration.</p>
-    <ul aria-label="Adventure links">
-      <li><a href="../stag/">Stag</a></li>
-      <li><a href="../reem/">Re’em</a></li>
+    <div class="story" data-story-reveal>
+      <p>In the quiet room of Hugo Hoffmann&#x27;s sanatorium just outside Vienna, you lay on a narrow bed, your breaths shallow and laboured. Tuberculosis has claimed your vitality almost entirely, but you are left with a fear more haunting than the coughs that echo through the sterile walls—the fear of death with unfinished tales. Your bony fingers clutch a quivering pen as you begin to write a letter to your dearest friend, Brod. The harsh scent of antiseptic lingers in the air, contrasting with the warmth of the fading sunlight seeping through the small window.</p>
+      <p>&quot;My dear Brod,&quot; the ink trembles on the page, &quot;as my final days approach, a spectre looms over me, whispering doubts about the legacy I leave behind. I find myself haunted by the fragments of stories that dance around my sickbed, incomplete and untamed.&quot; While Brod is your most trusted friend, do you truly wish for your legacy to be unleashed upon a world you will never see?</p>
+    </div>
+    <ul class="adventure-choices" aria-label="Choose an animal">
+      <li><a href="../stag/"><img src="../../assets/images/StagChoice.gif" width="1032" height="1085" alt="" loading="lazy"><span>Stag</span></a></li>
+      <li><a href="../reem/"><img src="../../assets/images/ReemChoice.gif" width="1032" height="1085" alt="" loading="lazy"><span>Re’em</span></a></li>
     </ul>
+    </div>
+    <video class="adventure-scene-video" data-visual-loop width="600" height="800" muted loop playsinline preload="none" aria-hidden="true">
+      <source src="https://heketrocera.co.uk/wp-content/uploads/2024/04/kafkatronOpenScen4.mp4" type="video/mp4">
+    </video>
+    </div>
   </main>
   <footer class="site-footer">
     <div class="footer-banner">

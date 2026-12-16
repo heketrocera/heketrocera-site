@@ -1,0 +1,277 @@
+.adventure-page {
+  --adventure-gap: clamp(1rem, 3vw, 2.5rem);
+  max-width: 74rem;
+  font-family: var(--display-type);
+  color: var(--gold);
+}
+
+.adventure-page h1,
+.adventure-continuation span {
+  margin: 0 0 .35em;
+  color: var(--hover-gold);
+  font: clamp(2rem, 5.5vw, 4rem)/1.05 var(--display-type);
+  overflow-wrap: anywhere;
+}
+
+.adventure-page .story {
+  font-size: clamp(1.15rem, 2vw, 1.45rem);
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+
+.adventure-page .story p:first-child {
+  margin-top: 0;
+}
+
+.adventure-scene {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 4fr);
+  gap: var(--adventure-gap);
+  align-items: start;
+}
+
+.adventure-scene-copy {
+  padding: clamp(1rem, 3vw, 2rem);
+  background:
+    linear-gradient(#0009, #000 92%),
+    url("images/kafka-scene.webp") center top / cover no-repeat;
+}
+
+.adventure-scene-copy .story {
+  text-align: center;
+}
+
+.adventure-page video {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.adventure-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(.65rem, 2vw, 1.25rem);
+  padding: 0;
+  margin: var(--adventure-gap) 0 0;
+  list-style: none;
+}
+
+.adventure-choices a {
+  display: block;
+  overflow: hidden;
+  border: 3px solid var(--hover-gold);
+  border-radius: clamp(.8rem, 3vw, 2.25rem);
+  background: #000;
+  text-align: center;
+  text-decoration: none;
+}
+
+.adventure-choices a:hover {
+  background: #171107;
+  box-shadow: 0 0 1rem #fdb90055;
+}
+
+.adventure-choices img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.adventure-choices span {
+  display: block;
+  padding: 0 .4em .65em;
+  font: clamp(1rem, 2.5vw, 1.55rem)/1.2 "WF Fafner", Georgia, serif;
+}
+
+.adventure-about-link {
+  margin-inline: clamp(1rem, 3vw, 2rem);
+}
+
+.adventure-animal-story {
+  display: flow-root;
+}
+
+.adventure-animal-story .adventure-animal-video {
+  float: right;
+  width: min(56%, 42rem);
+  margin: 0 0 .85rem var(--adventure-gap);
+}
+
+.adventure-extras {
+  display: grid;
+  gap: var(--adventure-gap);
+  margin-block: var(--adventure-gap);
+}
+
+.adventure-extras video {
+  max-width: 56rem;
+  margin-inline: auto;
+}
+
+.adventure-newspaper {
+  margin: 0;
+}
+
+.adventure-newspaper img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.adventure-transcript,
+.adventure-extra-copy,
+.adventure-poem {
+  width: min(100%, 48rem);
+  margin: 0 auto;
+  font-size: clamp(1.05rem, 1.6vw, 1.3rem);
+}
+
+.adventure-transcript summary {
+  cursor: pointer;
+}
+
+.adventure-poem {
+  text-align: center;
+}
+
+.adventure-extra-copy h2 {
+  margin-top: 0;
+}
+
+.adventure-extra-portrait {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.adventure-continuation {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  align-items: center;
+  margin-block: var(--adventure-gap);
+  background: #080604;
+}
+
+.adventure-continuation img {
+  grid-area: 1 / 1 / 2 / -1;
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.adventure-continuation span {
+  z-index: 1;
+  grid-area: 1 / 4 / 2 / 10;
+  margin: 0;
+  text-align: center;
+  text-decoration: underline;
+  text-decoration-thickness: .05em;
+  text-shadow: 0 .08em .3em #000;
+}
+
+.adventure-continuation--felice span {
+  grid-column: 2 / 7;
+}
+
+.adventure-continuation--restart {
+  max-width: 34rem;
+  margin-inline: auto;
+}
+
+.adventure-continuation--restart span {
+  grid-area: 2 / 1 / 3 / -1;
+  padding: .5em;
+  font-size: clamp(1.3rem, 3vw, 2rem);
+}
+
+.adventure-continuation:hover span {
+  color: var(--gold);
+}
+
+.adventure-audio {
+  margin-bottom: var(--adventure-gap);
+}
+
+.adventure-audio audio {
+  width: 100%;
+}
+
+.adventure-audio-panel[hidden] {
+  display: none;
+}
+
+.adventure-audio-panel {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: .4rem clamp(.5rem, 2vw, 1.35rem);
+  align-items: center;
+  padding: .7rem clamp(.7rem, 2vw, 1.35rem);
+  border: 1px solid #745023;
+  border-radius: .7rem;
+  background: #140f09;
+}
+
+.adventure-audio-toggle {
+  justify-content: center;
+  min-width: 4.5rem;
+  min-height: 2.75rem;
+  font-size: 1.12rem;
+  cursor: pointer;
+}
+
+.adventure-audio-signal canvas {
+  display: block;
+  width: 100%;
+  height: 2.5rem;
+  background: repeating-linear-gradient(90deg, #fdb90016 0 1px, transparent 1px 10%);
+}
+
+.adventure-audio-position {
+  display: block;
+  width: 100%;
+  margin: .2rem 0 0;
+  accent-color: var(--hover-gold);
+}
+
+.adventure-audio-time {
+  min-width: 3ch;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.adventure-audio-error {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.adventure-audio-error:empty {
+  display: none;
+}
+
+@media (max-width: 43rem) {
+  .adventure-scene {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .adventure-scene-copy {
+    display: contents;
+  }
+
+  .adventure-scene .adventure-scene-video {
+    grid-row: 2;
+    width: min(60%, 14rem);
+    justify-self: center;
+  }
+
+  .adventure-animal-story .adventure-animal-video {
+    float: none;
+    width: 100%;
+    margin: 0 0 1rem;
+  }
+
+  .adventure-continuation span {
+    grid-area: 2 / 1 / 3 / -1;
+    padding: .6em .35em;
+    font-size: clamp(1.4rem, 7vw, 2.25rem);
+  }
+}

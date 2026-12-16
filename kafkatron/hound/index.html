@@ -3,10 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Hound | Heketrocera</title>
+  <title>The Hound | K.A.F.K.A-TRON</title>
   <link rel="stylesheet" href="../../assets/site.css">
   <link rel="icon" type="image/png" href="../../assets/images/HeketroceraFavicon.png">
+  <link rel="stylesheet" href="../../assets/adventure.css">
   <script src="../../assets/story-reveal.js" defer></script>
+  <script src="../../assets/visual-loops.js" defer></script>
+  <script src="../../assets/adventure-audio.js" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -27,18 +30,65 @@
       </ul>
     </nav>
   </header>
-  <main id="main" class="adventure">
+  <main id="main" class="adventure-page adventure-page--animal">
+    <div class="adventure-audio" data-adventure-audio>
+      <audio controls preload="none" loop aria-label="Scene audio"
+        src="../../assets/sounds/hound.mp3"></audio>
+      <div class="adventure-audio-panel" hidden>
+        <button class="button adventure-audio-toggle" type="button" aria-label="Play scene audio">Play</button>
+        <div class="adventure-audio-signal">
+          <canvas width="500" height="56" aria-hidden="true"></canvas>
+          <input class="adventure-audio-position" type="range" min="0" max="1" value="0" step="any" aria-label="Audio position" disabled>
+        </div>
+        <span class="adventure-audio-time">0:00</span>
+        <p class="adventure-audio-error" role="status"></p>
+      </div>
+    </div>
     <h1>The Hound</h1>
+    <div class="adventure-animal-story">
+    <video class="adventure-animal-video" data-visual-loop width="1024" height="768" muted loop playsinline preload="none" aria-hidden="true">
+      <source src="https://heketrocera.co.uk/wp-content/uploads/2024/04/blackborderHound.mp4" type="video/mp4">
+    </video>
     <div class="story" data-story-reveal>
-      <p>In a serene village nestled amidst emerald fields and whispering forests, a farmer tended to his land with the help of his cherished hound. With his loyal heart and keen senses, the farmer’s faithful companion guided him through the trials of rural life. When vermin plagued Klaus's crops, threatening to devour his livelihood, he turned to Bruno and his fellow companions – a cunning cat named Fritz, a steadfast donkey named Otto, and a vigilant rooster named Hans – for aid. With unwavering devotion, Bruno led the charge, his sharp bark echoing through the fields as he drove the pests away.</p>
-      <p>At first, the animals dutifully obeyed Klaus's commands, using their unique talents to chase away the scurrying pests. Yet, as they delved deeper into the verdant fields, a stirring of empathy began to bloom within their hearts. Gazing into the eyes of the vermin, they saw not foes to be vanquished but creatures beset by hunger and need, much like themselves in times of hardship. Troubled by Klaus's relentless pursuit, the animals convened in secret, determined to find a gentler path.</p>
-      <p>With courage and resolve, they chose to defy Klaus's commands, embarking on a journey of compassion and understanding. Instead of hostility, they offered friendship and solace to the vermin, sharing their meagre provisions and forging an unlikely bond. Together, animals and vermin toiled side by side, devising ingenious solutions to safeguard the fields without resorting to violence. Their alliance blossomed amidst the rustling leaves and whispering winds, a testament to the power of empathy and cooperation.</p>
-      <p>Yet, their newfound harmony was soon threatened by Klaus's wrath, who saw their actions as a betrayal of his trust. Consumed by fury and desperation, he resolved to eradicate the vermin by any means necessary, heedless of the toll it would exact upon his loyal companions. In a heart-wrenching finale, Klaus unleashed a deadly poison upon the fields, endangering both vermin and animals alike. Faced with imminent peril, the brave companions stood united, rallying against the toxic tide to protect their fragile sanctuary.</p>
+      <p>In a serene village nestled amidst emerald fields and whispering forests, a farmer tended to his land with the help of his cherished hound. With his loyal heart and keen senses, the farmer’s faithful companion guided him through the trials of rural life. When vermin plagued Klaus&#x27;s crops, threatening to devour his livelihood, he turned to Bruno and his fellow companions – a cunning cat named Fritz, a steadfast donkey named Otto, and a vigilant rooster named Hans – for aid. With unwavering devotion, Bruno led the charge, his sharp bark echoing through the fields as he drove the pests away.</p>
+      <p>At first, the animals dutifully obeyed Klaus&#x27;s commands, using their unique talents to chase away the scurrying pests. Yet, as they delved deeper into the verdant fields, a stirring of empathy began to bloom within their hearts. Gazing into the eyes of the vermin, they saw not foes to be vanquished but creatures beset by hunger and need, much like themselves in times of hardship. Troubled by Klaus&#x27;s relentless pursuit, the animals convened in secret, determined to find a gentler path.</p>
+      <p>With courage and resolve, they chose to defy Klaus&#x27;s commands, embarking on a journey of compassion and understanding. Instead of hostility, they offered friendship and solace to the vermin, sharing their meagre provisions and forging an unlikely bond. Together, animals and vermin toiled side by side, devising ingenious solutions to safeguard the fields without resorting to violence. Their alliance blossomed amidst the rustling leaves and whispering winds, a testament to the power of empathy and cooperation.</p>
+      <p>Yet, their newfound harmony was soon threatened by Klaus&#x27;s wrath, who saw their actions as a betrayal of his trust. Consumed by fury and desperation, he resolved to eradicate the vermin by any means necessary, heedless of the toll it would exact upon his loyal companions. In a heart-wrenching finale, Klaus unleashed a deadly poison upon the fields, endangering both vermin and animals alike. Faced with imminent peril, the brave companions stood united, rallying against the toxic tide to protect their fragile sanctuary.</p>
       <p>Despite their valiant efforts, the poison claimed its victims, leaving behind a haunting silence where once there was life and laughter. As the sun set upon the desolate fields, Bruno lay still, his faithful heart stilled by the cruel hand of fate. And amidst the whispered winds and rustling leaves, a sombre truth took root – that even the strongest bonds can be shattered by the merciless grip of betrayal, leaving behind a legacy of sorrow and regret.</p>
     </div>
-    <ul class="adventure-links" aria-label="Adventure links">
-      <li><a class="button" href="../musil/">Musil’s Proposal</a></li>
-    </ul>
+    </div>
+    <div class="adventure-extras">
+    <figure class="adventure-newspaper">
+      <a href="https://heketrocera.co.uk/wp-content/uploads/2024/01/houndFromUngezieferToUntranslatable2pages-1.png"><img src="https://heketrocera.co.uk/wp-content/uploads/2024/01/houndFromUngezieferToUntranslatable2pages-1-2048x1499.png" srcset="https://heketrocera.co.uk/wp-content/uploads/2024/01/houndFromUngezieferToUntranslatable2pages-1-300x220.png 300w, https://heketrocera.co.uk/wp-content/uploads/2024/01/houndFromUngezieferToUntranslatable2pages-1-1024x750.png 1024w, https://heketrocera.co.uk/wp-content/uploads/2024/01/houndFromUngezieferToUntranslatable2pages-1-768x562.png 768w, https://heketrocera.co.uk/wp-content/uploads/2024/01/houndFromUngezieferToUntranslatable2pages-1-1536x1124.png 1536w, https://heketrocera.co.uk/wp-content/uploads/2024/01/houndFromUngezieferToUntranslatable2pages-1-2048x1499.png 2048w" sizes="(max-width: 77rem) 94vw, 74rem" width="7796" height="5707" loading="lazy" alt="From Ungeziefer to Untranslatable newspaper spread"></a>
+    </figure>
+    <details class="adventure-transcript">
+      <summary>Read the newspaper text</summary>
+      <p>CYNOSURE NEWS:</p>
+      <p>Franz Kafka’s profound exploration of existential themes in his works was not only reflected in the content of his writing but also in the very language he used. As a multilingual writer fluent in Czech, German, and Hebrew, Kafka was acutely aware of the nuances and limitations of language in conveying complex emotions and existential concepts.</p>
+      <p>In his seminal work, “The Metamorphosis,” Kafka grappled with the challenge of translating the untranslatable, particularly in the opening sentence: “As Gregor Samsa awoke one morning from uneasy dreams he found himself transformed in his bed into a gigantic insect.” Translators over the years have wrestled with capturing the essence of Kafka’s original German text, each offering nuanced interpretations that reflect their understanding of the author’s intent. Kafka’s mastery of the German language, shaped by his upbringing in Prague, a city where German was the language of the ruling class, imbued his writing with a unique poetic quality. “The Town Musicians of Bremen” resonated with Kafka’s themes of societal rejection and the quest for autonomy. The motley crew of animals, discarded and mistreated by their masters, embarked on a journey to Bremen in search of freedom and self-determination. Their encounter with the robbers, who recoiled from them like vermin, mirrored Kafka’s own experience of being ostracized and marginalized by society.</p>
+      <p>In both narratives, the protagonists confront the existential void that threatens to engulf them, whether through Gregor’s agonizing transformation or the animals’ quest for freedom. Yet, amidst the despair and alienation, there exists a glimmer of hope—a defiant refusal to surrender to the absurdity of existence. In the end, Gregor’s metamorphosis serves as a poignant reminder of the human condition, fraught with loneliness and longing for connection.</p>
+      <p>As the gas lamps flicker and the shadows lengthen, the tales of Kafka and the Town Musicians of Bremen linger in the collective consciousness, a testament to the enduring power of existential inquiry and the timeless quest for meaning in an indifferent universe.</p>
+      <p>Moreover, Kafka’s use of smaller discursive words, such as “doch” and “übrigens,” posed challenges for translators, as their inclusion in a sentence could completely alter its inflection. Translating Kafka’s diaries, for example, required careful consideration of these nuanced linguistic elements to preserve the elegance and momentum of his writing.</p>
+      <p>Yet, beyond the technical intricacies of language, Kafka’s writing was deeply influenced by his personal experiences and worldview. His upbringing in a predominantly German-speaking, anti-Semitic society, as well as his complex relationship with his father, shaped his existential outlook and thematic preoccupations. In understanding Kafka’s language, translators gain insight into the existential expression that permeates his works. By delving into the nuances of German syntax and vocabulary, as well as the cultural and historical context that informed Kafka’s writing, translators can strive to capture the essence of his existential inquiry and convey it to readers across languages and cultures.</p>
+      <p>The convergence of Franz Kafka’s literary vision with Odilon Redon’s enigmatic artwork, particularly “The Smiling Spider,” unveils a rich vein of thematic resonance and artistic inspiration. Kafka, the esteemed wordsmith renowned for his existential and absurdist narratives, and Redon, the celebrated Symbolist artist whose fantastical imagery enraptured audiences, inhabited distinct spheres of artistic endeavor, yet their creations echo with intriguing parallels in themes and motifs.</p>
+      <p>Redon’s “The Smiling Spider” exemplifies his fascination with the interplay between the natural and the fantastic, as well as his exploration of the subconscious and the unseen realms of the mind. The image of a smiling spider, with its uncanny blend of the familiar and the grotesque, embodies Redon’s Symbolist aesthetic, which drew inspiration from dreams, fantasies, and the mysteries of the natural world. This fusion of natural and fantastic elements, characteristic of Symbolism, mirrored Redon’s exploration of the invisible world of science, reflecting his interest in the evolutionary theories of Darwin and the early stages of psychiatry and dream research.</p>
+      <p>Similarly, in Kafka’s literary oeuvre, particularly in his seminal novella “The Metamorphosis,” themes of transformation, alienation, and existential dread coalesce to evoke an unsettling atmosphere. The protagonist, Gregor Samsa, undergoes a profound metamorphosis into a monstrous vermin, mirroring the surreal and disquieting imagery found in Redon’s art. Like “The Smiling Spider,” Kafka’s narrative blurs the boundaries between reality and imagination, inviting readers into a realm where the familiar is rendered strange and the mundane is tinged with a sense of unease.</p>
+      <p>In Kafka’s text, the passage describes Gregor’s physical and psychological transformation, highlighting the disintegration of his familial relationships and his increasing alienation from society. His neglect and degradation are depicted through vivid imagery, such as his room being used as a storage space and his body being covered in dirt and remnants of food. This deterioration of Gregor’s physical and mental state parallels the surreal and grotesque imagery found in Redon’s artwork, particularly “The Smiling Spider,” where the familiar is juxtaposed with the unsettling and the unknown.</p>
+      <p>Though Kafka and Redon may have never directly interacted, their respective explorations of the human psyche and the mysteries of existence resonate with one another, offering profound insights into the complexities of the human condition. Both artists plumb the depths of the darker recesses of the mind, grappling with themes of alienation, fear, and the subconscious with a poetic ambiguity and existential unease.</p>
+      <p>Franz Kafka’s profound exploration of existential themes in his works was not only reflected in the content of his writing but also in the very language he used. As a multilingual writer fluent in Czech, German, and Hebrew, Kafka was acutely aware of the nuances and limitations of language in conveying complex emotions and existential concepts.</p>
+      <p>In his seminal work, “The Metamorphosis,” Kafka grappled with the challenge of translating the untranslatable, particularly in the opening sentence: “As Gregor Samsa awoke one morning from uneasy dreams he found himself transformed in his bed into a gigantic insect.” Translators over the years have wrestled with capturing the essence of Kafka’s original German text, each offering nuanced interpretations that reflect their understanding of the author’s intent.</p>
+      <p>Kafka’s mastery of the German language, shaped by his upbringing in Prague, a city where German was the language of the ruling class, imbued his writing with a unique poetic quality. Despite his conflicted feelings towards the German language, which he felt hindered his ability to express certain emotions, Kafka’s deep appreciation for its literary richness and complexity influenced his own writing style.</p>
+      <p>The intricacies of German syntax, characterized by complex and intricately nested clauses, allowed Kafka to play with tone, irony, and suspense in his narratives. The deliberate arrangement of subject, object, and verb, often spread out within a sentence, added layers of meaning and depth to Kafka’s prose, inviting readers into a labyrinth of existential inquiry.</p>
+      <p>Moreover, Kafka’s use of smaller discursive words, such as “doch” and “übrigens,” posed challenges for translators, as their inclusion in a sentence could completely alter its inflection. Translating Kafka’s diaries, for example, required careful consideration of these nuanced linguistic elements to preserve the elegance and momentum of his writing.</p>
+      <p>Yet, beyond the technical intricacies of language, Kafka’s writing was deeply influenced by his personal experiences and worldview. His upbringing in a predominantly German-speaking, anti-Semitic society, as well as his complex relationship with his father, shaped his existential outlook and thematic preoccupations.</p>
+      <p>In understanding Kafka’s language, translators gain insight into the existential expression that permeates his works. By delving into the nuances of German syntax and vocabulary, as well as the cultural and historical context that informed Kafka’s writing, translators can strive to capture the essence of his existential inquiry and convey it to readers across languages and cultures.</p>
+      <p>The Bremen Town Musicians or in German ‘Die Bremer Stadtmusikanten’, a Grimm Bros. fairy tale. art by Alb. Rosenthal, Bremen’</p>
+    </details>
+    </div>
+    <a class="adventure-continuation adventure-continuation--musil" href="../musil/">
+      <img src="../../assets/images/kafka-musil.webp" alt="" loading="lazy">
+      <span>Musil’s Proposal</span>
+    </a>
   </main>
   <footer class="site-footer">
     <div class="footer-banner">

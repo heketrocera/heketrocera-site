@@ -3,9 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Re’em | Heketrocera</title>
+  <title>Re’em | K.A.F.K.A-TRON</title>
   <link rel="stylesheet" href="../../assets/site.css">
   <link rel="icon" type="image/png" href="../../assets/images/HeketroceraFavicon.png">
+  <link rel="stylesheet" href="../../assets/adventure.css">
+  <script src="../../assets/story-reveal.js" defer></script>
+  <script src="../../assets/visual-loops.js" defer></script>
+  <script src="../../assets/adventure-audio.js" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -26,12 +30,58 @@
       </ul>
     </nav>
   </header>
-  <main id="main">
+  <main id="main" class="adventure-page adventure-page--animal">
+    <div class="adventure-audio" data-adventure-audio>
+      <audio controls preload="none" aria-label="Scene audio"
+        src="../../assets/sounds/reem.mp3"></audio>
+      <div class="adventure-audio-panel" hidden>
+        <button class="button adventure-audio-toggle" type="button" aria-label="Play scene audio">Play</button>
+        <div class="adventure-audio-signal">
+          <canvas width="500" height="56" aria-hidden="true"></canvas>
+          <input class="adventure-audio-position" type="range" min="0" max="1" value="0" step="any" aria-label="Audio position" disabled>
+        </div>
+        <span class="adventure-audio-time">0:00</span>
+        <p class="adventure-audio-error" role="status"></p>
+      </div>
+    </div>
     <h1>Re’em</h1>
-    <p>Scene text and media will be added during the migration.</p>
-    <ul aria-label="Adventure links">
-      <li><a href="../">Return to the title screen</a></li>
-    </ul>
+    <div class="adventure-animal-story">
+    <video class="adventure-animal-video" data-visual-loop width="1024" height="824" muted loop playsinline preload="none" aria-hidden="true">
+      <source src="https://heketrocera.co.uk/wp-content/uploads/2024/05/ReemCircle2.mp4" type="video/mp4">
+    </video>
+    <div class="story" data-story-reveal>
+      <p>In the hallowed stillness, thine gaze doth halt, entranced by shadows dancing upon the walls barren and sterile. Within the seclusion of the sanatorium, thou art entwined with the torment of abandoning thy literary progeny to the capricious whims of fate. Unfinished lines, akin to echoes of thy weakening breaths, reflect the shards of time slipping inexorably away.</p>
+      <p>&quot;In this chamber of despondent quiet, solace I have sought in the most unexpected of visions—a reverie that transports me beyond the boundaries of this ailing vessel and into the domain of the mysterious. A creature, a Re&#x27;em, hath manifested before me. It hath enjoined me to discover a final resting abode in the native land unbeknownst to me.&quot;</p>
+      <p>Long hast thou sensed that thine essence found no place amid mortals, not destined for this terrestrial realm. Almost fated to solitude, thy existence poised to fade from the realms of men. Thy name whispered only in legends, thy being dismissed by the world. Yet, solace is found in being an enigma, thy secrets and fears returned to the embrace of the earth. Hast thou pondered if this is their rightful place, as marrow that sustains both soil and worms alike? Thy corporeal form, an artifact sealed in permanence. Thy identity, a song with verses that alter with each utterance.</p>
+      <p>&quot;The Re&#x27;em mirrors my yearning to transcend the fleeting whispers in the chronicles of literature. Kindle these parchments, Brod, for within their annihilation resides the key to transforming into a mystic legend, a tale forgotten by time, cherished by a chosen few who dare seek concealed truths.&quot;</p>
+      <p>As thou sealest the missive, a peculiar tranquillity descends upon thy being. The wavering candle casts a soft radiance upon thy fragile frame, casting shadows that echo the transient nature of existence. The burden of incomplete narratives is momentarily lifted, as the penultimate chapter of thy life draws nigh its conclusion.</p>
+      <p>Brod, receiving the epistle in a distant corner of the world, bears the weighty responsibility laid upon him—a covenant to expunge the vestiges of thy literary essence, shielding it from judgments lingering betwixt the words. And in the quiet chamber of the sanatorium, where the echoes of a dying pen meet the flicker of a candle&#x27;s flame, the supplication for literary mercy lingers in the air like a spectral whisper. The Re&#x27;em of Israel lowers its horn, granting thee the draught of inspiration, embodying the enigma sought in thy final dreams.</p>
+    </div>
+    </div>
+    <div class="adventure-extras">
+    <figure class="adventure-newspaper">
+      <a href="https://heketrocera.co.uk/wp-content/uploads/2024/01/reempages.png"><img src="https://heketrocera.co.uk/wp-content/uploads/2024/01/reempages-2048x1499.png" srcset="https://heketrocera.co.uk/wp-content/uploads/2024/01/reempages-300x220.png 300w, https://heketrocera.co.uk/wp-content/uploads/2024/01/reempages-1024x750.png 1024w, https://heketrocera.co.uk/wp-content/uploads/2024/01/reempages-768x562.png 768w, https://heketrocera.co.uk/wp-content/uploads/2024/01/reempages-1536x1124.png 1536w, https://heketrocera.co.uk/wp-content/uploads/2024/01/reempages-2048x1499.png 2048w" sizes="(max-width: 77rem) 94vw, 74rem" width="7796" height="5707" loading="lazy" alt="Re’em newspaper spread"></a>
+    </figure>
+    <details class="adventure-transcript">
+      <summary>Read the newspaper text</summary>
+      <p>In the rich tapestry of ancient lore, there exists a creature both mysterious and majestic, known as the Re’em. This colossal being, shrouded in enigma, has captivated the minds of scholars and sages alike, weaving its way through the annals of history and myth.</p>
+      <p>Tomorrow’s daf yomi presents a respite from the meticulous dissections of sacrificial laws, delving instead into the realm of the Re’em, an animal of colossal proportions. But how did this behemoth survive the cataclysmic Great Flood of Noah? The Talmud speculates on its fate, proposing that it sought refuge in the sacred lands of Israel, untouched by the floodwaters. Yet, dissenting voices argue that even Israel faced the deluge’s wrath. So, how did the Re’em endure?</p>
+      <p>Rabbi Yannai offers a tantalizing solution: re’em cubs were ushered into Noah’s ark. However, this raises further perplexities. Rabba bar bar Chana vividly describes a day-old offspring, comparable in size to Mount Tabor. How could such a colossal creature find shelter within the confines of the ark? Rabbi Yoanan posits a daring theory: only the cub’s head was ensconced within the ark, while its massive body remained outside. The identity of this colossal creature beckons exploration, but first, a journey through its biblical origins. The Re’em in the Scriptures The word “re’em” graces the pages of the Hebrew Bible, depicting Joseph’s progeny with horns akin to those of the Re’em. This enigmatic creature, translated as “wild ox” or “unicorn,” roams through the sacred texts, its symbolism interwoven with ancient allegory.</p>
+      <p>The King James Bible, in a curious deviation, portrays the Re’em as a unicorn. This rendering stems from the Septuagint, the Greek translation of the Hebrew Bible, which portrays the Re’em as a “one-horned” entity. Thus, the Re’em, shrouded in ambiguity, transcends mere zoological definition. Unraveling the Re’em’s Identity Amidst conjectures and hypotheses, a contender emerges: the aurochs, an ancient species of cattle, towers as a plausible candidate. Extinct since 1627, the aurochs boasts staggering dimensions, aligning with the Re’em’s monumental stature. With two formidable horns adorning its head, the aurochs mirrors the biblical depiction of the Re’em. Late nineteenth-century scholars, ensnared by the allure of the aurochs, champion its candidacy as the fabled Re’em. From biblical exegesis to prehistoric cave paintings, the aurochs beckons as a fitting embodiment of the Re’em’s legacy. The Aurochs and Prehistoric Revelations Venturing into the cavernous depths of history, we encounter the aurochs immortalized in the prehistoric canvas of Lascaux. Amidst the ethereal strokes of Paleolithic art, the aurochs strides with majestic grandeur, a testament to its enduring legacy.</p>
+      <p>From the hallowed halls of antiquity to the evocative depths of prehistory, the aurochs reigns supreme as a captivating enigma, entwined with the fabric of ancient narratives. Exploring the Unicorn Tapestries In the tapestry-laden corridors of medieval artistry, the Unicorn Tapestries stand as testament to the allure of the mythical unicorn. These seven masterpieces, intricately woven with fine wool, silk, and precious metals, evoke scenes of a legendary hunt for the elusive unicorn.</p>
+      <p>Among these tapestries, “The Unicorn Rests in a Garden” offers a poignant glimpse into the symbiotic relationship between man and beast. Tethered to a tree, the unicorn exudes an air of contentment amidst a lush garden teeming with life. The ripe pomegranates symbolize fertility and marriage, while other flora echo themes of procreation, evoking a tapestry of life intertwined with the unicorn’s presence.. Unraveling the Enigma “The Unicorn Rests in a Garden” unveils a narrative thread of tranquility amidst the tumult of medieval legend. The unicorn, though bound, embodies a sense of serenity, basking in the verdant embrace of its surroundings. The subtle nuances of the tapestry, from the dripping pomegranate juice to the vibrant flora, paint a portrait of harmony between man and nature. Concluding Thoughts As we embark on this odyssey through the realms of myth and legend, the enigma of the Re’em remains ever elusive. From the pages of ancient scripture to the intricate tapestries of medieval art, the Re’em transcends mere zoological classification, embodying the timeless allure of myth and mystery.</p>
+      <p>Join us in the next installment as we delve deeper into the labyrinthine corridors of history, unraveling the secrets of ancient civilizations and the enigmatic creatures that populate their myths and legends.</p>
+      <p>Stay tuned for further explorations into the rich tapestry of ancient lore and the enduring legacy of the Re’em.</p>
+    </details>
+    <video data-visual-loop width="1024" height="824" muted loop playsinline preload="none" aria-hidden="true">
+      <source src="https://heketrocera.co.uk/wp-content/uploads/2024/05/Reemhorse.mp4" type="video/mp4">
+    </video>
+    </div>
+    <a class="adventure-continuation adventure-continuation--restart" href="../">
+      <img src="../../assets/images/kafka-restart.webp" alt="" loading="lazy">
+      <span>Return to K.A.F.K.A-TRON</span>
+    </a>
+    <p>This is mostly a work of fiction. Names, characters, places, and incidents either are the product of the author’s imagination or are used mostly fictitiously. Any resemblance to actual persons, living or dead, events, or locales is mostly incidental.</p>
   </main>
   <footer class="site-footer">
     <div class="footer-banner">

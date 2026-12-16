@@ -3,9 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Musil’s Proposal | Heketrocera</title>
+  <title>Musil’s Proposal | K.A.F.K.A-TRON</title>
   <link rel="stylesheet" href="../../assets/site.css">
   <link rel="icon" type="image/png" href="../../assets/images/HeketroceraFavicon.png">
+  <link rel="stylesheet" href="../../assets/adventure.css">
+  <script src="../../assets/story-reveal.js" defer></script>
+  <script src="../../assets/visual-loops.js" defer></script>
+  <script src="../../assets/adventure-audio.js" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -26,13 +30,36 @@
       </ul>
     </nav>
   </header>
-  <main id="main">
+  <main id="main" class="adventure-page adventure-page--scene">
+    <div class="adventure-audio" data-adventure-audio>
+      <audio controls preload="none" loop aria-label="Scene audio"
+        src="../../assets/sounds/musil.mp3"></audio>
+      <div class="adventure-audio-panel" hidden>
+        <button class="button adventure-audio-toggle" type="button" aria-label="Play scene audio">Play</button>
+        <div class="adventure-audio-signal">
+          <canvas width="500" height="56" aria-hidden="true"></canvas>
+          <input class="adventure-audio-position" type="range" min="0" max="1" value="0" step="any" aria-label="Audio position" disabled>
+        </div>
+        <span class="adventure-audio-time">0:00</span>
+        <p class="adventure-audio-error" role="status"></p>
+      </div>
+    </div>
+    <div class="adventure-scene">
+    <div class="adventure-scene-copy">
     <h1>Musil’s Proposal</h1>
-    <p>Scene text and media will be added during the migration.</p>
-    <ul aria-label="Adventure links">
-      <li><a href="../rats/">Rats</a></li>
-      <li><a href="../cicada/">Cicada</a></li>
+    <div class="story" data-story-reveal>
+      <p>In the literary circles of Berlin, Musil, enraptured by Kafka&#x27;s brilliance, sought to publish &quot;Die Verwandlung&quot; (The Metamorphosis) in his journal, Die Neue Rundschau. But alas, his employer demanded cuts Kafka wouldn&#x27;t allow, leaving their literary union a tantalizing &#x27;what-if&#x27; in the annals of literary history.</p>
+      <p>It is 3:00 AM. Sharp frequencies of archaic bulbs singe through the room, enveloping the space and beckoning you away from a civilised circadian rhythm. You feel weighted to the bed despite an insatiable wiredness that forces your eyes open. Only three hours before daybreak, three hours before inevitable, compulsory dissatisfaction. You know Musil’s proposal awaits the certainty of your response, ominously calling to you. The opportunity arises for the recognition you have long awaited. You are sick with anticipation, and the doubt of a million eyes weighs upon you. Not only that, Fischer has some unsavoury ideas for your work. Perhaps it is best to remain in obscurity. This could be the last chance you have to make the world take you seriously.</p>
+    </div>
+    <ul class="adventure-choices" aria-label="Choose an animal">
+      <li><a href="../rats/"><img src="../../assets/images/RatChoice.gif" width="1032" height="1085" alt="" loading="lazy"><span>Rats</span></a></li>
+      <li><a href="../cicada/"><img src="../../assets/images/CicadaChoice.gif" width="1032" height="1085" alt="" loading="lazy"><span>Cicada</span></a></li>
     </ul>
+    </div>
+    <video class="adventure-scene-video" data-visual-loop width="600" height="800" muted loop playsinline preload="none" aria-hidden="true">
+      <source src="https://heketrocera.co.uk/wp-content/uploads/2024/04/kafkatronOpenScen2-1.mp4" type="video/mp4">
+    </video>
+    </div>
   </main>
   <footer class="site-footer">
     <div class="footer-banner">
