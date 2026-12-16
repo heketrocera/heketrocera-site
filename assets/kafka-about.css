@@ -11,9 +11,8 @@
   text-wrap: balance;
 }
 
-.kafka-about-article > p {
-  max-width: 69ch;
-  margin: 0 0 var(--article-gap);
+.kafka-about-intro p {
+  margin: 0;
 }
 
 .kafka-about-passage {
@@ -36,16 +35,12 @@
   margin: .35em 0 .75rem var(--article-gap);
 }
 
-.kafka-about-duet {
+.kafka-about-float--start {
   float: inline-start;
-  display: grid;
-  grid-template-columns: 16fr 9fr;
-  align-items: center;
-  gap: .75rem;
-  width: 49%;
   margin: .35em var(--article-gap) .75rem 0;
 }
 
+.kafka-about-intro,
 .kafka-about-ending {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 25%);
@@ -60,17 +55,18 @@
 }
 
 @media (max-width: 44rem) {
-  .kafka-about-float,
-  .kafka-about-duet {
+  .kafka-about-float {
     float: none;
     width: 100%;
     margin: 0 0 1.25rem;
   }
 
+  .kafka-about-intro,
   .kafka-about-ending {
     grid-template-columns: 1fr;
   }
 
+  .kafka-about-intro video,
   .kafka-about-ending video {
     width: min(100%, 15rem);
     justify-self: center;
