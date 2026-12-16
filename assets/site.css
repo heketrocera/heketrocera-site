@@ -55,6 +55,7 @@ h1 {
 }
 
 h2 {
+  color: var(--gold);
   font-family: var(--heading-secondary);
   font-weight: normal;
 }
@@ -318,5 +319,19 @@ button,
 @keyframes reveal-story-word {
   from {
     opacity: 0;
+  }
+}
+
+.site-nav .songs-nav-mobile {
+  display: none;
+}
+
+@media (max-width: 42rem) {
+  .site-nav .songs-nav-desktop {
+    display: none;
+  }
+
+  .site-nav .songs-nav-mobile {
+    display: inline-flex;
   }
 }

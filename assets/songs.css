@@ -1,0 +1,23 @@
+.songs-pages {
+  display: grid;
+  justify-items: center;
+  gap: clamp(1rem, 3vw, 2rem);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.songs-pages li {
+  width: min(100%, 60rem);
+}
+
+.songs-pages .songs-single-page {
+  max-width: 30rem;
+}
+
+.songs-pages img,
+.songs-pages video {
+  display: block;
+  width: 100%;
+  height: auto;
+}

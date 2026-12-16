@@ -149,7 +149,20 @@
   border-radius: 100vw;
 }
 
+.home-songs-mobile {
+  display: none;
+}
+
 @media (max-width: 42rem) {
+  .home-songs iframe {
+    display: none;
+  }
+
+  .home-songs-mobile {
+    display: inline-flex;
+  }
+
+
   .home-about {
     grid-template-columns: minmax(0, 1fr) minmax(0, 17%);
     column-gap: .75rem;
