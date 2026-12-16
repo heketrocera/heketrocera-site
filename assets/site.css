@@ -222,8 +222,8 @@ video {
 }
 
 @font-face {
-  font-family: "WF Dahlia";
-  src: url("fonts/WFDahlia.otf") format("opentype");
+  font-family: "WF Fafner";
+  src: url("fonts/WFFafner.otf") format("opentype");
   font-display: swap;
 }
 
@@ -250,7 +250,7 @@ iframe {
 
 button,
 .button {
-  font-family: "WF Dahlia", Georgia, serif;
+  font-family: "WF Fafner", Georgia, serif;
 }
 
 .button {
