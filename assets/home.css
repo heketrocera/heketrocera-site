@@ -1,0 +1,178 @@
+@font-face {
+  font-family: "IBM Logo";
+  src: url("fonts/IBM-Logo.ttf") format("truetype");
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Copperplate Condensed";
+  src: url("fonts/CopperplateTOT-MedCon.otf") format("opentype");
+  font-weight: 500;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Copperplate Condensed";
+  src: url("fonts/CopperplateTOT-BolCon.otf") format("opentype");
+  font-weight: 700;
+  font-display: swap;
+}
+
+.home {
+  --home-inset: clamp(.25rem, 3vw, 2.75rem);
+  max-width: none;
+}
+
+.home-about,
+.home-songs {
+  padding-inline: var(--home-inset);
+  font: clamp(1.1rem, 1.65vw, 1.4rem)/1.6 var(--display-type);
+}
+
+.home-about {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 15%);
+  column-gap: clamp(1rem, 5vw, 5rem);
+  align-items: center;
+  padding-block: clamp(1rem, 4vw, 3.5rem) 0;
+}
+
+.home-about-intro {
+  display: grid;
+  grid-template-columns: minmax(0, 23%) auto minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(.5rem, 1vw, 1rem);
+}
+
+.home-about-intro h1 {
+  grid-column: 2;
+  grid-row: 1;
+  margin: 0;
+  font: clamp(1.2rem, 2.3vw, 1.75rem)/1 "Arnold Böcklin", Georgia, serif;
+  letter-spacing: .13em;
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+}
+
+.home-portrait,
+.home-about-moth {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.home-portrait {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.home-about-intro p {
+  margin: 0;
+}
+
+.home-about blockquote {
+  margin: 1rem 0 0;
+}
+
+.home-about blockquote p,
+.home-songs > p {
+  margin: 0;
+}
+
+.home-songs {
+  margin-block: clamp(1.5rem, 3vw, 2.5rem) clamp(3rem, 7vw, 6rem);
+}
+
+.home-songs h2 {
+  margin-block: .65em .4em;
+  font-weight: normal;
+  letter-spacing: .04em;
+}
+
+.home-kafka {
+  isolation: isolate;
+  padding: clamp(1.25rem, 4vw, 3rem) clamp(1rem, 5vw, 4rem);
+  text-align: center;
+  background:
+    linear-gradient(#000e, #000e),
+    url("images/cicada-disintegration.webp") 54% 94% / cover no-repeat,
+    #000;
+}
+
+.home-kafka h2 {
+  margin: 0;
+}
+
+.home-kafka h2 a {
+  display: inline-block;
+  text-decoration: none;
+}
+
+.home-kafka-title,
+.home-kafka-subtitle {
+  display: block;
+  text-decoration: underline;
+  text-underline-offset: .1em;
+}
+
+.home-kafka-title {
+  color: #00ff15;
+  font: clamp(1.45rem, 5vw, 3.75rem)/1.15 "IBM Logo", monospace;
+}
+
+.home-kafka-subtitle {
+  color: var(--gold);
+  font: 700 clamp(1.15rem, 2.6vw, 1.85rem)/1.2 "Copperplate Condensed", Copperplate, Georgia, serif;
+  letter-spacing: .1em;
+}
+
+.home-kafka-preview {
+  width: min(82%, 55rem);
+  margin: clamp(1.5rem, 7vw, 5.5rem) auto;
+  background: #fefefe;
+  /* Screen the composite so the video's dark fringe blends into the artwork. */
+  mix-blend-mode: screen;
+}
+
+.home-kafka-preview video {
+  width: 100%;
+  mix-blend-mode: multiply;
+}
+
+.home-kafka > p {
+  margin: 0 auto clamp(1.35rem, 4vw, 3rem);
+  text-align: left;
+  font: 500 clamp(1.1rem, 1.85vw, 1.4rem)/1.6 "Copperplate Condensed", Copperplate, Georgia, serif;
+}
+
+.home-kafka-play {
+  border-radius: 100vw;
+}
+
+@media (max-width: 42rem) {
+  .home-about {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 17%);
+    column-gap: .75rem;
+    align-items: end;
+  }
+
+  .home-about-intro {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .home-about-intro p {
+    grid-column: 1 / -1;
+  }
+
+  .home-portrait {
+    max-width: 8rem;
+  }
+
+  .home-about-moth {
+    margin-bottom: 1rem;
+  }
+
+  .home-kafka-preview {
+    width: 100%;
+  }
+}

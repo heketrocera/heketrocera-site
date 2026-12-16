@@ -3,8 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Heketrocera | Heketrocera</title>
+  <title>Heketrocera</title>
   <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/home.css">
   <link rel="icon" type="image/png" href="assets/images/HeketroceraFavicon.png">
 </head>
 <body>
@@ -17,7 +18,7 @@
       <ul>
         <li><a href="./#about">About</a></li>
         <li><a href="leahs-cv/">CV</a></li>
-        <li><a href="heketroceran-songs/">Heketroceran Songs</a></li>
+        <li><a href="#heketroceran-songs">Heketroceran Songs</a></li>
         <li><a href="kafkatron/">K.A.F.K.A-TRON</a></li>
         <li><a href="musical-tele-visions/">Musical Tele-Visions</a></li>
         <li><a href="audio-toys/">Audio Toys</a></li>
@@ -26,9 +27,42 @@
       </ul>
     </nav>
   </header>
-  <main id="main">
-    <h1 id="about">Heketrocera</h1>
-    <p>Motion graphics, experimental film and interactive work by Leah Georgiades.</p>
+  <main id="main" class="home">
+    <section class="home-about" aria-labelledby="about">
+      <div class="home-about-copy">
+        <div class="home-about-intro">
+          <h1 id="about">About</h1>
+          <img class="home-portrait" src="assets/images/LeahProfile.svg" width="1383" height="1434" alt="Line drawing of Leah framed by Art Nouveau motifs">
+          <p>Leah Georgiades, a digital artworker based in Brighton, navigates the intersection of visual and kinetic arts. Inspired by Symboliste art and poetry, Leah transforms static works into dynamic motion graphics and experimental film. Leah continues to craft her unique visual language that resonates with both timeless inspiration and the limitless possibilities of the digital realm.</p>
+        </div>
+        <blockquote>
+          <p>‘I like when the universe gives me signs, ineffable sensations evoked by common happenstance. When I was young I would watch crickets, moths and birds and imagine if they could talk, what songs would they sing? I like old books and artefacts, I look at these things and think “what ageless secrets are they keeping from me?” and then go off and make my own secrets. I feel that art gives us a chance to say things that can’t be said with regular words. My Heketroceran Songs are nicknamed from mythology and insect names. Nature has a good way of connecting us to both the present and the past and that’s where I explore that imagery.’</p>
+        </blockquote>
+      </div>
+      <img class="home-about-moth" src="assets/images/PhospherMothBat2.svg" width="274" height="442" alt="">
+    </section>
+
+    <section class="home-songs" aria-labelledby="heketroceran-songs">
+      <p>Explore Leah’s portfolio, affectionately nicknamed ‘Heketroceran Songs’</p>
+      <h2 id="heketroceran-songs">Heketroceran Songs</h2>
+      <iframe src="https://indd.adobe.com/view/4cc30174-1c7d-48f1-a8d9-b024ae87d039?startpage=1&amp;allowFullscreen=true" title="Heketroceran Songs portfolio" loading="lazy" allowfullscreen></iframe>
+    </section>
+
+    <section class="home-kafka" aria-labelledby="k-a-f-k-a-tron">
+      <h2 id="k-a-f-k-a-tron">
+        <a href="kafkatron/">
+          <span class="home-kafka-title">K.A.F.K.A-TRON</span>
+          <span class="home-kafka-subtitle">Text Adventure</span>
+        </a>
+      </h2>
+      <div class="home-kafka-preview">
+        <video id="kafka-preview" width="1024" height="768" poster="assets/video/kafkatron/kafkatronmachine2-poster.webp" controls muted loop playsinline preload="none" aria-label="K.A.F.K.A-TRON video preview">
+          <source src="assets/video/kafkatron/kafkatronmachine2-silent.webm" type="video/webm">
+        </video>
+      </div>
+      <p>Do you love making arbitrary decisions? The K.A.F.K.A-TRON: <em>Kinetic Absurdist Fabric Kairotic Automatic</em> was made for just that. This interactive experience merges reality with surreal dreamscapes inspired by Franz Kafka’s works. Confront dichotomies, shape your narrative, and delve into the unsettling depths of Kafkaesque absurdity.</p>
+      <a class="button home-kafka-play" href="kafkatron/" aria-label="Play K.A.F.K.A-TRON">Play</a>
+    </section>
   </main>
   <footer class="site-footer">
     <div class="footer-banner">
@@ -50,5 +84,19 @@
       <small>© 2026 Leah Georgiades</small>
     </div>
   </footer>
+  <script>
+    if (window.matchMedia("(prefers-reduced-motion: no-preference)").matches) {
+      const preview = document.querySelector("#kafka-preview");
+      const observer = new IntersectionObserver(([entry]) => {
+        if (entry.isIntersecting) {
+          observer.disconnect();
+          preview.play().catch(() => {
+            // The native controls remain available if autoplay is blocked.
+          });
+        }
+      });
+      observer.observe(preview);
+    }
+  </script>
 </body>
 </html>
