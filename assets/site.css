@@ -1,4 +1,11 @@
 @font-face {
+  font-family: "Copperplate Light";
+  src: url("fonts/CopperplateTOT-Lig.otf") format("opentype");
+  font-weight: 300;
+  font-display: swap;
+}
+
+@font-face {
   font-family: "WF Schelter Antiqua";
   src: url("fonts/WFSchelterAntiqua.otf") format("opentype");
   font-display: swap;
@@ -19,7 +26,8 @@
   --display-type: "WF Schelter Antiqua", Georgia, serif;
   background: var(--background);
   color: var(--foreground);
-  font-family: system-ui, sans-serif;
+  font-family: "Copperplate Light", Copperplate, Georgia, serif;
+  font-weight: 300;
   line-height: 1.6;
 }
 

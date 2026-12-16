@@ -6,6 +6,7 @@
   <title>Heketrocera</title>
   <link rel="stylesheet" href="assets/site.css">
   <link rel="stylesheet" href="assets/home.css">
+  <script src="assets/visual-loops.js" defer></script>
   <link rel="icon" type="image/png" href="assets/images/HeketroceraFavicon.png">
 </head>
 <body>
@@ -56,7 +57,7 @@
         </a>
       </h2>
       <div class="home-kafka-preview">
-        <video id="kafka-preview" width="1024" height="768" poster="assets/video/kafkatron/kafkatronmachine2-poster.webp" controls muted loop playsinline preload="none" aria-label="K.A.F.K.A-TRON video preview">
+        <video data-visual-loop width="1024" height="768" poster="assets/video/kafkatron/kafkatronmachine2-poster.webp" muted loop playsinline preload="none" aria-hidden="true">
           <source src="assets/video/kafkatron/kafkatronmachine2-silent.webm" type="video/webm">
         </video>
       </div>
@@ -84,19 +85,5 @@
       <small>© 2026 Leah Georgiades</small>
     </div>
   </footer>
-  <script>
-    if (window.matchMedia("(prefers-reduced-motion: no-preference)").matches) {
-      const preview = document.querySelector("#kafka-preview");
-      const observer = new IntersectionObserver(([entry]) => {
-        if (entry.isIntersecting) {
-          observer.disconnect();
-          preview.play().catch(() => {
-            // The native controls remain available if autoplay is blocked.
-          });
-        }
-      });
-      observer.observe(preview);
-    }
-  </script>
 </body>
 </html>
