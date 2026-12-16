@@ -1,0 +1,78 @@
+.kafka-about {
+  --article-gap: clamp(1.25rem, 4vw, 3rem);
+  color: #fff;
+  font: clamp(1.125rem, 1.9vw, 1.45rem)/1.65 var(--display-type);
+}
+
+.kafka-about h1 {
+  margin: 0 0 .65em;
+  font-size: clamp(2rem, 5vw, 3.75rem);
+  line-height: 1.12;
+  text-wrap: balance;
+}
+
+.kafka-about-article > p {
+  max-width: 69ch;
+  margin: 0 0 var(--article-gap);
+}
+
+.kafka-about-passage {
+  display: flow-root;
+  margin: 0 0 var(--article-gap);
+}
+
+.kafka-about-article blockquote {
+  margin: 0;
+  color: var(--gold);
+}
+
+.kafka-about-article blockquote p {
+  margin: 0;
+}
+
+.kafka-about-float {
+  float: inline-end;
+  width: 42%;
+  margin: .35em 0 .75rem var(--article-gap);
+}
+
+.kafka-about-duet {
+  float: inline-start;
+  display: grid;
+  grid-template-columns: 16fr 9fr;
+  align-items: center;
+  gap: .75rem;
+  width: 49%;
+  margin: .35em var(--article-gap) .75rem 0;
+}
+
+.kafka-about-ending {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 25%);
+  align-items: center;
+  gap: var(--article-gap);
+}
+
+.kafka-about-play > p {
+  max-width: 64ch;
+  margin: 1.5rem auto;
+  font: inherit;
+}
+
+@media (max-width: 44rem) {
+  .kafka-about-float,
+  .kafka-about-duet {
+    float: none;
+    width: 100%;
+    margin: 0 0 1.25rem;
+  }
+
+  .kafka-about-ending {
+    grid-template-columns: 1fr;
+  }
+
+  .kafka-about-ending video {
+    width: min(100%, 15rem);
+    justify-self: center;
+  }
+}

@@ -23,6 +23,7 @@
   --foreground: #f5f2e9;
   --gold: #ffd563;
   --hover-gold: #fdb900;
+  --heading-secondary: "Arnold Böcklin", Georgia, serif;
   --display-type: "WF Schelter Antiqua", Georgia, serif;
   background: var(--background);
   color: var(--foreground);
@@ -46,6 +47,16 @@ main {
   width: 100%;
   max-width: 68rem;
   margin-inline: auto;
+}
+
+h1 {
+  font-family: var(--display-type);
+  font-weight: normal;
+}
+
+h2 {
+  font-family: var(--heading-secondary);
+  font-weight: normal;
 }
 
 a {

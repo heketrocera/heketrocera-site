@@ -161,7 +161,7 @@
 
 .adventure-classical h2 {
   margin: 0 0 .45em;
-  font: clamp(1.8rem, 4.5vw, 3.4rem)/1.1 var(--display-type);
+  font: clamp(1.8rem, 4.5vw, 3.4rem)/1.1 var(--heading-secondary);
   text-align: center;
 }
 
