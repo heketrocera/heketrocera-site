@@ -66,8 +66,8 @@
   text-decoration: none;
 }
 
-.adventure-choices a:hover {
-  background: #171107;
+.adventure-choices a:hover,
+.adventure-choices a:focus-visible {
   box-shadow: 0 0 1rem #fdb90055;
 }
 
@@ -131,6 +131,37 @@
 }
 
 .adventure-poem {
+  text-align: center;
+}
+
+.adventure-classical {
+  padding: clamp(1rem, 5vw, 4rem);
+  background:
+    linear-gradient(#000d, #000d),
+    url("images/kafka-scene.webp") center / cover no-repeat #000;
+  color: var(--foreground);
+  font-size: clamp(1.05rem, 1.75vw, 1.35rem);
+  text-align: left;
+}
+
+.adventure-classical-quote {
+  margin: 0 0 clamp(1.4rem, 4vw, 3rem);
+}
+
+.adventure-classical-quote blockquote {
+  margin: 0;
+  font-size: clamp(1.2rem, 2.35vw, 1.75rem);
+  line-height: 1.7;
+}
+
+.adventure-classical-quote p {
+  margin: .75rem 0 0;
+  font-size: .85em;
+}
+
+.adventure-classical h2 {
+  margin: 0 0 .45em;
+  font: clamp(1.8rem, 4.5vw, 3.4rem)/1.1 var(--display-type);
   text-align: center;
 }
 
