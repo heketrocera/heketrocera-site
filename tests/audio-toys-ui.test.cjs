@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const analysis = require('../assets/audio-toys-analysis.js');
 const script = fs.readFileSync(require.resolve('../assets/audio-toys.js'), 'utf8');
 
-function harness({ denied = false } = {}) {
+function harness({ denied = false, tabAudio = true, surface = "browser", missingMic = false } = {}) {
   const element = (dataset = {}, value = '') => ({
     dataset, value, textContent: '', disabled: false, attributes: {}, events: {},
     addEventListener(name, fn) { this.events[name] = fn; },
@@ -27,7 +27,11 @@ function harness({ denied = false } = {}) {
     '[data-scope-peak]':element(), '[data-scope-rate]':element()});
   let requests = 0, stopped = 0, closed = 0, next = 0;
   const callbacks = new Map(), events = {};
-  const track = { stop() { stopped++; }, addEventListener() {} };
+  const select = element({}, 'microphone'), help = element();
+  const videoTrack = { events: {}, stop() { stopped++; }, getSettings: () => ({ displaySurface: surface }),
+    addEventListener(name, fn) { this.events[name] = fn; } };
+  let tabRequests = 0, tabOptions;
+  const track = { events: {}, stop() { stopped++; }, addEventListener(name, fn) { this.events[name] = fn; } };
   const stream = { getTracks: () => [track], getAudioTracks: () => [track] };
   const analyser = { fftSize:8192, frequencyBinCount:4096,
     getFloatTimeDomainData: dst => dst.fill(0), getFloatFrequencyData: dst => dst.fill(-Infinity) };
@@ -41,14 +45,29 @@ function harness({ denied = false } = {}) {
   const window = { AudioToysAnalysis:analysis, AudioContext, isSecureContext:true, addEventListener:(n,f)=>{events[n]=f;} };
   const navigator = { mediaDevices:{ async getUserMedia() { requests++;
     if (denied) throw Object.assign(new Error('denied'), {name:'NotAllowedError'});
+    if (missingMic) throw Object.assign(new Error('missing'), {name:'NotFoundError'});
     return stream;
+  }, async getDisplayMedia(options) {
+    tabRequests++;
+    tabOptions = options;
+    return {
+      getTracks: () => tabAudio ? [track, videoTrack] : [videoTrack],
+      getAudioTracks: () => tabAudio ? [track] : [],
+      getVideoTracks: () => [videoTrack]
+    };
   } } };
-  vm.runInNewContext(script, {window,navigator,document:{querySelector:s=>s==='[data-key-instrument]'?key:scope},
+  vm.runInNewContext(script, {window,navigator,document:{querySelector:s=>({
+      '[data-key-instrument]':key, '[data-scope-instrument]':scope,
+      '[data-audio-input]':select, '[data-audio-input-help]':help
+    }[s])},
     requestAnimationFrame:fn=>{callbacks.set(++next,fn);return next;},
     cancelAnimationFrame:id=>callbacks.delete(id)});
   const click = root => root.els['[data-listen]'].events.click();
   const frame = time => { const pending = [...callbacks.values()];callbacks.clear();pending.forEach(fn=>fn(time)); };
-  return { key, scope, click, frame, events, counts:()=>({requests,stopped,closed}) };
+  return { key, scope, click, frame, events, select, help, videoTrack,
+    setSource(value) { select.value=value; select.events.change(); },
+    tabRequests:()=>tabRequests, tabOptions:()=>tabOptions,
+    counts:()=>({requests,stopped,closed}) };
 }
 test('mode toggle and independent stop controls share one microphone', async () => {
   const h = harness();
@@ -81,4 +100,60 @@ test('pagehide releases the microphone', async () => {
   h.events.pagehide();
   assert.equal(h.scope.dataset.state,'idle');
   assert.equal(h.counts().stopped,1);
+});
+
+test('tab input needs no microphone and shares one audio session between instruments', async () => {
+  const h = harness({missingMic:true});
+  h.setSource('tab');
+  await Promise.all([h.click(h.key), h.click(h.scope)]);
+  assert.equal(h.counts().requests,0);
+  assert.equal(h.tabRequests(),1);
+  assert.equal(h.tabOptions().video.displaySurface,'browser');
+  assert.equal(h.tabOptions().systemAudio,'exclude');
+  assert.equal(h.select.disabled,true);
+  assert.equal(h.key.els['[data-instrument-status]'].textContent,'Tab audio on');
+  await h.click(h.key);
+  assert.equal(h.counts().stopped,0);
+  await h.click(h.scope);
+  assert.equal(h.counts().stopped,2);
+  assert.equal(h.select.disabled,false);
+});
+
+test('browser share stop releases both instruments and tracks', async () => {
+  const h = harness();
+  h.setSource('tab');
+  await Promise.all([h.click(h.key),h.click(h.scope)]);
+  h.videoTrack.events.ended();
+  assert.equal(h.key.dataset.state,'idle');
+  assert.equal(h.scope.dataset.state,'idle');
+  assert.equal(h.counts().stopped,2);
+  assert.equal(h.select.disabled,false);
+});
+
+test('tab without shared audio gives actionable error and stops video', async () => {
+  const h = harness({tabAudio:false});
+  h.setSource('tab');
+  await h.click(h.scope);
+  assert.equal(h.scope.dataset.state,'error');
+  assert.match(h.scope.els['[data-instrument-status]'].textContent,/No tab audio/);
+  assert.equal(h.counts().stopped,1);
+  assert.equal(h.select.disabled,false);
+});
+
+test('non-tab share rejected and all tracks stopped', async () => {
+  const h = harness({surface:'monitor'});
+  h.setSource('tab');
+  await h.click(h.scope);
+  assert.equal(h.scope.dataset.state,'error');
+  assert.match(h.scope.els['[data-instrument-status]'].textContent,/select a browser tab/);
+  assert.equal(h.counts().stopped,2);
+});
+test('no microphone suggests tab input and permits switching', async () => {
+  const h = harness({missingMic:true});
+  await h.click(h.scope);
+  assert.match(h.scope.els['[data-instrument-status]'].textContent,/Browser tab instead/);
+  h.setSource('tab');
+  await h.click(h.scope);
+  assert.equal(h.scope.dataset.state,'listening');
+  h.events.pagehide();
 });

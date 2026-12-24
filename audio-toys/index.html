@@ -34,6 +34,14 @@
   </header>
   <main id="main" class="audio-toys">
     <h1>Audio Toys</h1>
+    <div class="instrument-source">
+      <label for="audio-input">Audio source</label>
+      <select id="audio-input" data-audio-input aria-describedby="audio-input-help">
+        <option value="microphone">Microphone</option>
+        <option value="tab">Browser tab</option>
+      </select>
+      <p id="audio-input-help" data-audio-input-help>Select a microphone, or choose Browser tab if your computer has no microphone.</p>
+    </div>
     <section class="audio-instrument" data-key-instrument data-state="idle" aria-labelledby="key-title">
       <h2 id="key-title">Chromatic Key Visualiser</h2>
       <div class="instrument-frame">
@@ -57,11 +65,11 @@
             <p class="instrument-description" data-key-note>Concentric rings illuminate when their corresponding pitch is detected.</p>
           </div>
         </div>
-        <p class="instrument-status" data-instrument-status role="status">Microphone off</p>
+        <p class="instrument-status" data-instrument-status role="status">Input off</p>
       </div>
     </section>
     <section class="audio-instrument" data-scope-instrument data-state="idle" aria-labelledby="scope-title">
-      <h2 id="scope-title">Microphone Oscilloscope</h2>
+      <h2 id="scope-title">Oscilloscope</h2>
       <div class="instrument-frame">
         <div class="instrument-toolbar">
           <button type="button" class="instrument-listen" data-listen aria-pressed="false">Begin Listening</button>
@@ -86,7 +94,7 @@
           </div>
         </div>
         <div class="instrument-screen scope-screen">
-          <canvas width="1200" height="400" role="img" aria-label="Live microphone waveform">Live microphone amplitude over time.</canvas>
+          <canvas width="1200" height="400" role="img" aria-label="Live audio waveform">Live audio amplitude over time.</canvas>
         </div>
         <div class="scope-readouts">
           <div class="instrument-readout">
@@ -98,10 +106,10 @@
             <output data-scope-rate aria-live="off">—</output>
           </div>
         </div>
-        <p class="instrument-status" data-instrument-status role="status">Microphone off</p>
+        <p class="instrument-status" data-instrument-status role="status">Input off</p>
       </div>
     </section>
-    <p class="audio-privacy">Microphone input is analysed locally in your browser; it is not recorded, played back or uploaded.</p>
+    <p class="audio-privacy">Audio is analysed locally in your browser; it is not recorded, replayed or uploaded. When sharing a tab, only its audio is analysed; the video stream is not displayed or processed.</p>
     <noscript><p>Enable JavaScript to use the audio instruments.</p></noscript>
   </main>
   <footer class="site-footer">

@@ -6,49 +6,101 @@
   const { NOTES, COLOURS, CAMELOT, clamp, rms, dbfs, estimatePitch,
     spectrumChroma, estimateKey, scopeWindow } = A;
 
-  // Both instruments share a single microphone session. No connection is
-  // made to the AudioContext destination: the page does not play input back.
-  class Microphone {
-    constructor() {
+  // Both instruments share one explicitly selected audio input. The analyser
+  // is never connected to the destination, and no video frames are read.
+  class AudioInput {
+    constructor(select, help) {
       this.clients = new Set();
       this.session = null;
       this.pending = null;
+      this.select = select;
+      this.help = help;
+      this.mode = select.value === "tab" ? "tab" : "microphone";
+      select.addEventListener("change", () => {
+        if (this.clients.size || this.pending) {
+          select.value = this.mode;
+          return;
+        }
+        this.mode = select.value === "tab" ? "tab" : "microphone";
+        this.refreshControls();
+      });
+      this.refreshControls();
+    }
+
+    get label() {
+      return this.mode === "tab" ? "Tab audio" : "Microphone";
+    }
+
+    refreshControls() {
+      this.select.disabled = Boolean(this.clients.size || this.pending);
+      this.help.textContent = this.select.disabled
+        ? "Stop both instruments before changing audio source."
+        : this.mode === "tab"
+          ? "Start either instrument, select a browser tab and enable sharing of its audio."
+          : "Start either instrument to allow microphone access.";
     }
 
     async acquire(client) {
       this.clients.add(client);
+      this.refreshControls();
       try {
         if (this.session) {
           if (this.session.context.state === "suspended") await this.session.context.resume();
           return this.session;
         }
         if (!this.pending) {
-          this.pending = this.open().finally(() => { this.pending = null; });
+          this.pending = this.open().finally(() => {
+            this.pending = null;
+            this.refreshControls();
+          });
         }
         return await this.pending;
       } catch (error) {
         this.clients.delete(client);
+        this.refreshControls();
         throw error;
       }
     }
 
     async open() {
       const Context = window.AudioContext || window.webkitAudioContext;
-      if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia || !Context) {
-        throw new Error("Microphone access requires a supported browser on HTTPS or localhost.");
+      if (!window.isSecureContext || !Context) {
+        throw new Error("Audio input requires a supported browser on HTTPS or localhost.");
+      }
+      const tab = this.mode === "tab";
+      if (tab && !navigator.mediaDevices?.getDisplayMedia) {
+        throw new Error("Tab sharing is unavailable in this browser. Try desktop Chrome or Edge.");
+      }
+      if (!tab && !navigator.mediaDevices?.getUserMedia) {
+        throw new Error("Microphone input is unavailable. Try Browser tab instead.");
       }
       // Create the audio context during the click that initiated the request.
       const context = new Context();
       let stream;
       try {
-        stream = await navigator.mediaDevices.getUserMedia({
-          audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
-          video: false
-        });
-        if (!this.clients.size) {
-          stream.getTracks().forEach(track => track.stop());
-          await context.close();
-          throw new Error("Microphone request was cancelled.");
+        stream = tab
+          ? await navigator.mediaDevices.getDisplayMedia({
+            video: { displaySurface: "browser" },
+            audio: true,
+            selfBrowserSurface: "exclude",
+            systemAudio: "exclude",
+            surfaceSwitching: "exclude",
+            monitorTypeSurfaces: "exclude",
+            windowAudio: "exclude"
+          })
+          : await navigator.mediaDevices.getUserMedia({
+            audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+            video: false
+          });
+        if (!this.clients.size) throw new Error("Audio input request was cancelled.");
+        if (tab) {
+          const surface = stream.getVideoTracks()[0]?.getSettings?.().displaySurface;
+          if (surface && surface !== "browser") {
+            throw new Error("Please select a browser tab, not a window or entire screen.");
+          }
+          if (!stream.getAudioTracks().length) {
+            throw new Error("No tab audio was shared. Try again and enable Share tab audio.");
+          }
         }
         const source = context.createMediaStreamSource(stream);
         const analyser = context.createAnalyser();
@@ -58,14 +110,17 @@
         analyser.smoothingTimeConstant = 0.60;
         source.connect(analyser);
         if (context.state === "suspended") await context.resume();
+        if (!this.clients.size) throw new Error("Audio input request was cancelled.");
         const session = { context, stream, source, analyser };
         this.session = session;
-        stream.getAudioTracks().forEach(track => track.addEventListener("ended", () => {
+        // Ending the browser's share (video or audio) stops both instruments.
+        stream.getTracks().forEach(track => track.addEventListener("ended", () => {
           if (this.session !== session) return;
           const clients = [...this.clients];
           this.closeSession();
           this.clients.clear();
-          clients.forEach(client => client.microphoneEnded());
+          this.refreshControls();
+          clients.forEach(client => client.inputEnded());
         }, { once: true }));
         return session;
       } catch (error) {
@@ -78,6 +133,7 @@
     release(client) {
       this.clients.delete(client);
       if (!this.clients.size) this.closeSession();
+      this.refreshControls();
     }
 
     closeSession() {
@@ -93,22 +149,25 @@
       const clients = [...this.clients];
       this.clients.clear();
       this.closeSession();
-      clients.forEach(client => client.microphoneEnded());
+      this.refreshControls();
+      clients.forEach(client => client.inputEnded());
     }
   }
 
-  function errorMessage(error) {
+  function errorMessage(error, mode) {
+    const tab = mode === "tab";
     if (error?.name === "NotAllowedError" || error?.name === "PermissionDeniedError")
-      return "Microphone permission was denied. Allow access and try again.";
-    if (error?.name === "NotFoundError") return "No microphone was found.";
-    if (error?.name === "NotReadableError") return "The microphone is unavailable or in use.";
-    return error?.message || "Microphone access failed.";
+      return tab ? "Tab sharing was cancelled or denied. Try again."
+        : "Microphone permission was denied. Allow access or select Browser tab.";
+    if (error?.name === "NotFoundError") return tab ? "No shareable tab was found." : "No microphone was found. Select Browser tab instead.";
+    if (error?.name === "NotReadableError") return "The selected audio source is unavailable or in use.";
+    return error?.message || "Audio input failed.";
   }
 
   class Instrument {
-    constructor(root, microphone) {
+    constructor(root, input) {
       this.root = root;
-      this.microphone = microphone;
+      this.input = input;
       this.button = root.querySelector("[data-listen]");
       this.stateElement = root.querySelector("[data-instrument-status]");
       this.canvas = root.querySelector("canvas");
@@ -162,11 +221,12 @@
       this.pending = true;
       this.button.disabled = true;
       this.button.textContent = "Connecting…";
-      this.setStatus("pending", "Waiting for microphone permission.");
+      this.setStatus("pending", this.input.mode === "tab"
+        ? "Waiting for tab selection and audio sharing." : "Waiting for microphone permission.");
       try {
-        const session = await this.microphone.acquire(this);
+        const session = await this.input.acquire(this);
         if (!this.pending) {
-          this.microphone.release(this);
+          this.input.release(this);
           return;
         }
         this.session = session;
@@ -176,11 +236,11 @@
         this.running = true;
         this.button.textContent = "Stop Listening";
         this.button.setAttribute("aria-pressed", "true");
-        this.setStatus("listening", "Microphone on");
+        this.setStatus("listening", this.input.label + " on");
         this.animation = requestAnimationFrame(time => this.tick(time));
       } catch (error) {
-        this.microphone.release(this);
-        this.setStatus("error", errorMessage(error));
+        this.input.release(this);
+        this.setStatus("error", errorMessage(error, this.input.mode));
         this.button.textContent = "Begin Listening";
       } finally {
         this.pending = false;
@@ -196,12 +256,12 @@
     }
 
     stop() {
-      this.finish("idle", "Microphone off");
-      this.microphone.release(this);
+      this.finish("idle", "Input off");
+      this.input.release(this);
     }
 
-    microphoneEnded() {
-      this.finish("idle", "Microphone off");
+    inputEnded() {
+      this.finish("idle", "Input off");
     }
 
     finish(state, message) {
@@ -238,8 +298,8 @@
   }
 
   class KeyInstrument extends Instrument {
-    constructor(root, microphone) {
-      super(root, microphone);
+    constructor(root, input) {
+      super(root, input);
       this.mode = "chromatic";
       this.modeButtons = [...root.querySelectorAll("[data-key-mode]")];
       this.value = root.querySelector("[data-key-value]");
@@ -421,8 +481,8 @@
   }
 
   class ScopeInstrument extends Instrument {
-    constructor(root, microphone) {
-      super(root, microphone);
+    constructor(root, input) {
+      super(root, input);
       this.time = root.querySelector("[data-scope-time]");
       this.gain = root.querySelector("[data-scope-gain]");
       this.peak = root.querySelector("[data-scope-peak]");
@@ -512,10 +572,11 @@
     }
   }
 
-  const microphone = new Microphone();
+  const input = new AudioInput(document.querySelector("[data-audio-input]"),
+    document.querySelector("[data-audio-input-help]"));
   const keyRoot = document.querySelector("[data-key-instrument]");
   const scopeRoot = document.querySelector("[data-scope-instrument]");
-  if (keyRoot) new KeyInstrument(keyRoot, microphone);
-  if (scopeRoot) new ScopeInstrument(scopeRoot, microphone);
-  window.addEventListener("pagehide", () => microphone.dispose());
+  if (keyRoot) new KeyInstrument(keyRoot, input);
+  if (scopeRoot) new ScopeInstrument(scopeRoot, input);
+  window.addEventListener("pagehide", () => input.dispose());
 })();

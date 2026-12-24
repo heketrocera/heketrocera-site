@@ -168,3 +168,44 @@
   .scope-controls label { flex: 1 1 0; min-width: 0; }
   .scope-controls select { min-width: 0; width: 100%; }
 }
+
+/* A single input selector controls both instruments. */
+.instrument-source {
+  display: grid;
+  grid-template-columns: auto minmax(0, 16rem);
+  align-items: center;
+  gap: .4rem .9rem;
+  margin-bottom: 1.6rem;
+  padding: .75rem 1rem;
+  border: 1px solid var(--instrument-edge);
+  border-radius: .35rem;
+  background: linear-gradient(#211a12, #100c08);
+}
+.instrument-source label {
+  color: var(--instrument-muted);
+  font-size: .85rem;
+}
+.instrument-source select {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: .45rem .65rem;
+  border: 1px solid #6e5939;
+  border-radius: .22rem;
+  background: #17120d;
+  color: var(--instrument-amber);
+  font: 1rem/1.2 "Copperplate Light", Georgia, serif;
+}
+.instrument-source select:focus-visible {
+  outline: 2px solid var(--instrument-amber);
+  outline-offset: 3px;
+}
+.instrument-source select:disabled { opacity: .65; }
+.instrument-source p {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--instrument-muted);
+  font-size: .8rem;
+}
+@media (max-width: 30rem) {
+  .instrument-source { grid-template-columns: minmax(0, 1fr); }
+}
