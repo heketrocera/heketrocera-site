@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Audio Toys | Heketrocera</title>
   <link rel="stylesheet" href="../assets/site.css">
+  <link rel="stylesheet" href="../assets/audio-toys.css">
+  <script src="../assets/audio-toys-analysis.js" defer></script>
+  <script src="../assets/audio-toys.js" defer></script>
   <link rel="icon" type="image/png" href="../assets/images/HeketroceraFavicon.png">
 </head>
 <body>
@@ -29,9 +32,77 @@
       </ul>
     </nav>
   </header>
-  <main id="main">
+  <main id="main" class="audio-toys">
     <h1>Audio Toys</h1>
-    <p>This page is being prepared for the migration.</p>
+    <section class="audio-instrument" data-key-instrument data-state="idle" aria-labelledby="key-title">
+      <h2 id="key-title">Chromatic Key Visualiser</h2>
+      <div class="instrument-frame">
+        <div class="instrument-toolbar">
+          <div class="instrument-modes" role="group" aria-label="Visualiser mode">
+            <button type="button" data-key-mode="chromatic" aria-pressed="true">Chromatic</button>
+            <button type="button" data-key-mode="camelot" aria-pressed="false">Camelot</button>
+          </div>
+          <button type="button" class="instrument-listen" data-listen aria-pressed="false">Begin Listening</button>
+        </div>
+        <div class="key-instrument-layout">
+          <div class="instrument-screen key-screen">
+            <canvas width="600" height="600" role="img" aria-label="Chromatic pitch rings">Live chromatic pitch or Camelot key display.</canvas>
+          </div>
+          <div class="instrument-side">
+            <div class="instrument-readout">
+              <span class="instrument-label">Detected tone / key</span>
+              <output data-key-value aria-live="off">—</output>
+              <p data-key-detail>Detected pitch</p>
+            </div>
+            <p class="instrument-description" data-key-note>Concentric rings illuminate when their corresponding pitch is detected.</p>
+          </div>
+        </div>
+        <p class="instrument-status" data-instrument-status role="status">Microphone off</p>
+      </div>
+    </section>
+    <section class="audio-instrument" data-scope-instrument data-state="idle" aria-labelledby="scope-title">
+      <h2 id="scope-title">Microphone Oscilloscope</h2>
+      <div class="instrument-frame">
+        <div class="instrument-toolbar">
+          <button type="button" class="instrument-listen" data-listen aria-pressed="false">Begin Listening</button>
+          <div class="scope-controls">
+            <label>Time window
+              <select data-scope-time>
+                <option value="5">5 ms</option>
+                <option value="10">10 ms</option>
+                <option value="25" selected>25 ms</option>
+                <option value="50">50 ms</option>
+                <option value="100">100 ms</option>
+              </select>
+            </label>
+            <label>Display gain
+              <select data-scope-gain>
+                <option value="0.5">×0.5</option>
+                <option value="1" selected>×1</option>
+                <option value="2">×2</option>
+                <option value="4">×4</option>
+              </select>
+            </label>
+          </div>
+        </div>
+        <div class="instrument-screen scope-screen">
+          <canvas width="1200" height="400" role="img" aria-label="Live microphone waveform">Live microphone amplitude over time.</canvas>
+        </div>
+        <div class="scope-readouts">
+          <div class="instrument-readout">
+            <span class="instrument-label">Peak level</span>
+            <output data-scope-peak aria-live="off">—</output>
+          </div>
+          <div class="instrument-readout">
+            <span class="instrument-label">Sample rate</span>
+            <output data-scope-rate aria-live="off">—</output>
+          </div>
+        </div>
+        <p class="instrument-status" data-instrument-status role="status">Microphone off</p>
+      </div>
+    </section>
+    <p class="audio-privacy">Microphone input is analysed locally in your browser; it is not recorded, played back or uploaded.</p>
+    <noscript><p>Enable JavaScript to use the audio instruments.</p></noscript>
   </main>
   <footer class="site-footer">
     <div class="footer-banner">
@@ -55,3 +126,4 @@
   </footer>
 </body>
 </html>
+

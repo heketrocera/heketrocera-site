@@ -1,0 +1,521 @@
+(() => {
+  "use strict";
+
+  const A = window.AudioToysAnalysis;
+  if (!A) return;
+  const { NOTES, COLOURS, CAMELOT, clamp, rms, dbfs, estimatePitch,
+    spectrumChroma, estimateKey, scopeWindow } = A;
+
+  // Both instruments share a single microphone session. No connection is
+  // made to the AudioContext destination: the page does not play input back.
+  class Microphone {
+    constructor() {
+      this.clients = new Set();
+      this.session = null;
+      this.pending = null;
+    }
+
+    async acquire(client) {
+      this.clients.add(client);
+      try {
+        if (this.session) {
+          if (this.session.context.state === "suspended") await this.session.context.resume();
+          return this.session;
+        }
+        if (!this.pending) {
+          this.pending = this.open().finally(() => { this.pending = null; });
+        }
+        return await this.pending;
+      } catch (error) {
+        this.clients.delete(client);
+        throw error;
+      }
+    }
+
+    async open() {
+      const Context = window.AudioContext || window.webkitAudioContext;
+      if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia || !Context) {
+        throw new Error("Microphone access requires a supported browser on HTTPS or localhost.");
+      }
+      // Create the audio context during the click that initiated the request.
+      const context = new Context();
+      let stream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+          video: false
+        });
+        if (!this.clients.size) {
+          stream.getTracks().forEach(track => track.stop());
+          await context.close();
+          throw new Error("Microphone request was cancelled.");
+        }
+        const source = context.createMediaStreamSource(stream);
+        const analyser = context.createAnalyser();
+        // Preserve the full 100 ms scope window on higher-rate devices too.
+        analyser.fftSize = Math.min(32768, Math.max(8192,
+          2 ** Math.ceil(Math.log2(context.sampleRate * 0.15))));
+        analyser.smoothingTimeConstant = 0.60;
+        source.connect(analyser);
+        if (context.state === "suspended") await context.resume();
+        const session = { context, stream, source, analyser };
+        this.session = session;
+        stream.getAudioTracks().forEach(track => track.addEventListener("ended", () => {
+          if (this.session !== session) return;
+          const clients = [...this.clients];
+          this.closeSession();
+          this.clients.clear();
+          clients.forEach(client => client.microphoneEnded());
+        }, { once: true }));
+        return session;
+      } catch (error) {
+        stream?.getTracks().forEach(track => track.stop());
+        if (context.state !== "closed") await context.close().catch(() => {});
+        throw error;
+      }
+    }
+
+    release(client) {
+      this.clients.delete(client);
+      if (!this.clients.size) this.closeSession();
+    }
+
+    closeSession() {
+      const session = this.session;
+      this.session = null;
+      if (!session) return;
+      session.stream.getTracks().forEach(track => track.stop());
+      try { session.source.disconnect(); } catch { /* Already disconnected. */ }
+      if (session.context.state !== "closed") session.context.close().catch(() => {});
+    }
+
+    dispose() {
+      const clients = [...this.clients];
+      this.clients.clear();
+      this.closeSession();
+      clients.forEach(client => client.microphoneEnded());
+    }
+  }
+
+  function errorMessage(error) {
+    if (error?.name === "NotAllowedError" || error?.name === "PermissionDeniedError")
+      return "Microphone permission was denied. Allow access and try again.";
+    if (error?.name === "NotFoundError") return "No microphone was found.";
+    if (error?.name === "NotReadableError") return "The microphone is unavailable or in use.";
+    return error?.message || "Microphone access failed.";
+  }
+
+  class Instrument {
+    constructor(root, microphone) {
+      this.root = root;
+      this.microphone = microphone;
+      this.button = root.querySelector("[data-listen]");
+      this.stateElement = root.querySelector("[data-instrument-status]");
+      this.canvas = root.querySelector("canvas");
+      this.ctx = this.canvas.getContext("2d");
+      this.session = null;
+      this.running = false;
+      this.pending = false;
+      this.animation = 0;
+      this.width = 1;
+      this.height = 1;
+      this.button.addEventListener("click", () => this.running ? this.stop() : this.start());
+    }
+
+    initialize() {
+      if (!this.ctx) {
+        this.button.disabled = true;
+        this.setStatus("error", "Canvas is unavailable in this browser.");
+        return;
+      }
+      if (window.ResizeObserver) {
+        this.resizeObserver = new ResizeObserver(() => this.resize());
+        this.resizeObserver.observe(this.canvas);
+      } else {
+        window.addEventListener("resize", () => this.resize());
+      }
+      this.resize();
+    }
+
+    resize() {
+      if (!this.ctx) return;
+      const bounds = this.canvas.getBoundingClientRect();
+      if (!bounds.width || !bounds.height) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      this.width = bounds.width;
+      this.height = bounds.height;
+      const pixelWidth = Math.max(1, Math.round(bounds.width * dpr));
+      const pixelHeight = Math.max(1, Math.round(bounds.height * dpr));
+      if (this.canvas.width !== pixelWidth) this.canvas.width = pixelWidth;
+      if (this.canvas.height !== pixelHeight) this.canvas.height = pixelHeight;
+      this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (!this.running) this.render();
+    }
+
+    setStatus(state, message) {
+      this.root.dataset.state = state;
+      this.stateElement.textContent = message;
+    }
+
+    async start() {
+      if (this.running || this.pending || !this.ctx) return;
+      this.pending = true;
+      this.button.disabled = true;
+      this.button.textContent = "Connecting…";
+      this.setStatus("pending", "Waiting for microphone permission.");
+      try {
+        const session = await this.microphone.acquire(this);
+        if (!this.pending) {
+          this.microphone.release(this);
+          return;
+        }
+        this.session = session;
+        this.timeData = new Float32Array(session.analyser.fftSize);
+        this.frequencyData = new Float32Array(session.analyser.frequencyBinCount);
+        this.reset();
+        this.running = true;
+        this.button.textContent = "Stop Listening";
+        this.button.setAttribute("aria-pressed", "true");
+        this.setStatus("listening", "Microphone on");
+        this.animation = requestAnimationFrame(time => this.tick(time));
+      } catch (error) {
+        this.microphone.release(this);
+        this.setStatus("error", errorMessage(error));
+        this.button.textContent = "Begin Listening";
+      } finally {
+        this.pending = false;
+        this.button.disabled = false;
+      }
+    }
+
+    tick(time) {
+      if (!this.running || !this.session) return;
+      this.analyse(time);
+      this.render();
+      this.animation = requestAnimationFrame(next => this.tick(next));
+    }
+
+    stop() {
+      this.finish("idle", "Microphone off");
+      this.microphone.release(this);
+    }
+
+    microphoneEnded() {
+      this.finish("idle", "Microphone off");
+    }
+
+    finish(state, message) {
+      this.running = false;
+      this.pending = false;
+      cancelAnimationFrame(this.animation);
+      this.session = null;
+      this.button.disabled = false;
+      this.button.textContent = "Begin Listening";
+      this.button.setAttribute("aria-pressed", "false");
+      this.setStatus(state, message);
+      this.reset();
+      if (this.ctx) this.render();
+    }
+  }
+
+  function text(ctx, textValue, x, y, size, colour = "#ffd563", weight = "400") {
+    ctx.save();
+    ctx.fillStyle = colour;
+    ctx.font = `${weight} ${size}px "WF Fafner", Georgia, serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(textValue, x, y);
+    ctx.restore();
+  }
+
+  function glowStroke(ctx, colour, width, glow) {
+    ctx.strokeStyle = colour;
+    ctx.lineWidth = width;
+    ctx.shadowColor = colour;
+    ctx.shadowBlur = glow;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+  }
+
+  class KeyInstrument extends Instrument {
+    constructor(root, microphone) {
+      super(root, microphone);
+      this.mode = "chromatic";
+      this.modeButtons = [...root.querySelectorAll("[data-key-mode]")];
+      this.value = root.querySelector("[data-key-value]");
+      this.detail = root.querySelector("[data-key-detail]");
+      this.modeNote = root.querySelector("[data-key-note]");
+      this.modeButtons.forEach(button => button.addEventListener("click", () => this.selectMode(button.dataset.keyMode)));
+      this.reset();
+      this.selectMode("chromatic");
+      this.initialize();
+    }
+
+    reset() {
+      this.pitch = null;
+      this.key = null;
+      this.history = [];
+      this.candidate = null;
+      this.candidateCount = 0;
+      this.lastSignal = 0;
+      this.lastKey = 0;
+      this.lastAnalysis = -Infinity;
+      this.updateReadout();
+    }
+
+    selectMode(mode) {
+      if (mode !== "chromatic" && mode !== "camelot") return;
+      this.mode = mode;
+      this.root.dataset.mode = mode;
+      this.modeButtons.forEach(button => button.setAttribute("aria-pressed", String(button.dataset.keyMode === mode)));
+      this.canvas.setAttribute("aria-label", mode === "chromatic"
+        ? "Chromatic pitch rings" : "Camelot major and minor key wheel");
+      this.modeNote.textContent = mode === "chromatic"
+        ? "The brightest ring follows the dominant detected pitch."
+        : "Estimated major or minor key from the last several seconds of tonal input.";
+      this.updateReadout();
+      if (this.ctx) this.render();
+    }
+
+    analyse(time) {
+      if (time - this.lastAnalysis < 160) return;
+      this.lastAnalysis = time;
+      const { analyser, context } = this.session;
+      analyser.getFloatTimeDomainData(this.timeData);
+      analyser.getFloatFrequencyData(this.frequencyData);
+
+      if (rms(this.timeData) >= 0.003) {
+        this.pitch = estimatePitch(this.timeData, context.sampleRate);
+        const chroma = spectrumChroma(this.frequencyData, context.sampleRate, analyser.fftSize);
+        if (chroma) {
+          this.lastSignal = time;
+          this.history.push({ time, chroma });
+          this.history = this.history.filter(entry => time - entry.time <= 10000);
+          if (this.history.length >= 12 && time - this.history[0].time >= 1800) {
+            const aggregate = new Float64Array(12);
+            for (const entry of this.history) {
+              // Recent tonal information is slightly more influential.
+              const weight = 0.6 + 0.4 * (1 - (time - entry.time) / 10000);
+              entry.chroma.forEach((value, i) => { aggregate[i] += value * weight; });
+            }
+            const result = estimateKey(aggregate);
+            if (result) {
+              if (this.candidate === result.code) this.candidateCount++;
+              else { this.candidate = result.code; this.candidateCount = 1; }
+              if (this.candidateCount >= 3) {
+                this.key = result;
+                this.lastKey = time;
+              }
+            } else {
+              this.candidate = null;
+              this.candidateCount = 0;
+              if (time - this.lastKey > 1600) this.key = null;
+            }
+          }
+        }
+      } else {
+        this.pitch = null;
+      }
+
+      if (time - this.lastSignal > 1600) {
+        this.history = [];
+        this.key = null;
+        this.candidate = null;
+        this.candidateCount = 0;
+      }
+      this.updateReadout();
+    }
+
+    updateReadout() {
+      if (this.mode === "camelot") {
+        this.value.textContent = this.key?.code || "—";
+        this.detail.textContent = this.key ? this.key.name
+          : this.running ? "Listening for tonal context…" : "Estimated key";
+      } else {
+        this.value.textContent = this.pitch ? this.pitch.name + this.pitch.octave : "—";
+        this.detail.textContent = this.pitch
+          ? `${this.pitch.frequency.toFixed(1)} Hz · ${this.pitch.cents > 0 ? "+" : ""}${this.pitch.cents} cents`
+          : this.running ? "Waiting for a clear pitch…" : "Detected pitch";
+      }
+    }
+
+    render() {
+      const { ctx, width: w, height: h } = this;
+      if (!w || !h) return;
+      const size = Math.min(w, h);
+      const x = w / 2, y = h / 2;
+      ctx.clearRect(0, 0, w, h);
+      const background = ctx.createRadialGradient(x, y, 0, x, y, size / 2);
+      background.addColorStop(0, "#1a160d");
+      background.addColorStop(0.68, "#090805");
+      background.addColorStop(1, "#030302");
+      ctx.fillStyle = background;
+      ctx.fillRect(0, 0, w, h);
+      if (this.mode === "camelot") this.drawCamelot(x, y, size);
+      else this.drawChromatic(x, y, size);
+    }
+
+    drawChromatic(x, y, size) {
+      const ctx = this.ctx;
+      const active = this.pitch?.pitchClass;
+      // Preserve the original twelve concentric rings and note colours.
+      for (let index = 0; index < NOTES.length; index++) {
+        const radius = size * (0.07 + index * 0.0335);
+        ctx.beginPath();
+        ctx.arc(x, y, radius, 0, Math.PI * 2);
+        if (active === index) {
+          glowStroke(ctx, COLOURS[index], Math.max(2.4, size * 0.007), size * 0.05);
+        } else {
+          glowStroke(ctx, "rgba(255,213,99,0.13)", 1, 0);
+        }
+      }
+      const note = this.pitch ? this.pitch.name + this.pitch.octave : "—";
+      const colour = active === undefined ? "#8d7343" : COLOURS[active];
+      ctx.shadowColor = colour;
+      ctx.shadowBlur = active === undefined ? 0 : size * 0.025;
+      text(ctx, note, x, y, Math.max(16, size * 0.063), colour);
+      ctx.shadowBlur = 0;
+      if (this.pitch) text(ctx, this.pitch.frequency.toFixed(1) + " Hz", x, y + size * 0.066,
+        Math.max(9, size * 0.024), "#e0bc73");
+    }
+
+    segment(cx, cy, inner, outer, from, to) {
+      const ctx = this.ctx;
+      ctx.beginPath();
+      ctx.arc(cx, cy, outer, from, to);
+      ctx.arc(cx, cy, inner, to, from, true);
+      ctx.closePath();
+    }
+
+    drawCamelot(x, y, size) {
+      const ctx = this.ctx;
+      const active = this.key;
+      const step = Math.PI * 2 / 12;
+      const rings = [
+        { letter: "A", property: "minor", inner: size * 0.19, outer: size * 0.315 },
+        { letter: "B", property: "major", inner: size * 0.322, outer: size * 0.46 }
+      ];
+      for (const ring of rings) {
+        for (const sector of CAMELOT) {
+          const angle = -Math.PI / 2 + sector.number * step;
+          const gap = 0.018;
+          const code = sector.number + ring.letter;
+          const selected = active?.code === code;
+          const relative = active?.number === sector.number && active?.letter !== ring.letter;
+          const colour = COLOURS[sector[ring.property]];
+          this.segment(x, y, ring.inner, ring.outer, angle - step / 2 + gap, angle + step / 2 - gap);
+          ctx.fillStyle = selected ? colour + "58" : relative ? colour + "24" : "#14110d";
+          ctx.fill();
+          glowStroke(ctx, selected ? colour : relative ? "#a88c53" : "#604d2a",
+            selected ? 2.4 : 0.8, selected ? size * 0.022 : 0);
+          const at = (ring.inner + ring.outer) / 2;
+          text(ctx, code, x + Math.cos(angle) * at, y + Math.sin(angle) * at,
+            Math.max(9, size * 0.033), selected ? "#fff1bf" : "#d6b46c");
+        }
+      }
+      const centre = active?.code || "—";
+      text(ctx, centre, x, y - size * 0.015, Math.max(20, size * 0.084), active ? "#ffe3a0" : "#8d7343");
+      text(ctx, active?.name || "KEY ESTIMATE", x, y + size * 0.069,
+        Math.max(8, size * 0.026), "#c8aa6a");
+    }
+  }
+
+  class ScopeInstrument extends Instrument {
+    constructor(root, microphone) {
+      super(root, microphone);
+      this.time = root.querySelector("[data-scope-time]");
+      this.gain = root.querySelector("[data-scope-gain]");
+      this.peak = root.querySelector("[data-scope-peak]");
+      this.rate = root.querySelector("[data-scope-rate]");
+      [this.time, this.gain].forEach(control => control.addEventListener("change", () => {
+        if (!this.running) this.render();
+      }));
+      this.reset();
+      this.initialize();
+    }
+
+    reset() {
+      this.samples = null;
+      this.sampleRate = 0;
+      this.lastReadout = -Infinity;
+      this.peak.textContent = "—";
+      this.rate.textContent = "—";
+    }
+
+    analyse(time) {
+      const { analyser, context } = this.session;
+      analyser.getFloatTimeDomainData(this.timeData);
+      this.samples = this.timeData;
+      this.sampleRate = context.sampleRate;
+      if (time - this.lastReadout >= 250) {
+        this.lastReadout = time;
+        let peak = 0;
+        for (const sample of this.samples) peak = Math.max(peak, Math.abs(sample));
+        const level = dbfs(peak);
+        this.peak.textContent = Number.isFinite(level) ? `${Math.max(-96, level).toFixed(1)} dBFS` : "−∞ dBFS";
+        this.rate.textContent = (this.sampleRate / 1000).toFixed(1) + " kHz";
+      }
+    }
+
+    render() {
+      const { ctx, width: w, height: h } = this;
+      if (!w || !h) return;
+      ctx.clearRect(0, 0, w, h);
+      const gradient = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+      gradient.addColorStop(0, "#171309");
+      gradient.addColorStop(1, "#030302");
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, w, h);
+
+      const padX = Math.max(13, w * 0.035);
+      const padY = Math.max(12, h * 0.08);
+      const width = w - padX * 2;
+      const height = h - padY * 2;
+      const centre = padY + height / 2;
+      for (let i = 0; i <= 10; i++) {
+        const x = padX + width * i / 10;
+        ctx.beginPath();
+        ctx.moveTo(x, padY); ctx.lineTo(x, padY + height);
+        glowStroke(ctx, i === 5 ? "#655029" : "#33291a", 1, 0);
+      }
+      for (let i = 0; i <= 6; i++) {
+        const y = padY + height * i / 6;
+        ctx.beginPath();
+        ctx.moveTo(padX, y); ctx.lineTo(padX + width, y);
+        glowStroke(ctx, i === 3 ? "#6c5228" : "#33291a", 1, 0);
+      }
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(padX, padY, width, height);
+      ctx.clip();
+      ctx.beginPath();
+      const gain = Number(this.gain.value) || 1;
+      const ms = Number(this.time.value) || 25;
+      if (!this.samples || !this.sampleRate) {
+        ctx.moveTo(padX, centre);
+        ctx.lineTo(padX + width, centre);
+      } else {
+        const { start, count } = scopeWindow(this.samples, this.sampleRate, ms);
+        for (let i = 0; i < count; i++) {
+          const x = padX + width * i / Math.max(1, count - 1);
+          const sample = clamp(this.samples[start + i] * gain, -1.4, 1.4);
+          const y = centre - sample * height * 0.45;
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+      }
+      glowStroke(ctx, this.running ? "#ffd563" : "#896b31", this.running ? 1.9 : 1.1, this.running ? 10 : 0);
+      ctx.restore();
+      ctx.strokeStyle = "#6b542d";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(padX, padY, width, height);
+    }
+  }
+
+  const microphone = new Microphone();
+  const keyRoot = document.querySelector("[data-key-instrument]");
+  const scopeRoot = document.querySelector("[data-scope-instrument]");
+  if (keyRoot) new KeyInstrument(keyRoot, microphone);
+  if (scopeRoot) new ScopeInstrument(scopeRoot, microphone);
+  window.addEventListener("pagehide", () => microphone.dispose());
+})();

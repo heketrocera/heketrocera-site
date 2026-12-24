@@ -1,0 +1,170 @@
+/* Recessed phosphor displays with the same amber palette as the site instruments. */
+.audio-toys {
+  --instrument-amber: #ffd563;
+  --instrument-bright: #ffb326;
+  --instrument-muted: #c1ad88;
+  --instrument-edge: #685846;
+}
+.audio-toys h1 { margin: 0 0 1.2rem; }
+.audio-instrument { margin: 0 0 clamp(1.8rem, 5vw, 3.5rem); }
+.audio-instrument h2 {
+  margin: 0 0 .7rem;
+  font-size: clamp(1.65rem, 3vw, 2.4rem);
+  line-height: 1.15;
+}
+.instrument-frame {
+  box-sizing: border-box;
+  padding: clamp(.7rem, 2vw, 1.35rem);
+  border: 1px solid var(--instrument-edge);
+  border-radius: .6rem;
+  background: linear-gradient(145deg, #302921 0%, #1b1712 35%, #110f0c 76%, #231c14 100%);
+  box-shadow: 0 .35rem 0 #0b0907, 0 .65rem 1.2rem #000a, inset 1px 1px 1px #a28c6d55, inset -2px -2px 2px #000a;
+}
+.instrument-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .65rem 1rem;
+  margin: 0 0 .85rem;
+}
+.instrument-modes {
+  display: inline-flex;
+  border: 1px solid #61503a;
+  border-radius: .25rem;
+  padding: .18rem;
+  gap: .15rem;
+  background: #0a0805;
+  box-shadow: inset 0 2px 3px #000;
+}
+.audio-instrument button, .audio-instrument select {
+  box-sizing: border-box;
+  min-height: 2.75rem;
+  padding: .45rem .85rem;
+  border: 1px solid #6e5939;
+  border-radius: .22rem;
+  color: var(--instrument-amber);
+  background: linear-gradient(#2c2418, #14100c);
+  box-shadow: inset 0 1px 0 #d1a56a22, 0 2px 1px #0007;
+  cursor: pointer;
+  font: 1.05rem/1.2 "WF Fafner", Georgia, serif;
+}
+.instrument-modes button { border-color: transparent; box-shadow: none; }
+.instrument-modes button[aria-pressed="true"],
+.instrument-listen[aria-pressed="true"] {
+  border-color: #af7e35;
+  color: #ffdfa1;
+  background: #34200a;
+  text-shadow: 0 0 .25rem #ffb326a0, 0 0 .7rem #ff8a1e55;
+}
+.audio-instrument button:hover:not(:disabled) { border-color: var(--instrument-bright); }
+.audio-instrument button:disabled { opacity: .65; cursor: wait; }
+.audio-instrument button:focus-visible, .audio-instrument select:focus-visible {
+  outline: 2px solid var(--instrument-amber);
+  outline-offset: 3px;
+}
+.key-instrument-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(.85rem, 2.6vw, 1.6rem);
+}
+.instrument-screen {
+  box-sizing: border-box;
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  border: clamp(.3rem, .7vw, .65rem) solid #0c0a07;
+  border-radius: .45rem;
+  background: #030302;
+  box-shadow: 0 0 0 1px #61503a, 1px 2px 1px #8b775044, inset 0 1px 8px #000;
+}
+.instrument-screen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: .1rem;
+  box-shadow: inset 0 0 1.15rem #0009;
+  background: repeating-linear-gradient(0deg, #00000012 0 1px, transparent 1px 4px);
+}
+.instrument-screen canvas {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.key-screen { aspect-ratio: 1; max-width: 34rem; justify-self: center; }
+.scope-screen { aspect-ratio: 3 / 1; }
+.instrument-side { min-width: 0; }
+.instrument-readout {
+  min-width: 0;
+  padding: clamp(.65rem, 2vw, 1.1rem);
+  border: 1px solid #5e4b2c;
+  border-radius: .25rem;
+  background: linear-gradient(#0d0b07, #171006);
+  box-shadow: inset 0 2px 5px #000b, 0 1px 0 #a092633b;
+}
+.instrument-label {
+  display: block;
+  color: var(--instrument-muted);
+  font: .7rem/1.4 "Copperplate Light", Georgia, serif;
+  letter-spacing: .045em;
+  text-transform: uppercase;
+}
+.instrument-readout output {
+  display: block;
+  margin-top: .2rem;
+  color: var(--instrument-amber);
+  font: clamp(1.7rem, 4vw, 3.25rem)/1.15 "WF Fafner", Georgia, serif;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 .35rem #ffb32655, 0 0 .9rem #ff861b44;
+  overflow-wrap: anywhere;
+}
+.instrument-readout p, .instrument-description {
+  color: var(--instrument-muted);
+  font-size: .87rem;
+  line-height: 1.5;
+}
+.instrument-readout p { margin: .45rem 0 0; min-height: 2.7em; }
+.instrument-description { margin: 1rem .1rem 0; }
+.instrument-status { margin: .85rem 0 0; font-size: .78rem; color: var(--instrument-muted); }
+.instrument-status::before {
+  content: "";
+  display: inline-block;
+  width: .5rem;
+  height: .5rem;
+  margin-right: .5rem;
+  vertical-align: .08em;
+  border: 1px solid #8e7547;
+  border-radius: 50%;
+  background: #2b2113;
+}
+[data-state="listening"] .instrument-status::before {
+  background: #ffc05a;
+  box-shadow: 0 0 .4rem #ff9d36a0;
+}
+[data-state="error"] .instrument-status { color: #ffb7a1; }
+[data-state="error"] .instrument-status::before { background: #d46c45; }
+.scope-controls { display: flex; flex-wrap: wrap; gap: .6rem 1rem; align-items: end; }
+.scope-controls label { display: grid; gap: .2rem; color: var(--instrument-muted); font-size: .78rem; }
+.scope-controls select { min-width: 5rem; font: 1rem/1.2 "Copperplate Light", Georgia, serif; }
+.scope-controls option { background: #19140d; color: var(--instrument-amber); }
+.scope-readouts { display: grid; grid-template-columns: 1fr 1fr; gap: .65rem; margin-top: .85rem; }
+.scope-readouts output { font-size: clamp(1.15rem, 2.7vw, 1.75rem); }
+.audio-privacy { color: var(--instrument-muted); font-size: .82rem; }
+@media (max-width: 46rem) {
+  .key-instrument-layout { grid-template-columns: minmax(0,1fr); }
+  .instrument-readout p { min-height: 0; }
+  .scope-screen { aspect-ratio: 2 / 1; }
+}
+@media (max-width: 30rem) {
+  .instrument-modes { flex: 1 1 100%; }
+  .instrument-modes button { flex: 1; padding-inline: .4rem; }
+  .instrument-toolbar .instrument-listen { width: 100%; }
+  .scope-controls { width: 100%; }
+  .scope-controls label { flex: 1 1 0; min-width: 0; }
+  .scope-controls select { min-width: 0; width: 100%; }
+}
