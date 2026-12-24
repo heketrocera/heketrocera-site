@@ -31,7 +31,9 @@ The player is separate from the media catalogue. With no sources, it shows a no-
 
 - The media catalogue and player are decoupled from WordPress.
 - The YouTube API is loaded only when a YouTube channel is selected, and has a timeout and error handler.
-- Channel changes invalidate stale callbacks. No queued one-second skips can change a later selection.
+- A single YouTube `YT.Player` instance is reused across YouTube channel changes, with `loadVideoById()` for immediate tuning.
+- The channel list is Fisher–Yates shuffled once at startup. Channel presses and the YouTube `ENDED` event advance through the same shuffled sequence; the sequence wraps back to the first channel indefinitely. This matches the legacy player's randomised order without repeating a channel within a complete cycle.
+- Channel changes invalidate stale callbacks and ignore an ended event from a departing video. No queued one-second skips can change a later selection.
 - Errors skip unavailable channels, retry recoverable errors once, and stop when every channel is unavailable rather than looping indefinitely.
 - Muting persists across channels. Playback starts muted on valid sources.
 - Added a play/pause control and autoplay-blocked status.
