@@ -11,9 +11,10 @@ function harness({ denied = false, tabAudio = true, surface = "browser", missing
     addEventListener(name, fn) { this.events[name] = fn; },
     setAttribute(name, value) { this.attributes[name] = value; }
   });
-  const fills = [];
+  const fills = [], strokes = [];
   const ctx = new Proxy({
-    fill() { fills.push({colour: this.fillStyle, alpha: this.globalAlpha}); }
+    fill() { fills.push({colour: this.fillStyle, alpha: this.globalAlpha}); },
+    stroke() { strokes.push({colour: this.strokeStyle, alpha: this.globalAlpha}); }
   }, { get: (target, name) => target[name] ??
     (name === 'createRadialGradient' ? () => ({ addColorStop() {} }) : () => {}) });
   function instrument(fields) {
@@ -36,17 +37,17 @@ function harness({ denied = false, tabAudio = true, surface = "browser", missing
   let tabRequests = 0, tabOptions;
   const track = { events: {}, stop() { stopped++; }, addEventListener(name, fn) { this.events[name] = fn; } };
   const stream = { getTracks: () => [track], getAudioTracks: () => [track] };
-  let testFrequency = 0;
+  let testFrequency = 0, testAmplitude = 0.12, spectralPeaks = null;
   const analyser = { fftSize:8192, frequencyBinCount:4096,
     getFloatTimeDomainData: dst => {
       if (!testFrequency) return dst.fill(0);
-      for (let i = 0; i < dst.length; i++) dst[i] = 0.12 * Math.sin(2 * Math.PI * testFrequency * i / 48000);
+      for (let i = 0; i < dst.length; i++) dst[i] = testAmplitude * Math.sin(2 * Math.PI * testFrequency * i / 48000);
     },
     getFloatFrequencyData: dst => {
       dst.fill(-Infinity);
-      if (testFrequency) {
-        const bin = Math.round(testFrequency * 8192 / 48000);
-        dst[bin - 1] = -32; dst[bin] = -12; dst[bin + 1] = -32;
+      for (const [frequency, db] of spectralPeaks || (testFrequency ? [[testFrequency, -12]] : [])) {
+        const bin = Math.round(frequency * 8192 / 48000);
+        dst[bin - 1] = db - 20; dst[bin] = db; dst[bin + 1] = db - 20;
       }
     } };
   class AudioContext {
@@ -78,8 +79,9 @@ function harness({ denied = false, tabAudio = true, surface = "browser", missing
     cancelAnimationFrame:id=>callbacks.delete(id)});
   const click = root => root.els['[data-listen]'].events.click();
   const frame = time => { const pending = [...callbacks.values()];callbacks.clear();pending.forEach(fn=>fn(time)); };
-  return { key, scope, click, frame, events, select, help, videoTrack, fills,
-    setTestFrequency(frequency) { testFrequency = frequency; },
+  return { key, scope, click, frame, events, select, help, videoTrack, fills, strokes,
+    setTestFrequency(frequency, amplitude = 0.12) { testFrequency = frequency; testAmplitude = amplitude; spectralPeaks = null; },
+    setSpectralPeaks(peaks) { spectralPeaks = peaks; },
     setSource(value) { select.value=value; select.events.change(); },
     tabRequests:()=>tabRequests, tabOptions:()=>tabOptions,
     counts:()=>({requests,stopped,closed}) };
@@ -182,13 +184,13 @@ test('Camelot glows on individual pitches before a key is established and fades 
   h.setTestFrequency(440);
   h.fills.length = 0;
   h.frame(100);
-  assert.match(h.key.els['[data-key-detail]'].textContent,/Pitch activity: A/);
-  assert.equal(h.key.els['[data-key-value]'].textContent,'—');
+  assert.match(h.key.els['[data-key-detail]'].textContent,/Prominent tone/);
+  assert.equal(h.key.els['[data-key-value]'].textContent,'A4');
   assert.ok(h.fills.some(fill => fill.colour === analysis.COLOURS[9] && fill.alpha > 0.2));
   h.setTestFrequency(261.625565);
   h.fills.length = 0;
   h.frame(200);
-  assert.match(h.key.els['[data-key-detail]'].textContent,/Pitch activity: C/);
+  assert.equal(h.key.els['[data-key-value]'].textContent,'C4');
   assert.ok(h.fills.some(fill => fill.colour === analysis.COLOURS[0] && fill.alpha > 0.2));
   h.setTestFrequency(0);
   for (let t = 300; t < 1600; t += 16) h.frame(t);
@@ -196,5 +198,30 @@ test('Camelot glows on individual pitches before a key is established and fades 
   h.frame(1700);
   assert.ok(!h.fills.some(fill => analysis.COLOURS.includes(fill.colour)));
   assert.equal(h.key.els['[data-key-value]'].textContent,'—');
+  h.events.pagehide();
+});
+
+
+test('chromatic mode illuminates multiple spectral pitch classes and displays the dominant one', async () => {
+  const h = harness();
+  h.setSource('tab');
+  await h.click(h.key);
+  h.setTestFrequency(440);
+  h.setSpectralPeaks([[440, -12], [261.625565, -16]]);
+  h.strokes.length = 0;
+  h.frame(100);
+  assert.equal(h.key.els['[data-key-value]'].textContent,'A4');
+  assert.ok(h.strokes.some(stroke => stroke.colour === analysis.COLOURS[9] && stroke.alpha > 0.3));
+  assert.ok(h.strokes.some(stroke => stroke.colour === analysis.COLOURS[0] && stroke.alpha > 0.1));
+  h.events.pagehide();
+});
+
+test('quiet isolated tone still illuminates and gets a chromatic readout', async () => {
+  const h = harness();
+  await h.click(h.key);
+  h.setTestFrequency(440, 0.003);
+  h.setSpectralPeaks([[440,-77]]);
+  h.frame(100);
+  assert.equal(h.key.els['[data-key-value]'].textContent,'A4');
   h.events.pagehide();
 });

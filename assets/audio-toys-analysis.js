@@ -75,7 +75,7 @@
     }
     mean /= count;
     for (let i = 0; i < count; i++) signal[i] -= mean;
-    if (rms(signal) < 0.004) return null;
+    if (rms(signal) < 0.0018) return null;
 
     const minLag = Math.max(2, Math.floor(inputRate / 1500));
     const maxLag = Math.min(Math.ceil(inputRate / 55), Math.floor(count / 2) - 1);
@@ -124,16 +124,16 @@
   function spectrumChroma(spectrum, sampleRate, fftSize) {
     if (!spectrum.length || !(sampleRate > 0) || !(fftSize > 0)) return null;
     const binHz = sampleRate / fftSize;
-    const low = Math.max(1, Math.ceil(82 / binHz));
+    const low = Math.max(1, Math.ceil(55 / binHz));
     const high = Math.min(spectrum.length - 2, Math.floor(2600 / binHz));
     if (high <= low) return null;
     let loudest = -Infinity;
     for (let i = low; i <= high; i++) loudest = Math.max(loudest, spectrum[i]);
-    if (!Number.isFinite(loudest) || loudest < -76) return null;
+    if (!Number.isFinite(loudest) || loudest < -82) return null;
     const peaks = [];
     for (let i = low; i <= high; i++) {
       const a = spectrum[i - 1], b = spectrum[i], c = spectrum[i + 1];
-      if (!Number.isFinite(b) || b < Math.max(-82, loudest - 32) || b < a || b <= c) continue;
+      if (!Number.isFinite(b) || b < Math.max(-90, loudest - 36) || b < a || b <= c) continue;
       const denominator = a - 2 * b + c;
       const adjustment = Number.isFinite(denominator) && denominator !== 0
         ? clamp(0.5 * (a - c) / denominator, -0.5, 0.5) : 0;

@@ -107,7 +107,7 @@
         // Preserve the full 100 ms scope window on higher-rate devices too.
         analyser.fftSize = Math.min(32768, Math.max(8192,
           2 ** Math.ceil(Math.log2(context.sampleRate * 0.15))));
-        analyser.smoothingTimeConstant = 0.60;
+        analyser.smoothingTimeConstant = 0.25;
         source.connect(analyser);
         if (context.state === "suspended") await context.resume();
         if (!this.clients.size) throw new Error("Audio input request was cancelled.");
@@ -334,8 +334,8 @@
       this.canvas.setAttribute("aria-label", mode === "chromatic"
         ? "Chromatic pitch rings" : "Camelot major and minor key wheel");
       this.modeNote.textContent = mode === "chromatic"
-        ? "The brightest ring follows the dominant detected pitch."
-        : "Segments glow with live pitch activity. A bright outline marks the estimated major or minor key; the relative key has a softer outline.";
+        ? "All detected pitch classes illuminate together; the strongest tone appears in the centre and readout."
+        : "All detected pitches illuminate their tonic segments. The readout shows the strongest tone until a key can be estimated; a bright outline then marks that key.";
       this.updateReadout();
       if (this.ctx) this.render();
     }
@@ -343,7 +343,7 @@
     analyse(time) {
       // Pitch activity responds quickly; key estimation deliberately uses
       // a longer history and a separate update interval.
-      if (time - this.lastAnalysis < 70) return;
+      if (time - this.lastAnalysis < 55) return;
       this.lastAnalysis = time;
       const { analyser, context } = this.session;
       analyser.getFloatTimeDomainData(this.timeData);
@@ -351,7 +351,7 @@
 
       this.liveTarget.fill(0);
       const level = rms(this.timeData);
-      if (level >= 0.003) {
+      if (level >= 0.0015) {
         this.pitch = estimatePitch(this.timeData, context.sampleRate);
         const chroma = spectrumChroma(this.frequencyData, context.sampleRate, analyser.fftSize);
         if (chroma) {
@@ -362,7 +362,7 @@
           const strength = clamp(Math.sqrt(level / 0.035), 0.18, 1);
           if (strongest > 0) {
             chroma.forEach((value, i) => {
-              this.liveTarget[i] = Math.pow(Math.max(0, (value / strongest - 0.12) / 0.88), 0.7)
+              this.liveTarget[i] = Math.pow(Math.max(0, (value / strongest - 0.065) / 0.935), 0.65)
                 * contrast * strength;
             });
           }
@@ -397,7 +397,10 @@
         // tonic segments, even if it cannot establish a musical key.
         if (this.pitch) {
           const p = this.pitch.pitchClass;
-          this.liveTarget[p] = Math.max(this.liveTarget[p], clamp(Math.sqrt(level / 0.035), 0.25, 1));
+          const competingPitches = chroma?.filter(value => value > 0.16).length || 0;
+          if (competingPitches <= 1 || chroma[p] >= 0.10) {
+            this.liveTarget[p] = Math.max(this.liveTarget[p], clamp(Math.sqrt(level / 0.035), 0.25, 1));
+          }
         }
       } else {
         this.pitch = null;
@@ -412,18 +415,31 @@
       this.updateReadout();
     }
 
+    prominentTone() {
+      const strength = Math.max(...this.liveTarget);
+      if (strength < 0.04) return null;
+      let pitchClass = this.liveTarget.indexOf(strength);
+      // Prefer an actual fundamental in the event of a near tie, but do not
+      // let a spurious chord subharmonic override stronger spectral evidence.
+      if (this.pitch && this.liveTarget[this.pitch.pitchClass] >= strength - 0.015)
+        pitchClass = this.pitch.pitchClass;
+      const precise = this.pitch?.pitchClass === pitchClass ? this.pitch : null;
+      return { pitchClass, name: NOTES[pitchClass], label: precise ? precise.name + precise.octave : NOTES[pitchClass], precise };
+    }
+
     updateReadout() {
+      const tone = this.prominentTone();
       if (this.mode === "camelot") {
-        this.value.textContent = this.key?.code || "—";
-        const strongest = Math.max(...this.liveTarget);
-        const pitch = strongest > 0.04 ? NOTES[this.liveTarget.indexOf(strongest)] : null;
-        this.detail.textContent = this.key ? this.key.name
-          : this.running && pitch ? "Pitch activity: " + pitch + " · estimating key…"
+        this.value.textContent = this.key?.code || tone?.label || "—";
+        this.detail.textContent = this.key
+          ? this.key.name + (tone ? " · prominent tone: " + tone.label : "")
+          : this.running && tone ? "Prominent tone · estimating key…"
           : this.running ? "Listening for tonal context…" : "Estimated key";
       } else {
-        this.value.textContent = this.pitch ? this.pitch.name + this.pitch.octave : "—";
-        this.detail.textContent = this.pitch
-          ? `${this.pitch.frequency.toFixed(1)} Hz · ${this.pitch.cents > 0 ? "+" : ""}${this.pitch.cents} cents`
+        this.value.textContent = tone?.label || "—";
+        this.detail.textContent = tone?.precise
+          ? `${tone.precise.frequency.toFixed(1)} Hz · ${tone.precise.cents > 0 ? "+" : ""}${tone.precise.cents} cents`
+          : tone ? "Dominant spectral pitch class"
           : this.running ? "Waiting for a clear pitch…" : "Detected pitch";
       }
     }
@@ -432,6 +448,11 @@
       const { ctx, width: w, height: h } = this;
       if (!w || !h) return;
       const size = Math.min(w, h);
+      // Shared fast attack and phosphor-like decay for both displays.
+      this.liveGlow.forEach((value, i) => {
+        const target = this.liveTarget[i];
+        this.liveGlow[i] = value + (target - value) * (target > value ? 0.48 : 0.11);
+      });
       const x = w / 2, y = h / 2;
       ctx.clearRect(0, 0, w, h);
       const background = ctx.createRadialGradient(x, y, 0, x, y, size / 2);
@@ -446,25 +467,31 @@
 
     drawChromatic(x, y, size) {
       const ctx = this.ctx;
-      const active = this.pitch?.pitchClass;
+      const tone = this.prominentTone();
+      const active = tone?.pitchClass;
       // Preserve the original twelve concentric rings and note colours.
+      // Every salient pitch gets its own ring, with the prominent one brightest.
       for (let index = 0; index < NOTES.length; index++) {
         const radius = size * (0.07 + index * 0.0335);
+        const intensity = clamp(this.liveGlow[index], 0, 1);
         ctx.beginPath();
         ctx.arc(x, y, radius, 0, Math.PI * 2);
-        if (active === index) {
-          glowStroke(ctx, COLOURS[index], Math.max(2.4, size * 0.007), size * 0.05);
-        } else {
-          glowStroke(ctx, "rgba(255,213,99,0.13)", 1, 0);
+        glowStroke(ctx, "rgba(255,213,99,0.13)", 1, 0);
+        if (intensity > 0.012 || index === active) {
+          const dominant = active === index;
+          ctx.save();
+          ctx.globalAlpha = dominant ? Math.max(0.6, intensity) : Math.min(0.85, intensity);
+          glowStroke(ctx, COLOURS[index], dominant ? Math.max(2.4, size * 0.007)
+            : Math.max(1.3, size * (0.002 + intensity * 0.004)), size * intensity * 0.05);
+          ctx.restore();
         }
       }
-      const note = this.pitch ? this.pitch.name + this.pitch.octave : "—";
       const colour = active === undefined ? "#8d7343" : COLOURS[active];
       ctx.shadowColor = colour;
       ctx.shadowBlur = active === undefined ? 0 : size * 0.025;
-      text(ctx, note, x, y, Math.max(16, size * 0.063), colour);
+      text(ctx, tone?.label || "—", x, y, Math.max(16, size * 0.063), colour);
       ctx.shadowBlur = 0;
-      if (this.pitch) text(ctx, this.pitch.frequency.toFixed(1) + " Hz", x, y + size * 0.066,
+      if (tone?.precise) text(ctx, tone.precise.frequency.toFixed(1) + " Hz", x, y + size * 0.066,
         Math.max(9, size * 0.024), "#e0bc73");
     }
 
@@ -479,11 +506,7 @@
     drawCamelot(x, y, size) {
       const ctx = this.ctx;
       const active = this.key;
-      // Fast attack and gentle phosphor-like decay; no random strobing.
-      this.liveGlow.forEach((value, i) => {
-        const target = this.liveTarget[i];
-        this.liveGlow[i] = value + (target - value) * (target > value ? 0.42 : 0.14);
-      });
+      const tone = this.prominentTone();
       const step = Math.PI * 2 / 12;
       const rings = [
         { letter: "A", property: "minor", inner: size * 0.19, outer: size * 0.315 },
@@ -521,9 +544,9 @@
             Math.max(9, size * 0.033), selected || intensity > 0.30 ? "#fff1bf" : "#d6b46c");
         }
       }
-      const centre = active?.code || "—";
-      text(ctx, centre, x, y - size * 0.015, Math.max(20, size * 0.084), active ? "#ffe3a0" : "#8d7343");
-      text(ctx, active?.name || (this.running && Math.max(...this.liveTarget) > 0.04 ? "ANALYSING…" : "KEY ESTIMATE"), x, y + size * 0.069,
+      const centre = active?.code || tone?.label || "—";
+      text(ctx, centre, x, y - size * 0.015, Math.max(20, size * 0.084), active ? "#ffe3a0" : tone ? COLOURS[tone.pitchClass] : "#8d7343");
+      text(ctx, active?.name || (tone ? "PROMINENT TONE" : "KEY ESTIMATE"), x, y + size * 0.069,
         Math.max(8, size * 0.026), "#c8aa6a");
     }
   }
