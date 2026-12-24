@@ -85,14 +85,6 @@
   text-shadow: 0 0 .65rem #ffba3755;
 }
 
-.television-screen-status .button {
-  font-size: clamp(.85rem, 1.5vw, 1.1rem);
-  cursor: pointer;
-  background: #140f09;
-}
-
-.television-screen-status .button:hover { background: var(--tv-gold); }
-
 .television-panel {
   position: absolute;
   top: 14%;
@@ -195,7 +187,6 @@
 }
 
 .television-status:empty { display: none; }
-.television-file-input { display: none; }
 
 @media (max-width: 56rem) {
   .television-cabinet {

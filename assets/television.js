@@ -53,11 +53,9 @@
     if (!channel || typeof channel !== "object") return false;
     if (channel.type === "youtube") return /^[\w-]{11}$/.test(channel.id || "");
     if (channel.type !== "local" || typeof channel.src !== "string") return false;
-    // Local video files are either a relative, same-origin repository
-    // resource, or a blob selected explicitly by the visitor.
+    // Preset local media, if configured, must be a same-origin repository resource.
     try {
       const url = new URL(channel.src, document.baseURI);
-      if (url.protocol === "blob:") return true;
       if (window.location.protocol === "file:") return url.protocol === "file:";
       return url.origin === window.location.origin && /^(https?:)$/.test(url.protocol);
     } catch {
@@ -76,8 +74,6 @@
       this.playButton = root.querySelector("[data-tv-play]");
       this.muteButton = root.querySelector("[data-tv-mute]");
       this.nextButton = root.querySelector("[data-tv-next]");
-      this.chooseButton = root.querySelector("[data-tv-choose]");
-      this.fileInput = root.querySelector("[data-tv-files]");
       this.channels = shuffle(channels.filter(validChannel));
       this.index = 0;
       this.muted = true;
@@ -86,7 +82,6 @@
       this.ready = false;
       this.generation = 0;
       this.failed = new Set();
-      this.objectUrls = [];
       this.retryTimer = undefined;
       this.readyTimer = undefined;
       this.errorGeneration = undefined;
@@ -100,15 +95,13 @@
       this.playButton.addEventListener("click", () => this.togglePlay());
       this.muteButton.addEventListener("click", () => this.toggleMute());
       this.nextButton.addEventListener("click", () => this.advance(true));
-      this.chooseButton.addEventListener("click", () => this.fileInput.click());
-      this.fileInput.addEventListener("change", () => this.loadChosenFiles());
       window.addEventListener("pagehide", (event) => {
         if (!event.persisted) this.dispose();
       });
       this.syncButtons();
 
       if (this.channels.length) this.loadChannel(0, true);
-      else this.setState("empty", "No signal", "Choose local video files to try the television.");
+      else this.setState("empty", "No signal", "No channels are currently available.");
     }
 
     setState(state, message = "", status = "") {
@@ -117,7 +110,6 @@
       this.overlay.hidden = !message;
       this.message.textContent = message;
       this.status.textContent = status;
-      this.chooseButton.hidden = state !== "empty" && state !== "error";
       this.syncButtons();
     }
 
@@ -159,22 +151,6 @@
       this.player = undefined;
       this.mode = undefined;
       this.mount.replaceChildren();
-    }
-
-    loadChosenFiles() {
-      const files = Array.from(this.fileInput.files || []).filter(file =>
-        file.type.startsWith("video/") || /\.(webm|mp4|m4v|mov|ogv)$/i.test(file.name)
-      );
-      if (!files.length) return;
-      this.clearCurrent();
-      this.objectUrls.forEach(url => URL.revokeObjectURL(url));
-      this.objectUrls = files.map(file => URL.createObjectURL(file));
-      this.channels = shuffle(files.map((file, index) => ({
-        type: "local", src: this.objectUrls[index], title: file.name
-      })));
-      this.failed.clear();
-      this.fileInput.value = "";
-      this.loadChannel(0, true);
     }
 
     async loadChannel(index, autoplay, retry = 0) {
@@ -229,8 +205,7 @@
         });
         this.mount.append(video);
         video.src = channel.src;
-        // play() itself initiates decoding; don't wait for metadata or the
-        // local-file selection's browser gesture may expire.
+        // play() initiates decoding without waiting for metadata.
         if (autoplay) this.playCurrent(generation);
         return;
       }
@@ -424,13 +399,11 @@
 
       this.clearCurrent();
       this.wantsPlay = false;
-      this.setState("error", "No signal", "The channels are unavailable. Retry or choose local videos.");
+      this.setState("error", "No signal", "The channels are unavailable. Press Play to retry.");
     }
 
     dispose() {
       this.clearCurrent();
-      this.objectUrls.forEach(url => URL.revokeObjectURL(url));
-      this.objectUrls = [];
     }
   }
 

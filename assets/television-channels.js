@@ -1,5 +1,5 @@
 /*
- * Source manifest. Keep the player and the media catalogue independent.
+ * Preset channel manifest. The television has no visitor upload or file-picker interface.
  * Local entries: { type: "local", src: "../assets/videos/example.webm", title: "Title" }
  * YouTube entries (video-only or otherwise authorised media): { type: "youtube", id: "video-id", title: "Title" }
  * No active musical media is bundled in this migration. The recovered historical
