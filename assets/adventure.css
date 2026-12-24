@@ -358,17 +358,19 @@
   display: block;
   min-width: 0;
   border: 1px solid var(--newspaper-edge);
+  --newspaper-grain-position: left top;
   background:
-    radial-gradient(ellipse at 17% 8%, #fff4d37a, transparent 56%),
-    radial-gradient(ellipse at 95% 90%, #94683b26, transparent 50%),
-    radial-gradient(circle at center, #6a4d2017 .35px, transparent .85px) 0 0 / 5px 7px,
-    radial-gradient(circle at center, #fff7da38 .5px, transparent 1px) 2px 3px / 7px 11px,
+    radial-gradient(ellipse at 8% 0%, #9c6c3029, transparent 38%),
+    radial-gradient(ellipse at 97% 94%, #85572638, transparent 53%),
+    linear-gradient(160deg, #fff2cf42, transparent 48%, #95633314),
+    url("newspapers/newsprint-grain.webp") var(--newspaper-grain-position) / 112% 112% no-repeat,
     var(--newspaper-paper);
-  box-shadow: inset 0 0 clamp(.5rem, 2.5vw, 1.7rem) #6c49252b;
+  box-shadow: inset 0 0 clamp(.5rem, 2.5vw, 1.7rem) #6c492549;
 }
 
 .adventure-newspaper-page + .adventure-newspaper-page {
   --newspaper-fold: linear-gradient(90deg, #402b1c60 0%, #7c5c331d 3%, transparent 6%);
+  --newspaper-grain-position: right bottom;
 }
 
 .adventure-newspaper-spread > .adventure-newspaper-page:first-child {
@@ -384,7 +386,73 @@
 .adventure-newspaper-page img {
   position: relative;
   mix-blend-mode: multiply;
+  opacity: .96;
 }
+
+/* Optional printed masthead furniture. It is placed only on newspapers
+   with sufficient blank header space and scales with the sheet when zoomed. */
+.adventure-newspaper-ink-ornaments {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  color: #473321;
+  opacity: .82;
+  mix-blend-mode: multiply;
+  pointer-events: none;
+}
+
+.adventure-newspaper-rule {
+  display: block;
+  position: absolute;
+  left: 7.5%;
+  right: 7.5%;
+  height: .75%;
+}
+
+/* Traditional double printer's rule, lightly interrupted by a lozenge. */
+.adventure-newspaper-rule--upper {
+  top: 8.2%;
+  background: linear-gradient(to bottom,
+    currentColor 0 12%, transparent 12% 65%, currentColor 65% 90%, transparent 90%);
+}
+
+.adventure-newspaper-rule--upper::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 45%;
+  width: 1.5%;
+  aspect-ratio: 1;
+  background: currentColor;
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+
+/* Fine paired rules, a central diamond and two tiny printed dots. */
+.adventure-newspaper-rule--lower {
+  top: 21.5%;
+  height: 1%;
+  background:
+    linear-gradient(to right, currentColor 0 44%, transparent 44% 56%, currentColor 56%)
+      center 35% / 100% 12% no-repeat,
+    linear-gradient(to right, currentColor 0 44%, transparent 44% 56%, currentColor 56%)
+      center 70% / 100% 19% no-repeat,
+    radial-gradient(ellipse at center, currentColor 0 38%, transparent 45%)
+      47% center / 2.1% 63% no-repeat,
+    radial-gradient(ellipse at center, currentColor 0 38%, transparent 45%)
+      53% center / 2.1% 63% no-repeat;
+}
+
+.adventure-newspaper-rule--lower::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 1.8%;
+  aspect-ratio: 1;
+  background: currentColor;
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+
 
 .adventure-newspaper-page::after {
   content: "";
