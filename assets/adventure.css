@@ -82,19 +82,8 @@
   text-decoration: none;
 }
 
-.adventure-choices .adventure-choice-screen:hover,
 .adventure-choices .adventure-choice-screen:focus-visible {
-  border-color: #9c7040;
-  box-shadow:
-    0 .28rem 0 #100e0b,
-    0 .42rem .7rem #000b,
-    0 0 .6rem #ff9b1d36,
-    inset 1px 1px 1px #c7a27388,
-    inset -2px -2px 2px #000c;
-}
-
-.adventure-choices .adventure-choice-screen:focus-visible {
-  outline-color: var(--choice-amber);
+  outline-color: #a7a298;
 }
 
 /* The display is inset below the top surface of the frame. */
