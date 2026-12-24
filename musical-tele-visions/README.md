@@ -1,6 +1,6 @@
 # Musical Tele-Visions
 
-The new cabinet is original, scalable SVG artwork. Desktop uses `assets/images/television/television-frame.svg`; narrow displays use the compact SVG with the controls below the screen.
+The cabinet is original, scalable SVG artwork. Desktop uses the replacement 16:9 legacy-aperture frame at `assets/images/television/television-frame.svg`, paired with the matching circular SVG controls. Narrow displays use the compact SVG with the controls below the screen. The Play/Pause buttons use the same illustrated style as the supplied mute and channel artwork.
 
 - `assets/television.css` — cabinet layout, screen glow and accessible controls.
 - `assets/television.js` — inline `videoUrls` preset list, shuffled channels, auto-advance, play/pause, mute, channel selection and bounded error handling. No musical media is active in the initial migration.

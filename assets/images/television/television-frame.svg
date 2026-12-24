@@ -1,61 +1,77 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 740">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1600 900" width="1600" height="900">
   <defs>
-    <linearGradient id="case" x2=".85" y2="1">
-      <stop stop-color="#635b47"/><stop offset=".12" stop-color="#302b23"/>
-      <stop offset=".48" stop-color="#171511"/><stop offset=".82" stop-color="#26211a"/><stop offset="1" stop-color="#090807"/>
+    <linearGradient id="case" x1="0" y1="0" x2=".82" y2="1">
+      <stop stop-color="#5f5545"/><stop offset=".09" stop-color="#302b23"/><stop offset=".42" stop-color="#171410"/>
+      <stop offset=".78" stop-color="#272018"/><stop offset="1" stop-color="#0b0907"/>
     </linearGradient>
-    <linearGradient id="face" x1="0" y1="0" x2=".95" y2="1">
-      <stop stop-color="#2d2820"/><stop offset=".48" stop-color="#14120f"/><stop offset="1" stop-color="#1c1712"/>
+    <linearGradient id="face" x1="0" y1="0" x2=".85" y2="1">
+      <stop stop-color="#28251d"/><stop offset=".38" stop-color="#161410"/><stop offset=".84" stop-color="#251e16"/><stop offset="1" stop-color="#100d09"/>
     </linearGradient>
     <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1">
-      <stop stop-color="#827350"/><stop offset=".14" stop-color="#342c20"/><stop offset=".7" stop-color="#120f0b"/><stop offset="1" stop-color="#58452b"/>
+      <stop stop-color="#a18c56"/><stop offset=".13" stop-color="#54462d"/><stop offset=".39" stop-color="#292116"/>
+      <stop offset=".68" stop-color="#140f0a"/><stop offset="1" stop-color="#624922"/>
     </linearGradient>
-    <linearGradient id="panel" x1="0" y1="0" x2="0" y2="1">
-      <stop stop-color="#211b13"/><stop offset="1" stop-color="#0a0907"/>
+    <linearGradient id="recess" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#231c13"/><stop offset="1" stop-color="#0b0906"/>
     </linearGradient>
-    <pattern id="grain" width="4" height="4" patternUnits="userSpaceOnUse">
-      <path d="M0 .5h4" stroke="#b5aa82" stroke-opacity=".06"/>
-      <path d="M0 2.5h4" stroke="#000" stroke-opacity=".12"/>
-    </pattern>
-    <pattern id="grille" width="12" height="10" patternUnits="userSpaceOnUse">
-      <rect x="1" y="2" width="9" height="3" rx="1.5" fill="#080705"/>
-      <path d="M2 5.5h6" stroke="#665237" stroke-opacity=".55" stroke-width="1"/>
-    </pattern>
-    <radialGradient id="dial">
-      <stop stop-color="#494131"/><stop offset=".65" stop-color="#211c15"/><stop offset="1" stop-color="#0c0a07"/>
+    <radialGradient id="screw">
+      <stop stop-color="#544534"/><stop offset=".7" stop-color="#211b12"/><stop offset="1" stop-color="#090705"/>
     </radialGradient>
-    <g id="screw">
-      <circle r="6" fill="#080706" stroke="#6c5b40" stroke-width="1"/>
-      <circle r="4.1" fill="url(#dial)"/>
-      <path d="M-2.5 0h5" stroke="#0a0907" stroke-width="1.6"/>
+    <pattern id="brush" width="6" height="6" patternUnits="userSpaceOnUse">
+      <path d="M0 .5h6" stroke="#e1c890" stroke-width="1" stroke-opacity=".035"/>
+      <path d="M0 3.5h6" stroke="#000" stroke-width="1" stroke-opacity=".19"/>
+    </pattern>
+    <pattern id="speaker" width="18" height="13" patternUnits="userSpaceOnUse">
+      <rect x="1" y="2" width="13.5" height="5.5" rx="2.75" fill="#070604"/>
+      <path d="M3 8.5h10" stroke="#a18750" stroke-opacity=".4" stroke-width="1"/>
+    </pattern>
+    <pattern id="vent" width="16" height="9" patternUnits="userSpaceOnUse">
+      <rect x="1" y="2" width="12" height="3.5" rx="1.5" fill="#060504"/>
+      <path d="M2 6.5h10" stroke="#7d6b49" stroke-opacity=".35"/>
+    </pattern>
+    <filter id="glow" x="-8%" y="-10%" width="116%" height="120%">
+      <feGaussianBlur stdDeviation="12"/>
+    </filter>
+    <filter id="fineglow" x="-4%" y="-6%" width="108%" height="112%">
+      <feGaussianBlur stdDeviation="3"/>
+    </filter>
+    <g id="fastener">
+      <circle r="8" fill="#090705" stroke="#66583e" stroke-width="1.2"/>
+      <circle r="6.1" fill="url(#screw)"/>
+      <path d="m-3.7 1.6 7.4-3.2" stroke="#090705" stroke-width="1.8" stroke-linecap="round"/>
     </g>
   </defs>
-  <!-- Feet and dimensional, brushed-metal cabinet. -->
-  <path d="M82 687h122l-11 43H70zm914 0h122l12 43H1007z" fill="#100d09" stroke="#493821" stroke-width="2"/>
-  <rect x="14" y="13" width="1172" height="691" rx="55" fill="url(#case)" stroke="#0a0806" stroke-width="3"/>
-  <rect x="26" y="25" width="1148" height="667" rx="45" fill="none" stroke="#84714b" stroke-opacity=".58" stroke-width="2"/>
-  <rect x="35" y="34" width="1130" height="649" rx="37" fill="url(#face)" stroke="#0d0b08" stroke-width="4"/>
-  <rect x="37" y="36" width="1126" height="645" rx="34" fill="url(#grain)"/>
-  <!-- Fine recessed seam and dark glass surround. Screen aperture is 810 × 456. -->
-  <rect x="52" y="76" width="866" height="522" rx="37" fill="#0a0805" stroke="#5e5037" stroke-width="2"/>
-  <rect x="61" y="86" width="848" height="504" rx="30" fill="url(#rim)" stroke="#090704" stroke-width="2"/>
-  <rect x="70" y="100" width="830" height="476" rx="23" fill="#060504" stroke="#a18a4f" stroke-opacity=".52" stroke-width="1.5"/>
-  <rect x="80" y="110" width="810" height="456" rx="17" fill="#010201"/>
-  <!-- Instrument enclosure; live HTML controls occupy its upper portion. -->
-  <rect x="933" y="76" width="214" height="522" rx="23" fill="#0d0b08" stroke="#4c3a23" stroke-width="2"/>
-  <rect x="940" y="83" width="200" height="508" rx="18" fill="url(#panel)" stroke="#6c5937" stroke-opacity=".62"/>
-  <path d="M951 92h178M951 453h178" stroke="#72532b" stroke-opacity=".5"/>
-  <rect x="952" y="479" width="176" height="88" rx="7" fill="#151009" stroke="#42321e"/>
-  <rect x="960" y="488" width="160" height="70" rx="4" fill="url(#grille)"/>
-  <path d="M960 576h160" stroke="#000" stroke-width="2"/>
-  <!-- Venting and tiny status strip, not part of the active display. -->
-  <rect x="66" y="620" width="836" height="32" rx="6" fill="#19140d" stroke="#45341f"/>
-  <rect x="78" y="627" width="312" height="18" rx="3" fill="url(#grille)"/>
-  <rect x="576" y="627" width="312" height="18" rx="3" fill="url(#grille)"/>
-  <path d="M417 636h41m54 0h41" stroke="#6c5631" stroke-width="1"/>
-  <path d="m484 628 9 8-9 8-9-8z" fill="#b78b42" opacity=".65"/>
-  <path d="M953 630h174" stroke="#594227" stroke-width="1.2"/>
-  <path d="M953 637h174" stroke="#080705" stroke-width="2"/>
-  <use href="#screw" x="58" y="58"/><use href="#screw" x="1142" y="58"/>
-  <use href="#screw" x="58" y="666"/><use href="#screw" x="1142" y="666"/>
+  <!-- Chassis; the legacy CSS is exactly 1600:900. -->
+  <path d="M91 852h158l-12 43H78zm1260 0h158l13 43h-159z" fill="#100d09" stroke="#493821" stroke-width="2"/>
+  <rect x="9" y="8" width="1582" height="855" rx="60" fill="url(#case)" stroke="#080705" stroke-width="4"/>
+  <rect x="22" y="21" width="1556" height="829" rx="51" fill="none" stroke="#9d8054" stroke-width="2" stroke-opacity=".43"/>
+  <rect x="33" y="32" width="1534" height="807" rx="41" fill="url(#face)" stroke="#090806" stroke-width="4"/>
+  <rect x="36" y="35" width="1528" height="801" rx="38" fill="url(#brush)"/>
+  <!-- Dimensional recessed bezel, sized around original player's exact aperture.
+       Legacy CSS aperture x=99.2 y=103.5 width=1075.2 height=661.5. -->
+  <rect x="65" y="68" width="1144" height="731" rx="40" fill="#090705" stroke="#615039" stroke-width="2"/>
+  <rect x="76" y="79" width="1122" height="709" rx="34" fill="url(#rim)" stroke="#100d09" stroke-width="2"/>
+  <rect x="88" y="91" width="1098.4" height="686.5" rx="28" fill="#060504"/>
+  <!-- Glow hugs the video glass, rather than illuminating the cabinet edge. -->
+  <rect x="98" y="102.5" width="1077.6" height="663.5" rx="20" fill="none" stroke="#ffb735" stroke-width="13" opacity=".31" filter="url(#glow)"/>
+  <rect x="98" y="102.5" width="1077.6" height="663.5" rx="20" fill="none" stroke="#ffca5a" stroke-width="4.5" opacity=".55" filter="url(#fineglow)"/>
+  <rect x="98.4" y="102.7" width="1076.8" height="663.1" rx="19" fill="#010201" stroke="#f9d16e" stroke-width="1.5" stroke-opacity=".72"/>
+  <!-- Speaker and control enclosure: no fixed button sockets, so the
+       original responsive icons may sit anywhere along the lower panel. -->
+  <rect x="1224" y="68" width="334" height="764" rx="28" fill="#0a0806" stroke="#4f3c23" stroke-width="2"/>
+  <rect x="1233" y="77" width="315" height="746" rx="23" fill="url(#recess)" stroke="#776139" stroke-opacity=".55"/>
+  <rect x="1247" y="93" width="287" height="552" rx="13" fill="#19130d" stroke="#584727" stroke-width="1.3"/>
+  <rect x="1261" y="109" width="250" height="509" rx="7" fill="url(#speaker)"/>
+  <path d="M1261 631h250" stroke="#070604" stroke-width="2"/>
+  <path d="M1250 664h272" stroke="#896639" stroke-opacity=".55"/>
+  <path d="M1250 669h272" stroke="#070604" stroke-width="2"/>
+  <rect x="1247" y="684" width="304" height="147" rx="12" fill="#0b0906" stroke="#514022"/>
+  <path d="M1258 695h282" stroke="#b99251" stroke-opacity=".21"/>
+  <!-- Low-profile hardware details, centered indicator ornament and vents. -->
+  <path d="M76 815h1121" stroke="#705538" stroke-opacity=".65" stroke-width="1.4"/>
+  <rect x="550" y="807" width="173" height="18" rx="6" fill="#100c07" stroke="#705532" stroke-width="1"/>
+  <path d="M572 816h40m49 0h40" stroke="#815d34" stroke-width="1"/>
+  <path d="m636 811 7 5-7 5-7-5z" fill="#c8a05a" opacity=".7"/>
+  <use xlink:href="#fastener" x="58" y="56"/><use xlink:href="#fastener" x="1542" y="56"/>
+  <use xlink:href="#fastener" x="58" y="821"/><use xlink:href="#fastener" x="1218" y="821"/>
 </svg>

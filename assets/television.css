@@ -9,19 +9,19 @@
 
 .television-cabinet {
   position: relative;
-  aspect-ratio: 1200 / 740;
+  aspect-ratio: 16 / 9;
   isolation: isolate;
   background: url("images/television/television-frame.svg") center / 100% 100% no-repeat;
   filter: drop-shadow(0 .6rem .9rem #000b);
 }
 
-/* These percentages map exactly to the 810 × 456 aperture in the SVG. */
+/* Match the legacy HTML aperture in the replacement 1600 × 900 SVG. */
 .television-screen {
   position: absolute;
-  top: 14.8649%;
-  left: 6.6667%;
-  width: 67.5%;
-  height: 61.6216%;
+  top: 11.5%;
+  left: 6.2%;
+  width: 67.2%;
+  height: 73.5%;
   border-radius: clamp(.35rem, 1.45vw, 1rem);
   overflow: hidden;
   isolation: isolate;
@@ -87,13 +87,14 @@
 
 .television-panel {
   position: absolute;
-  top: 14%;
-  left: 79.5%;
-  width: 14.6%;
-  height: 47%;
+  top: 76.5%;
+  left: 78.4%;
+  width: 18.2%;
+  height: 15.1%;
   display: flex;
   flex-direction: column;
-  gap: clamp(.35rem, 1vw, .85rem);
+  justify-content: center;
+  gap: clamp(.15rem, .35vw, .35rem);
   min-width: 0;
 }
 
@@ -103,7 +104,7 @@
   justify-content: space-between;
   gap: .3rem;
   min-width: 0;
-  padding: clamp(.35rem, 1vw, .65rem);
+  padding: .18rem .45rem;
   border: 1px solid #6e5126;
   border-radius: .22rem;
   background:
@@ -111,7 +112,7 @@
     #090704;
   box-shadow: inset 0 1px 4px #000;
   color: var(--tv-gold);
-  font: clamp(.68rem, 1.5vw, 1.05rem)/1.1 monospace;
+  font: clamp(.65rem, 1.1vw, .88rem)/1.1 monospace;
   letter-spacing: .07em;
   text-shadow: 0 0 .5rem #ffb32790;
 }
@@ -132,51 +133,66 @@
 
 .television-controls {
   display: grid;
-  gap: clamp(.25rem, .7vw, .6rem);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: center;
+  justify-items: center;
+  gap: clamp(.12rem, .4vw, .35rem);
   flex: 1;
   min-height: 0;
 }
 
 .television-control {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: .4em;
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  max-width: 4.5rem;
+  aspect-ratio: 1;
   min-width: 0;
-  min-height: 2.65rem;
-  padding: .45em .25em;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
   color: var(--tv-gold);
-  background: linear-gradient(155deg, #393025, #17120e 48%, #0e0b08);
-  border: 1px solid #65502f;
-  border-radius: .3rem;
-  box-shadow: inset 0 1px 1px #b5a07840, inset 0 -2px 2px #000b, 0 2px 3px #000;
-  font: clamp(.72rem, 1.5vw, 1.12rem)/1.15 "WF Fafner", Georgia, serif;
   cursor: pointer;
-  transition: color .15s, border-color .15s, text-shadow .15s, box-shadow .15s;
+  transition: filter .2s ease, transform .15s ease;
 }
 
-.television-control svg {
-  flex: none;
-  width: 1.1em;
-  height: 1.1em;
-  stroke: currentColor;
-  fill: none;
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+.television-control img {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.television-control [data-tv-icon][hidden] { display: none; }
+
+/* The physical button symbols carry the visual labels; the live text and
+   aria-labels remain available to screen readers and the player script. */
+.television-control span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .television-control:hover:not(:disabled),
 .television-control:focus-visible {
-  color: #fff0b1;
-  border-color: var(--tv-amber);
-  text-shadow: 0 0 .5rem var(--tv-amber);
-  box-shadow: inset 0 1px 1px #ffda9b55, inset 0 -2px 2px #000b, 0 0 .5rem #ffb52d30;
+  filter: brightness(1.18) drop-shadow(0 0 .35rem #ffd56380);
+}
+
+.television-control:focus-visible {
+  outline: 2px solid var(--tv-gold);
+  outline-offset: 2px;
 }
 
 .television-control:active:not(:disabled) { transform: translateY(1px); }
-.television-control:disabled { opacity: .48; cursor: default; }
-.television-control [data-tv-icon][hidden] { display: none; }
+.television-control:disabled { opacity: .58; cursor: default; }
+
 .television-status {
   color: var(--foreground);
   text-align: center;
@@ -224,8 +240,8 @@
   }
 
   .television-controls { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .television-control { min-height: 2.75rem; font-size: .92rem; }
-  .television-readout { font-size: .85rem; min-height: 1.7rem; }
+  .television-control { min-height: 2.75rem; max-width: 4rem; }
+  .television-readout { font-size: .85rem; min-height: 1.7rem; padding: .35rem .55rem; }
 }
 
 @media (max-width: 27rem) {
