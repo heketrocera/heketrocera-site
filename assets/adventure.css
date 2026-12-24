@@ -57,28 +57,96 @@
 }
 
 .adventure-choices a {
-  display: block;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  box-sizing: border-box;
   overflow: hidden;
   border: 3px solid var(--hover-gold);
   border-radius: clamp(.8rem, 3vw, 2.25rem);
   background: #000;
+  color: var(--gold);
   text-align: center;
   text-decoration: none;
 }
 
 .adventure-choices a:hover,
 .adventure-choices a:focus-visible {
-  box-shadow: 0 0 1rem #fdb90055;
+  border-color: #ffe46b;
+  box-shadow: 0 0 .8rem #fdb90066, inset 0 0 .8rem #fdb90022;
 }
 
-.adventure-choices img {
+/* Each emblem uses the same SVG for its artwork and its scan-line mask. */
+.choice-hound { --choice-art: url("images/HoundChoice.svg"); }
+.choice-lion { --choice-art: url("images/LionChoice.svg"); }
+.choice-rat { --choice-art: url("images/RatChoice.svg"); }
+.choice-cicada { --choice-art: url("images/CicadaChoice.svg"); }
+.choice-jackdaw { --choice-art: url("images/JackdawChoice.svg"); }
+.choice-grasshopper { --choice-art: url("images/GrasshopperChoice.svg"); }
+.choice-stag { --choice-art: url("images/StagChoice.svg"); }
+.choice-reem { --choice-art: url("images/ReemChoice.svg"); }
+
+.adventure-choice-emblem {
   display: block;
-  width: 100%;
-  height: auto;
+  position: relative;
+  flex: none;
+  aspect-ratio: 1;
+  margin: clamp(.65rem, 3vw, 1.5rem);
+  background: var(--choice-art) center / contain no-repeat;
+  filter: drop-shadow(0 0 .25rem #fed40160);
+  pointer-events: none;
 }
 
-.adventure-choices span {
+.adventure-choices a:hover .adventure-choice-emblem,
+.adventure-choices a:focus-visible .adventure-choice-emblem {
+  filter: drop-shadow(0 0 .35rem #fed401bb) drop-shadow(0 0 .7rem #fdb90055);
+}
+
+/* A luminous sweep and fine horizontal phosphor lines, clipped to the SVG. */
+@supports ((mask-image: linear-gradient(#000, #000)) or (-webkit-mask-image: linear-gradient(#000, #000))) {
+  .adventure-choice-emblem::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    -webkit-mask: var(--choice-art) center / contain no-repeat;
+    mask: var(--choice-art) center / contain no-repeat;
+    background: repeating-linear-gradient(to bottom, #0004 0 1px, transparent 1px 4px);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .adventure-choice-emblem::after {
+      background-image:
+        linear-gradient(to bottom,
+          transparent 36%,
+          #fdb90022 42%,
+          #ffe578aa 46%,
+          transparent 46.6%,
+          #ffdc4a88 48%,
+          #fffbe0 49.7%,
+          #fff1a0 50.4%,
+          #ffe04c77 52%,
+          transparent 57%),
+        repeating-linear-gradient(to bottom, #0004 0 1px, transparent 1px 4px);
+      background-size: 100% 260%, 100% 4px;
+      background-position: 0 100%, 0 0;
+      background-repeat: no-repeat, repeat;
+      animation: adventure-choice-scan 4.8s linear infinite;
+    }
+
+    .adventure-choices li:nth-child(even) .adventure-choice-emblem::after {
+      animation-delay: -2.4s;
+    }
+  }
+}
+
+@keyframes adventure-choice-scan {
+  0% { background-position: 0 100%, 0 0; }
+  82%, 100% { background-position: 0 0, 0 0; }
+}
+
+.adventure-choice-label {
   display: block;
+  margin-top: auto;
   padding: 0 .4em .65em;
   font: clamp(1rem, 2.5vw, 1.55rem)/1.2 "WF Fafner", Georgia, serif;
 }
