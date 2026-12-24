@@ -4,8 +4,22 @@
   // Preset YouTube video IDs live directly in the player script,
   // like the standalone WordPress television. The recovered historical
   // identifiers are recorded in the page's README as inactive references.
-  const videoUrls = [];
-
+  const videoUrls = [
+    "64iEKfZNPpQ",
+    "LfA1H5C_EHE",
+    "xKcr2a2XO5k",
+    "-Dd_Nituli4",
+    "dCS73QWl0Pg",
+    "QS5asNIwGxs&t",
+    "doEtvwwntvQ",
+    "bwgusQ0px_4",
+    "92L_H1ulqfY",
+    "OHMpn5Mlk3w",
+    "af1ISPkV7oE",
+    "MwA1HO6VoF4",
+    "DzeKRwJe-5w",
+    "00o8dLIIz5c",
+];
   // Load the API only when an actual YouTube channel is selected, and share
   // one bounded loading promise rather than adding a script for each channel.
   let youtubeApi;
