@@ -257,21 +257,76 @@
   --newspaper-paper: #e7d8ae;
   --newspaper-edge: #a28c64;
   --newspaper-ink-shadow: #392a18;
+  --newspaper-zoom: 100%;
   width: 100%;
+  min-width: 0;
+}
+
+.adventure-newspaper-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: .4rem;
+  margin: 0 0 .75rem;
+}
+
+.adventure-newspaper-controls[hidden] {
+  display: none;
+}
+
+.adventure-newspaper-controls .button {
+  min-width: 2.5rem;
+  min-height: 2.5rem;
+  justify-content: center;
+  padding: .35em .65em;
+  cursor: pointer;
+}
+
+.adventure-newspaper-controls .button:disabled {
+  opacity: .45;
+  cursor: default;
+}
+
+.adventure-newspaper-zoom-value {
+  min-width: 4.5ch;
+  text-align: center;
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+}
+
+.adventure-newspaper-viewport {
+  min-width: 0;
+  max-width: 100%;
+  width: 100%;
+  box-sizing: border-box;
+  padding: .15rem .15rem .85rem;
+  scrollbar-color: #a28c64 #251c12;
+}
+
+.adventure-newspaper--spread.is-zoomed .adventure-newspaper-viewport {
+  max-height: min(78vh, 56rem);
+  max-height: min(78dvh, 56rem);
+  overflow: auto;
+  overscroll-behavior-x: contain;
+}
+
+.adventure-newspaper-viewport:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
 }
 
 .adventure-newspaper-open {
-  display: block;
   color: var(--gold);
-  text-align: center;
-  text-decoration: none;
+  text-decoration: underline;
+  text-underline-offset: .18em;
 }
 
 .adventure-newspaper-spread {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: stretch;
-  width: 100%;
+  width: var(--newspaper-zoom);
   box-shadow:
     0 .25rem 0 #675538,
     0 .55rem .9rem #000b,
@@ -329,15 +384,14 @@
 }
 
 .adventure-newspaper-caption {
-  display: inline-block;
-  margin-top: .9rem;
+  display: block;
+  margin-top: .25rem;
+  text-align: center;
   font-size: clamp(.95rem, 1.7vw, 1.2rem);
-  text-decoration: underline;
-  text-underline-offset: .18em;
 }
 
-.adventure-newspaper-open:hover .adventure-newspaper-caption,
-.adventure-newspaper-open:focus-visible .adventure-newspaper-caption {
+.adventure-newspaper-open:hover,
+.adventure-newspaper-open:focus-visible {
   color: var(--hover-gold);
 }
 

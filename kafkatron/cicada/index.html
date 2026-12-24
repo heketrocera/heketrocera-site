@@ -10,6 +10,7 @@
   <script src="../../assets/story-reveal.js" defer></script>
   <script src="../../assets/visual-loops.js" defer></script>
   <script src="../../assets/adventure-audio.js" defer></script>
+  <script src="../../assets/adventure-newspaper.js" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -62,18 +63,26 @@
     </div>
     </div>
     <div class="adventure-extras">
-    <figure class="adventure-newspaper adventure-newspaper--spread">
-      <a class="adventure-newspaper-open" href="../../assets/newspapers/censorship-dissent.pdf" type="application/pdf" target="_blank" rel="noopener" aria-label="Open CYNOSURE: Censorship and Dissent, full-resolution PDF (opens in a new tab)">
-        <span class="adventure-newspaper-spread">
+    <figure class="adventure-newspaper adventure-newspaper--spread" data-newspaper-viewer>
+      <div class="adventure-newspaper-controls" data-newspaper-controls hidden>
+        <button class="button" type="button" data-newspaper-zoom-out aria-label="Zoom out" title="Zoom out" disabled>−</button>
+        <output class="adventure-newspaper-zoom-value" data-newspaper-zoom-value aria-live="polite">100%</output>
+        <button class="button" type="button" data-newspaper-zoom-in aria-label="Zoom in" title="Zoom in">+</button>
+        <button class="button" type="button" data-newspaper-zoom-fit aria-label="Fit newspaper to page" disabled>Fit</button>
+      </div>
+      <div class="adventure-newspaper-viewport" data-newspaper-viewport role="region" tabindex="0" aria-label="CYNOSURE newspaper pages">
+        <div class="adventure-newspaper-spread" data-newspaper-spread>
           <span class="adventure-newspaper-page">
-            <img src="../../assets/newspapers/censorship-dissent-page-1.webp" width="1640" height="2400" loading="lazy" decoding="async" alt="CYNOSURE newspaper, page one: Censorship and Dissent and the beginning of Lyrical Contemplations.">
+            <img src="../../assets/newspapers/censorship-dissent-page-1.webp" width="2186" height="3200" loading="lazy" decoding="async" alt="CYNOSURE newspaper, page one: Censorship and Dissent and the beginning of Lyrical Contemplations.">
           </span>
           <span class="adventure-newspaper-page">
-            <img src="../../assets/newspapers/censorship-dissent-page-2.webp" width="1640" height="2400" loading="lazy" decoding="async" alt="CYNOSURE newspaper, page two: continuation of Lyrical Contemplations.">
+            <img src="../../assets/newspapers/censorship-dissent-page-2.webp" width="2186" height="3200" loading="lazy" decoding="async" alt="CYNOSURE newspaper, page two: continuation of Lyrical Contemplations.">
           </span>
-        </span>
-        <span class="adventure-newspaper-caption">Open full-resolution newspaper (PDF, new tab)</span>
-      </a>
+        </div>
+      </div>
+      <figcaption class="adventure-newspaper-caption">
+        <a class="adventure-newspaper-open" href="../../assets/newspapers/censorship-dissent.pdf" type="application/pdf" target="_blank" rel="noopener">Open full-resolution newspaper (PDF, new tab)</a>
+      </figcaption>
     </figure>
     <details class="adventure-transcript">
       <summary>Read the newspaper text</summary>
