@@ -1,6 +1,11 @@
 (() => {
   "use strict";
 
+  // Preset YouTube video IDs live directly in the player script,
+  // like the standalone WordPress television. The recovered historical
+  // identifiers are recorded in the page's README as inactive references.
+  const videoUrls = [];
+
   // Load the API only when an actual YouTube channel is selected, and share
   // one bounded loading promise rather than adding a script for each channel.
   let youtubeApi;
@@ -407,6 +412,6 @@
     }
   }
 
-  const manifest = Array.isArray(window.HEKETROCERA_TV_CHANNELS) ? window.HEKETROCERA_TV_CHANNELS : [];
-  document.querySelectorAll("[data-television]").forEach(root => new Television(root, manifest));
+  const channels = videoUrls.map(id => ({ type: "youtube", id }));
+  document.querySelectorAll("[data-television]").forEach(root => new Television(root, channels));
 })();

@@ -3,8 +3,7 @@
 The new cabinet is original, scalable SVG artwork. Desktop uses `assets/images/television/television-frame.svg`; narrow displays use the compact SVG with the controls below the screen.
 
 - `assets/television.css` — cabinet layout, screen glow and accessible controls.
-- `assets/television.js` — shuffled channels, auto-advance, play/pause, mute, channel selection, bounded error handling.
-- `assets/television-channels.js` — independent channel catalogue. No musical media is active in the initial migration.
+- `assets/television.js` — inline `videoUrls` preset list, shuffled channels, auto-advance, play/pause, mute, channel selection and bounded error handling. No musical media is active in the initial migration.
 
 The old WordPress component was a standalone HTML document using the YouTube IFrame API. The recovered identifiers, preserved as inactive reference data only, are:
 
@@ -25,7 +24,7 @@ DzeKRwJe-5w
 ogE_8MOZ5xg
 ```
 
-The player is separate from the media catalogue. The television uses a preset catalogue with no visitor file picker or upload controls. The original video channel is [HEKETROCERA on YouTube](https://www.youtube.com/@HEKETROCERA/videos). With no active sources, the screen displays a no-signal state.
+The preset video-ID array is defined inside `assets/television.js`, matching the structure of the original player. The television uses a preset catalogue with no visitor file picker or upload controls. The original video channel is [HEKETROCERA on YouTube](https://www.youtube.com/@HEKETROCERA/videos). With no active sources, the screen displays a no-signal state.
 
 ## Improvements over the legacy implementation
 
