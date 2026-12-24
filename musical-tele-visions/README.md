@@ -5,7 +5,7 @@ The cabinet is original, scalable SVG artwork. Desktop uses the replacement 16:9
 - `assets/television.css` — cabinet layout, screen glow and accessible controls.
 - `assets/television.js` — inline `videoUrls` preset list, shuffled channels, auto-advance, play/pause, mute, channel selection and bounded error handling. No musical media is active in the initial migration.
 
-The old WordPress component was a standalone HTML document using the YouTube IFrame API. The recovered identifiers, preserved as inactive reference data only, are:
+The old WordPress component was a standalone HTML document using the YouTube IFrame API. The original recovered identifiers are retained below as historical, inactive reference data only.
 
 ```text
 64iEKfZNPpQ
@@ -23,6 +23,27 @@ af1ISPkV7oE
 DzeKRwJe-5w
 ogE_8MOZ5xg
 ```
+
+The revised selection supplied for the Musical Tele-Visions page is recorded separately as inactive reference data (14 unique video IDs):
+
+```text
+64iEKfZNPpQ
+LfA1H5C_EHE
+xKcr2a2XO5k
+-Dd_Nituli4
+dCS73QWl0Pg
+QS5asNIwGxs
+doEtvwwntvQ
+bwgusQ0px_4
+92L_H1ulqfY
+OHMpn5Mlk3w
+af1ISPkV7oE
+MwA1HO6VoF4
+DzeKRwJe-5w
+00o8dLIIz5c
+```
+
+The supplied URL for `QS5asNIwGxs` included a 595-second timestamp. All identifiers above are reference metadata, not active player sources.
 
 The preset video-ID array is defined inside `assets/television.js`, matching the structure of the original player. The television uses a preset catalogue with no visitor file picker or upload controls. The original video channel is [HEKETROCERA on YouTube](https://www.youtube.com/@HEKETROCERA/videos). With no active sources, the screen displays a no-signal state.
 
