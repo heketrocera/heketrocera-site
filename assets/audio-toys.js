@@ -320,6 +320,9 @@
       this.lastSignal = 0;
       this.lastKey = 0;
       this.lastAnalysis = -Infinity;
+      this.lastKeyAnalysis = -Infinity;
+      this.liveTarget = new Float32Array(12);
+      this.liveGlow = new Float32Array(12);
       this.updateReadout();
     }
 
@@ -332,46 +335,69 @@
         ? "Chromatic pitch rings" : "Camelot major and minor key wheel");
       this.modeNote.textContent = mode === "chromatic"
         ? "The brightest ring follows the dominant detected pitch."
-        : "Estimated major or minor key from the last several seconds of tonal input.";
+        : "Segments glow with live pitch activity. A bright outline marks the estimated major or minor key; the relative key has a softer outline.";
       this.updateReadout();
       if (this.ctx) this.render();
     }
 
     analyse(time) {
-      if (time - this.lastAnalysis < 160) return;
+      // Pitch activity responds quickly; key estimation deliberately uses
+      // a longer history and a separate update interval.
+      if (time - this.lastAnalysis < 70) return;
       this.lastAnalysis = time;
       const { analyser, context } = this.session;
       analyser.getFloatTimeDomainData(this.timeData);
       analyser.getFloatFrequencyData(this.frequencyData);
 
-      if (rms(this.timeData) >= 0.003) {
+      this.liveTarget.fill(0);
+      const level = rms(this.timeData);
+      if (level >= 0.003) {
         this.pitch = estimatePitch(this.timeData, context.sampleRate);
         const chroma = spectrumChroma(this.frequencyData, context.sampleRate, analyser.fftSize);
         if (chroma) {
+          const strongest = Math.max(...chroma);
+          // A normalized but nearly flat spectrum should not falsely
+          // illuminate every segment at maximum brightness.
+          const contrast = clamp((strongest - 1 / 12) / 0.16, 0, 1);
+          const strength = clamp(Math.sqrt(level / 0.035), 0.18, 1);
+          if (strongest > 0) {
+            chroma.forEach((value, i) => {
+              this.liveTarget[i] = Math.pow(Math.max(0, (value / strongest - 0.12) / 0.88), 0.7)
+                * contrast * strength;
+            });
+          }
           this.lastSignal = time;
-          this.history.push({ time, chroma });
-          this.history = this.history.filter(entry => time - entry.time <= 10000);
-          if (this.history.length >= 12 && time - this.history[0].time >= 1800) {
-            const aggregate = new Float64Array(12);
-            for (const entry of this.history) {
-              // Recent tonal information is slightly more influential.
-              const weight = 0.6 + 0.4 * (1 - (time - entry.time) / 10000);
-              entry.chroma.forEach((value, i) => { aggregate[i] += value * weight; });
-            }
-            const result = estimateKey(aggregate);
-            if (result) {
-              if (this.candidate === result.code) this.candidateCount++;
-              else { this.candidate = result.code; this.candidateCount = 1; }
-              if (this.candidateCount >= 3) {
-                this.key = result;
-                this.lastKey = time;
+          if (time - this.lastKeyAnalysis >= 160) {
+            this.lastKeyAnalysis = time;
+            this.history.push({ time, chroma });
+            this.history = this.history.filter(entry => time - entry.time <= 10000);
+            if (this.history.length >= 12 && time - this.history[0].time >= 1800) {
+              const aggregate = new Float64Array(12);
+              for (const entry of this.history) {
+                const weight = 0.6 + 0.4 * (1 - (time - entry.time) / 10000);
+                entry.chroma.forEach((value, i) => { aggregate[i] += value * weight; });
               }
-            } else {
-              this.candidate = null;
-              this.candidateCount = 0;
-              if (time - this.lastKey > 1600) this.key = null;
+              const result = estimateKey(aggregate);
+              if (result) {
+                if (this.candidate === result.code) this.candidateCount++;
+                else { this.candidate = result.code; this.candidateCount = 1; }
+                if (this.candidateCount >= 3) {
+                  this.key = result;
+                  this.lastKey = time;
+                }
+              } else {
+                this.candidate = null;
+                this.candidateCount = 0;
+                if (time - this.lastKey > 1600) this.key = null;
+              }
             }
           }
+        }
+        // A clear isolated pitch should also light the two corresponding
+        // tonic segments, even if it cannot establish a musical key.
+        if (this.pitch) {
+          const p = this.pitch.pitchClass;
+          this.liveTarget[p] = Math.max(this.liveTarget[p], clamp(Math.sqrt(level / 0.035), 0.25, 1));
         }
       } else {
         this.pitch = null;
@@ -389,7 +415,10 @@
     updateReadout() {
       if (this.mode === "camelot") {
         this.value.textContent = this.key?.code || "—";
+        const strongest = Math.max(...this.liveTarget);
+        const pitch = strongest > 0.04 ? NOTES[this.liveTarget.indexOf(strongest)] : null;
         this.detail.textContent = this.key ? this.key.name
+          : this.running && pitch ? "Pitch activity: " + pitch + " · estimating key…"
           : this.running ? "Listening for tonal context…" : "Estimated key";
       } else {
         this.value.textContent = this.pitch ? this.pitch.name + this.pitch.octave : "—";
@@ -450,6 +479,11 @@
     drawCamelot(x, y, size) {
       const ctx = this.ctx;
       const active = this.key;
+      // Fast attack and gentle phosphor-like decay; no random strobing.
+      this.liveGlow.forEach((value, i) => {
+        const target = this.liveTarget[i];
+        this.liveGlow[i] = value + (target - value) * (target > value ? 0.42 : 0.14);
+      });
       const step = Math.PI * 2 / 12;
       const rings = [
         { letter: "A", property: "minor", inner: size * 0.19, outer: size * 0.315 },
@@ -462,20 +496,34 @@
           const code = sector.number + ring.letter;
           const selected = active?.code === code;
           const relative = active?.number === sector.number && active?.letter !== ring.letter;
-          const colour = COLOURS[sector[ring.property]];
+          const tonic = sector[ring.property];
+          const colour = COLOURS[tonic];
+          const intensity = clamp(this.liveGlow[tonic], 0, 1);
           this.segment(x, y, ring.inner, ring.outer, angle - step / 2 + gap, angle + step / 2 - gap);
-          ctx.fillStyle = selected ? colour + "58" : relative ? colour + "24" : "#14110d";
+          ctx.fillStyle = "#14110d";
           ctx.fill();
-          glowStroke(ctx, selected ? colour : relative ? "#a88c53" : "#604d2a",
-            selected ? 2.4 : 0.8, selected ? size * 0.022 : 0);
+          const alpha = Math.max(selected ? 0.32 : relative ? 0.10 : 0, intensity * 0.78);
+          if (alpha > 0.015) {
+            ctx.save();
+            ctx.globalAlpha = alpha;
+            ctx.fillStyle = colour;
+            ctx.shadowColor = colour;
+            ctx.shadowBlur = intensity * size * 0.028;
+            ctx.fill();
+            ctx.restore();
+          }
+          // The bright gold border identifies the key estimate independently
+          // of live pitch activity; the paired key receives a subtler border.
+          glowStroke(ctx, selected ? "#ffe5a0" : relative ? "#bca16c" : "#604d2a",
+            selected ? 2.8 : relative ? 1.5 : 0.8, selected ? size * 0.015 : 0);
           const at = (ring.inner + ring.outer) / 2;
           text(ctx, code, x + Math.cos(angle) * at, y + Math.sin(angle) * at,
-            Math.max(9, size * 0.033), selected ? "#fff1bf" : "#d6b46c");
+            Math.max(9, size * 0.033), selected || intensity > 0.30 ? "#fff1bf" : "#d6b46c");
         }
       }
       const centre = active?.code || "—";
       text(ctx, centre, x, y - size * 0.015, Math.max(20, size * 0.084), active ? "#ffe3a0" : "#8d7343");
-      text(ctx, active?.name || "KEY ESTIMATE", x, y + size * 0.069,
+      text(ctx, active?.name || (this.running && Math.max(...this.liveTarget) > 0.04 ? "ANALYSING…" : "KEY ESTIMATE"), x, y + size * 0.069,
         Math.max(8, size * 0.026), "#c8aa6a");
     }
   }

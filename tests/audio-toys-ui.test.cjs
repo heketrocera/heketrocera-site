@@ -11,7 +11,10 @@ function harness({ denied = false, tabAudio = true, surface = "browser", missing
     addEventListener(name, fn) { this.events[name] = fn; },
     setAttribute(name, value) { this.attributes[name] = value; }
   });
-  const ctx = new Proxy({}, { get: (target, name) => target[name] ||
+  const fills = [];
+  const ctx = new Proxy({
+    fill() { fills.push({colour: this.fillStyle, alpha: this.globalAlpha}); }
+  }, { get: (target, name) => target[name] ??
     (name === 'createRadialGradient' ? () => ({ addColorStop() {} }) : () => {}) });
   function instrument(fields) {
     const canvas = Object.assign(element(), {
@@ -33,8 +36,19 @@ function harness({ denied = false, tabAudio = true, surface = "browser", missing
   let tabRequests = 0, tabOptions;
   const track = { events: {}, stop() { stopped++; }, addEventListener(name, fn) { this.events[name] = fn; } };
   const stream = { getTracks: () => [track], getAudioTracks: () => [track] };
+  let testFrequency = 0;
   const analyser = { fftSize:8192, frequencyBinCount:4096,
-    getFloatTimeDomainData: dst => dst.fill(0), getFloatFrequencyData: dst => dst.fill(-Infinity) };
+    getFloatTimeDomainData: dst => {
+      if (!testFrequency) return dst.fill(0);
+      for (let i = 0; i < dst.length; i++) dst[i] = 0.12 * Math.sin(2 * Math.PI * testFrequency * i / 48000);
+    },
+    getFloatFrequencyData: dst => {
+      dst.fill(-Infinity);
+      if (testFrequency) {
+        const bin = Math.round(testFrequency * 8192 / 48000);
+        dst[bin - 1] = -32; dst[bin] = -12; dst[bin + 1] = -32;
+      }
+    } };
   class AudioContext {
     state = 'running';
     sampleRate = 48000;
@@ -64,7 +78,8 @@ function harness({ denied = false, tabAudio = true, surface = "browser", missing
     cancelAnimationFrame:id=>callbacks.delete(id)});
   const click = root => root.els['[data-listen]'].events.click();
   const frame = time => { const pending = [...callbacks.values()];callbacks.clear();pending.forEach(fn=>fn(time)); };
-  return { key, scope, click, frame, events, select, help, videoTrack,
+  return { key, scope, click, frame, events, select, help, videoTrack, fills,
+    setTestFrequency(frequency) { testFrequency = frequency; },
     setSource(value) { select.value=value; select.events.change(); },
     tabRequests:()=>tabRequests, tabOptions:()=>tabOptions,
     counts:()=>({requests,stopped,closed}) };
@@ -155,5 +170,31 @@ test('no microphone suggests tab input and permits switching', async () => {
   h.setSource('tab');
   await h.click(h.scope);
   assert.equal(h.scope.dataset.state,'listening');
+  h.events.pagehide();
+});
+
+
+test('Camelot glows on individual pitches before a key is established and fades in silence', async () => {
+  const h = harness();
+  h.key.buttons[1].events.click();
+  h.setSource('tab');
+  await h.click(h.key);
+  h.setTestFrequency(440);
+  h.fills.length = 0;
+  h.frame(100);
+  assert.match(h.key.els['[data-key-detail]'].textContent,/Pitch activity: A/);
+  assert.equal(h.key.els['[data-key-value]'].textContent,'—');
+  assert.ok(h.fills.some(fill => fill.colour === analysis.COLOURS[9] && fill.alpha > 0.2));
+  h.setTestFrequency(261.625565);
+  h.fills.length = 0;
+  h.frame(200);
+  assert.match(h.key.els['[data-key-detail]'].textContent,/Pitch activity: C/);
+  assert.ok(h.fills.some(fill => fill.colour === analysis.COLOURS[0] && fill.alpha > 0.2));
+  h.setTestFrequency(0);
+  for (let t = 300; t < 1600; t += 16) h.frame(t);
+  h.fills.length = 0;
+  h.frame(1700);
+  assert.ok(!h.fills.some(fill => analysis.COLOURS.includes(fill.colour)));
+  assert.equal(h.key.els['[data-key-value]'].textContent,'—');
   h.events.pagehide();
 });
