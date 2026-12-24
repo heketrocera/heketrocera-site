@@ -334,9 +334,10 @@
 }
 
 .adventure-newspaper-open {
-  color: var(--gold);
-  text-decoration: underline;
-  text-underline-offset: .18em;
+  max-width: 100%;
+  box-sizing: border-box;
+  justify-content: center;
+  text-align: center;
 }
 
 .adventure-newspaper-spread {
@@ -405,11 +406,6 @@
   margin-top: .25rem;
   text-align: center;
   font-size: clamp(.95rem, 1.7vw, 1.2rem);
-}
-
-.adventure-newspaper-open:hover,
-.adventure-newspaper-open:focus-visible {
-  color: var(--hover-gold);
 }
 
 @media (max-width: 44rem) {
