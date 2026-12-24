@@ -1,0 +1,249 @@
+/* A scalable CRT cabinet, inspired by the site's amber audio instrument. */
+.television {
+  --tv-gold: #ffd563;
+  --tv-amber: #fdb900;
+  --tv-metal: #140f09;
+  width: min(100%, 70rem);
+  margin: clamp(1rem, 4vw, 2.75rem) auto;
+}
+
+.television-cabinet {
+  position: relative;
+  aspect-ratio: 1200 / 740;
+  isolation: isolate;
+  background: url("images/television/television-frame.svg") center / 100% 100% no-repeat;
+  filter: drop-shadow(0 .6rem .9rem #000b);
+}
+
+/* These percentages map exactly to the 810 × 456 aperture in the SVG. */
+.television-screen {
+  position: absolute;
+  top: 14.8649%;
+  left: 6.6667%;
+  width: 67.5%;
+  height: 61.6216%;
+  border-radius: clamp(.35rem, 1.45vw, 1rem);
+  overflow: hidden;
+  isolation: isolate;
+  background: #020301;
+  box-shadow: 0 0 0 1px #f9c85b70, 0 0 .7rem #ffc24650, 0 0 2rem #ffb72830;
+  transition: box-shadow .3s ease;
+}
+
+.television[data-state="playing"] .television-screen {
+  box-shadow: 0 0 0 1px #ffdf8e9e, 0 0 1rem #ffd56378, 0 0 2.5rem #ffb1293e;
+}
+
+.television-screen::after {
+  content: "";
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow: inset 0 0 clamp(.6rem, 3vw, 2.2rem) #000c;
+  background: linear-gradient(150deg, #ffefb80e, transparent 30%);
+}
+
+.television-player,
+.television-player video,
+.television-player iframe {
+  width: 100%;
+  height: 100%;
+  display: block;
+  border: 0;
+  border-radius: 0;
+  background: #020301;
+}
+
+.television-player { position: absolute; inset: 0; }
+.television-player video { object-fit: contain; }
+
+.television-screen-status {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: .7rem;
+  padding: 1rem;
+  box-sizing: border-box;
+  color: var(--tv-gold);
+  background:
+    repeating-linear-gradient(0deg, #ffd56306 0 1px, transparent 1px 5px),
+    radial-gradient(ellipse at center, #ffd5630c, #020301 72%);
+  text-align: center;
+}
+
+.television-screen-status[hidden],
+.television-control[hidden] { display: none; }
+
+.television-screen-status p {
+  margin: 0;
+  font: 1.05rem/1.4 "WF Fafner", Georgia, serif;
+  text-shadow: 0 0 .65rem #ffba3755;
+}
+
+.television-screen-status .button {
+  font-size: clamp(.85rem, 1.5vw, 1.1rem);
+  cursor: pointer;
+  background: #140f09;
+}
+
+.television-screen-status .button:hover { background: var(--tv-gold); }
+
+.television-panel {
+  position: absolute;
+  top: 14%;
+  left: 79.5%;
+  width: 14.6%;
+  height: 47%;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(.35rem, 1vw, .85rem);
+  min-width: 0;
+}
+
+.television-readout {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .3rem;
+  min-width: 0;
+  padding: clamp(.35rem, 1vw, .65rem);
+  border: 1px solid #6e5126;
+  border-radius: .22rem;
+  background:
+    repeating-linear-gradient(90deg, #ffd56309 0 1px, transparent 1px 5px),
+    #090704;
+  box-shadow: inset 0 1px 4px #000;
+  color: var(--tv-gold);
+  font: clamp(.68rem, 1.5vw, 1.05rem)/1.1 monospace;
+  letter-spacing: .07em;
+  text-shadow: 0 0 .5rem #ffb32790;
+}
+
+.television-signal {
+  flex: none;
+  width: .48em;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #4d3c20;
+  box-shadow: inset 0 0 0 1px #8d7546;
+}
+
+.television[data-state="playing"] .television-signal {
+  background: var(--tv-gold);
+  box-shadow: 0 0 .4em var(--tv-amber);
+}
+
+.television-controls {
+  display: grid;
+  gap: clamp(.25rem, .7vw, .6rem);
+  flex: 1;
+  min-height: 0;
+}
+
+.television-control {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .4em;
+  min-width: 0;
+  min-height: 2.65rem;
+  padding: .45em .25em;
+  color: var(--tv-gold);
+  background: linear-gradient(155deg, #393025, #17120e 48%, #0e0b08);
+  border: 1px solid #65502f;
+  border-radius: .3rem;
+  box-shadow: inset 0 1px 1px #b5a07840, inset 0 -2px 2px #000b, 0 2px 3px #000;
+  font: clamp(.72rem, 1.5vw, 1.12rem)/1.15 "WF Fafner", Georgia, serif;
+  cursor: pointer;
+  transition: color .15s, border-color .15s, text-shadow .15s, box-shadow .15s;
+}
+
+.television-control svg {
+  flex: none;
+  width: 1.1em;
+  height: 1.1em;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.television-control:hover:not(:disabled),
+.television-control:focus-visible {
+  color: #fff0b1;
+  border-color: var(--tv-amber);
+  text-shadow: 0 0 .5rem var(--tv-amber);
+  box-shadow: inset 0 1px 1px #ffda9b55, inset 0 -2px 2px #000b, 0 0 .5rem #ffb52d30;
+}
+
+.television-control:active:not(:disabled) { transform: translateY(1px); }
+.television-control:disabled { opacity: .48; cursor: default; }
+.television-control [data-tv-icon][hidden] { display: none; }
+.television-status {
+  color: var(--foreground);
+  text-align: center;
+  font-family: var(--display-type);
+  font-size: 1.1rem;
+  margin: .8rem auto 0;
+  max-width: 50rem;
+}
+
+.television-status:empty { display: none; }
+.television-file-input { display: none; }
+
+@media (max-width: 56rem) {
+  .television-cabinet {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    aspect-ratio: auto;
+    background: none;
+    gap: .65rem;
+  }
+
+  .television-screen-housing {
+    position: relative;
+    aspect-ratio: 960 / 580;
+    background: url("images/television/television-frame-compact.svg") center / 100% 100% no-repeat;
+  }
+
+  .television-screen {
+    top: 7.2414%;
+    left: 4.375%;
+    width: 91.25%;
+    height: 85%;
+  }
+
+  .television-panel {
+    position: static;
+    width: auto;
+    height: auto;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    padding: .65rem;
+    border: 1px solid #745023;
+    border-radius: .7rem;
+    background: var(--tv-metal);
+  }
+
+  .television-controls { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .television-control { min-height: 2.75rem; font-size: .92rem; }
+  .television-readout { font-size: .85rem; min-height: 1.7rem; }
+}
+
+@media (max-width: 27rem) {
+  .television-panel { grid-template-columns: minmax(0, 1fr); }
+  .television-readout { justify-content: center; gap: .7rem; }
+  .television-control { min-height: 2.75rem; }
+  .television-status { font-size: 1rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .television-screen, .television-control { transition: none; }
+}

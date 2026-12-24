@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 580">
+  <defs>
+    <linearGradient id="case" x2=".9" y2="1">
+      <stop stop-color="#5c5140"/><stop offset=".19" stop-color="#2b251b"/>
+      <stop offset=".75" stop-color="#19150f"/><stop offset="1" stop-color="#080705"/>
+    </linearGradient>
+    <linearGradient id="bezel" x2="0" y2="1">
+      <stop stop-color="#74603a"/><stop offset=".24" stop-color="#22190f"/>
+      <stop offset=".79" stop-color="#100d09"/><stop offset="1" stop-color="#493820"/>
+    </linearGradient>
+    <pattern id="grain" width="5" height="5" patternUnits="userSpaceOnUse">
+      <path d="M0 .5h5" stroke="#bdac7c" stroke-opacity=".07"/>
+    </pattern>
+  </defs>
+  <rect x="4" y="4" width="952" height="572" rx="34" fill="url(#case)" stroke="#0c0907" stroke-width="3"/>
+  <rect x="14" y="14" width="932" height="552" rx="28" fill="#211a13" stroke="#76613c" stroke-opacity=".65"/>
+  <rect x="16" y="16" width="928" height="548" rx="27" fill="url(#grain)"/>
+  <rect x="28" y="28" width="904" height="525" rx="23" fill="#090704" stroke="#685537"/>
+  <rect x="35" y="35" width="890" height="510" rx="19" fill="url(#bezel)" stroke="#0a0806"/>
+  <rect x="42" y="42" width="876" height="493" rx="15" fill="#010201" stroke="#ad8e47" stroke-opacity=".45"/>
+  <path d="M48 557h864" stroke="#78603b" stroke-opacity=".45"/>
+  <g fill="#100d09" stroke="#695736"><circle cx="25" cy="25" r="4"/><circle cx="935" cy="25" r="4"/><circle cx="25" cy="555" r="4"/><circle cx="935" cy="555" r="4"/></g>
+</svg>

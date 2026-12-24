@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 740">
+  <defs>
+    <linearGradient id="case" x2=".85" y2="1">
+      <stop stop-color="#635b47"/><stop offset=".12" stop-color="#302b23"/>
+      <stop offset=".48" stop-color="#171511"/><stop offset=".82" stop-color="#26211a"/><stop offset="1" stop-color="#090807"/>
+    </linearGradient>
+    <linearGradient id="face" x1="0" y1="0" x2=".95" y2="1">
+      <stop stop-color="#2d2820"/><stop offset=".48" stop-color="#14120f"/><stop offset="1" stop-color="#1c1712"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#827350"/><stop offset=".14" stop-color="#342c20"/><stop offset=".7" stop-color="#120f0b"/><stop offset="1" stop-color="#58452b"/>
+    </linearGradient>
+    <linearGradient id="panel" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#211b13"/><stop offset="1" stop-color="#0a0907"/>
+    </linearGradient>
+    <pattern id="grain" width="4" height="4" patternUnits="userSpaceOnUse">
+      <path d="M0 .5h4" stroke="#b5aa82" stroke-opacity=".06"/>
+      <path d="M0 2.5h4" stroke="#000" stroke-opacity=".12"/>
+    </pattern>
+    <pattern id="grille" width="12" height="10" patternUnits="userSpaceOnUse">
+      <rect x="1" y="2" width="9" height="3" rx="1.5" fill="#080705"/>
+      <path d="M2 5.5h6" stroke="#665237" stroke-opacity=".55" stroke-width="1"/>
+    </pattern>
+    <radialGradient id="dial">
+      <stop stop-color="#494131"/><stop offset=".65" stop-color="#211c15"/><stop offset="1" stop-color="#0c0a07"/>
+    </radialGradient>
+    <g id="screw">
+      <circle r="6" fill="#080706" stroke="#6c5b40" stroke-width="1"/>
+      <circle r="4.1" fill="url(#dial)"/>
+      <path d="M-2.5 0h5" stroke="#0a0907" stroke-width="1.6"/>
+    </g>
+  </defs>
+  <!-- Feet and dimensional, brushed-metal cabinet. -->
+  <path d="M82 687h122l-11 43H70zm914 0h122l12 43H1007z" fill="#100d09" stroke="#493821" stroke-width="2"/>
+  <rect x="14" y="13" width="1172" height="691" rx="55" fill="url(#case)" stroke="#0a0806" stroke-width="3"/>
+  <rect x="26" y="25" width="1148" height="667" rx="45" fill="none" stroke="#84714b" stroke-opacity=".58" stroke-width="2"/>
+  <rect x="35" y="34" width="1130" height="649" rx="37" fill="url(#face)" stroke="#0d0b08" stroke-width="4"/>
+  <rect x="37" y="36" width="1126" height="645" rx="34" fill="url(#grain)"/>
+  <!-- Fine recessed seam and dark glass surround. Screen aperture is 810 × 456. -->
+  <rect x="52" y="76" width="866" height="522" rx="37" fill="#0a0805" stroke="#5e5037" stroke-width="2"/>
+  <rect x="61" y="86" width="848" height="504" rx="30" fill="url(#rim)" stroke="#090704" stroke-width="2"/>
+  <rect x="70" y="100" width="830" height="476" rx="23" fill="#060504" stroke="#a18a4f" stroke-opacity=".52" stroke-width="1.5"/>
+  <rect x="80" y="110" width="810" height="456" rx="17" fill="#010201"/>
+  <!-- Instrument enclosure; live HTML controls occupy its upper portion. -->
+  <rect x="933" y="76" width="214" height="522" rx="23" fill="#0d0b08" stroke="#4c3a23" stroke-width="2"/>
+  <rect x="940" y="83" width="200" height="508" rx="18" fill="url(#panel)" stroke="#6c5937" stroke-opacity=".62"/>
+  <path d="M951 92h178M951 453h178" stroke="#72532b" stroke-opacity=".5"/>
+  <rect x="952" y="479" width="176" height="88" rx="7" fill="#151009" stroke="#42321e"/>
+  <rect x="960" y="488" width="160" height="70" rx="4" fill="url(#grille)"/>
+  <path d="M960 576h160" stroke="#000" stroke-width="2"/>
+  <!-- Venting and tiny status strip, not part of the active display. -->
+  <rect x="66" y="620" width="836" height="32" rx="6" fill="#19140d" stroke="#45341f"/>
+  <rect x="78" y="627" width="312" height="18" rx="3" fill="url(#grille)"/>
+  <rect x="576" y="627" width="312" height="18" rx="3" fill="url(#grille)"/>
+  <path d="M417 636h41m54 0h41" stroke="#6c5631" stroke-width="1"/>
+  <path d="m484 628 9 8-9 8-9-8z" fill="#b78b42" opacity=".65"/>
+  <path d="M953 630h174" stroke="#594227" stroke-width="1.2"/>
+  <path d="M953 637h174" stroke="#080705" stroke-width="2"/>
+  <use href="#screw" x="58" y="58"/><use href="#screw" x="1142" y="58"/>
+  <use href="#screw" x="58" y="666"/><use href="#screw" x="1142" y="666"/>
+</svg>

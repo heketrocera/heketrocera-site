@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Musical Tele-Visions | Heketrocera</title>
   <link rel="stylesheet" href="../assets/site.css">
+  <link rel="stylesheet" href="../assets/television.css">
+  <script src="../assets/television-channels.js" defer></script>
+  <script src="../assets/television.js" defer></script>
   <link rel="icon" type="image/png" href="../assets/images/HeketroceraFavicon.png">
 </head>
 <body>
@@ -31,7 +34,44 @@
   </header>
   <main id="main">
     <h1>Musical Tele-Visions</h1>
-    <p>This page is being prepared for the migration.</p>
+    <section class="television" data-television data-state="empty" aria-label="Musical television player">
+      <div class="television-cabinet">
+        <div class="television-screen-housing">
+          <div class="television-screen">
+            <div class="television-player" data-tv-player></div>
+            <div class="television-screen-status" data-tv-overlay>
+              <p data-tv-message>No signal</p>
+              <button class="button" type="button" data-tv-choose>Choose videos</button>
+              <input class="television-file-input" type="file" accept="video/*,.webm,.mp4,.m4v,.mov,.ogv" multiple data-tv-files aria-label="Choose local video files">
+            </div>
+          </div>
+        </div>
+        <div class="television-panel">
+          <div class="television-readout" aria-label="Channel number">
+            <span>CH <output data-tv-channel-number aria-live="polite">--</output></span>
+            <span class="television-signal" aria-hidden="true"></span>
+          </div>
+          <div class="television-controls">
+            <button class="television-control" type="button" data-tv-play aria-label="Play video" aria-pressed="false" disabled>
+              <svg viewBox="0 0 24 24" aria-hidden="true" data-tv-icon="play"><path d="m8 5 12 7-12 7z"/></svg>
+              <svg viewBox="0 0 24 24" aria-hidden="true" data-tv-icon="pause" hidden><path d="M9 5v14m6-14v14" stroke-width="3"/></svg>
+              <span data-tv-label>Play</span>
+            </button>
+            <button class="television-control" type="button" data-tv-mute aria-label="Unmute sound" aria-pressed="false" disabled>
+              <svg viewBox="0 0 24 24" aria-hidden="true" data-tv-icon="mute"><path d="M3 9h4l5-4v14l-5-4H3zM16 9l5 6m0-6-5 6"/></svg>
+              <svg viewBox="0 0 24 24" aria-hidden="true" data-tv-icon="sound" hidden><path d="M3 9h4l5-4v14l-5-4H3zM16 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/></svg>
+              <span data-tv-label>Muted</span>
+            </button>
+            <button class="television-control" type="button" data-tv-next aria-label="Next channel" disabled>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 10 7-10 7zM19 5v14"/></svg>
+              <span>Channel</span>
+            </button>
+          </div>
+        </div>
+      </div>
+      <p class="television-status" data-tv-status role="status"></p>
+      <noscript><p class="television-status">JavaScript is required for the television controls.</p></noscript>
+    </section>
   </main>
   <footer class="site-footer">
     <div class="footer-banner">

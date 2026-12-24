@@ -1,0 +1,39 @@
+# Musical Tele-Visions
+
+The new cabinet is original, scalable SVG artwork. Desktop uses `assets/images/television/television-frame.svg`; narrow displays use the compact SVG with the controls below the screen.
+
+- `assets/television.css` — cabinet layout, screen glow and accessible controls.
+- `assets/television.js` — shuffled channels, auto-advance, play/pause, mute, channel selection, bounded error handling and a local file preview.
+- `assets/television-channels.js` — independent channel catalogue. No musical media is active in the initial migration.
+
+The old WordPress component was a standalone HTML document using the YouTube IFrame API. The recovered identifiers, preserved as inactive reference data only, are:
+
+```text
+64iEKfZNPpQ
+LfA1H5C_EHE
+QS5asNIwGxs
+xKcr2a2XO5k
+-Dd_Nituli4
+dCS73QWl0Pg
+doEtvwwntvQ
+bwgusQ0px_4
+_mCB00isZ5s
+OHMpn5Mlk3w
+92L_H1ulqfY
+af1ISPkV7oE
+DzeKRwJe-5w
+ogE_8MOZ5xg
+```
+
+The player is separate from the media catalogue. With no sources, it shows a no-signal state and offers a local video preview. Local selection stays in the visitor's browser; it does not upload anything.
+
+## Improvements over the legacy implementation
+
+- The media catalogue and player are decoupled from WordPress.
+- The YouTube API is loaded only when a YouTube channel is selected, and has a timeout and error handler.
+- Channel changes invalidate stale callbacks. No queued one-second skips can change a later selection.
+- Errors skip unavailable channels, retry recoverable errors once, and stop when every channel is unavailable rather than looping indefinitely.
+- Muting persists across channels. Playback starts muted on valid sources.
+- Added a play/pause control and autoplay-blocked status.
+- Removed the unused preload function (cueing a video could interrupt the active channel).
+- Added accessible state labels, focus indicators, reduced-motion styling, mobile control sizes and a compact cabinet.
