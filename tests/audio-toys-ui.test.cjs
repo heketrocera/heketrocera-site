@@ -225,3 +225,21 @@ test('quiet isolated tone still illuminates and gets a chromatic readout', async
   assert.equal(h.key.els['[data-key-value]'].textContent,'A4');
   h.events.pagehide();
 });
+
+test('dense spectral input lights at most six Camelot tonic segments while chromatic remains unrestricted', async () => {
+  const h = harness();
+  h.setSource('tab');
+  h.key.buttons[1].events.click();
+  await h.click(h.key);
+  h.setTestFrequency(440);
+  h.setSpectralPeaks([[261.63,-12],[293.66,-14],[329.63,-13],[349.23,-16],[392,-15],[440,-12]]);
+  h.fills.length = 0;
+  h.frame(100);
+  const coloured = h.fills.filter(fill => analysis.COLOURS.includes(fill.colour));
+  assert.ok(coloured.length > 0 && coloured.length <= 6);
+  h.key.buttons[0].events.click();
+  h.strokes.length = 0;
+  for (let t = 200; t < 320; t += 16) h.frame(t);
+  assert.ok(new Set(h.strokes.filter(stroke => analysis.COLOURS.includes(stroke.colour)).map(stroke => stroke.colour)).size > 3);
+  h.events.pagehide();
+});

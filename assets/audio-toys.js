@@ -4,7 +4,7 @@
   const A = window.AudioToysAnalysis;
   if (!A) return;
   const { NOTES, COLOURS, CAMELOT, clamp, rms, dbfs, estimatePitch,
-    spectrumChroma, estimateKey, scopeWindow } = A;
+    spectrumChroma, estimateKey, selectCamelotTones, scopeWindow } = A;
 
   // Both instruments share one explicitly selected audio input. The analyser
   // is never connected to the destination, and no video frames are read.
@@ -323,6 +323,7 @@
       this.lastKeyAnalysis = -Infinity;
       this.liveTarget = new Float32Array(12);
       this.liveGlow = new Float32Array(12);
+      this.camelotTones = [];
       this.updateReadout();
     }
 
@@ -335,7 +336,7 @@
         ? "Chromatic pitch rings" : "Camelot major and minor key wheel");
       this.modeNote.textContent = mode === "chromatic"
         ? "All detected pitch classes illuminate together; the strongest tone appears in the centre and readout."
-        : "All detected pitches illuminate their tonic segments. The readout shows the strongest tone until a key can be estimated; a bright outline then marks that key.";
+        : "The strongest few pitches illuminate their corresponding major and minor tonic segments. A bright outline marks the estimated key; its relative key has a softer outline.";
       this.updateReadout();
       if (this.ctx) this.render();
     }
@@ -507,6 +508,7 @@
       const ctx = this.ctx;
       const active = this.key;
       const tone = this.prominentTone();
+      this.camelotTones = selectCamelotTones(this.liveGlow, this.camelotTones);
       const step = Math.PI * 2 / 12;
       const rings = [
         { letter: "A", property: "minor", inner: size * 0.19, outer: size * 0.315 },
@@ -521,11 +523,11 @@
           const relative = active?.number === sector.number && active?.letter !== ring.letter;
           const tonic = sector[ring.property];
           const colour = COLOURS[tonic];
-          const intensity = clamp(this.liveGlow[tonic], 0, 1);
+          const intensity = this.camelotTones.includes(tonic) ? clamp(this.liveGlow[tonic], 0, 1) : 0;
           this.segment(x, y, ring.inner, ring.outer, angle - step / 2 + gap, angle + step / 2 - gap);
           ctx.fillStyle = "#14110d";
           ctx.fill();
-          const alpha = Math.max(selected ? 0.32 : relative ? 0.10 : 0, intensity * 0.78);
+          const alpha = Math.max(selected ? 0.40 : relative ? 0.12 : 0, intensity * 0.65);
           if (alpha > 0.015) {
             ctx.save();
             ctx.globalAlpha = alpha;

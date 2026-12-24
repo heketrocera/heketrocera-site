@@ -206,6 +206,20 @@
     return { ...toCamelot(best.tonic, best.mode), score: best.score, margin };
   }
 
+  // Limit the Camelot wheel to three genuinely prominent pitch classes.
+  // A small incumbent bias prevents neighbouring strengths from trading
+  // places on every frame without preventing a markedly stronger note
+  // from taking over. The chromatic display does not use this filter.
+  function selectCamelotTones(levels, previous = []) {
+    const strongest = Math.max(0, ...levels);
+    const cutoff = Math.max(0.055, strongest * 0.46);
+    return Array.from(levels, (level, pitchClass) => ({
+      pitchClass, level, rank: level * (previous.includes(pitchClass) ? 1.12 : 1)
+    })).filter(tone => tone.level >= cutoff)
+      .sort((a, b) => b.rank - a.rank || a.pitchClass - b.pitchClass)
+      .slice(0, 3).map(tone => tone.pitchClass);
+  }
+
   // Find a rising crossing near the start of a requested visible time window.
   // At low level the scope stays free-running instead of jittering on noise.
   function scopeWindow(samples, sampleRate, milliseconds) {
@@ -221,7 +235,7 @@
     return { start: latest, count };
   }
 
-  const api = { NOTES, COLOURS, CAMELOT, clamp, rms, dbfs, frequencyToNote, estimatePitch, spectrumChroma, toCamelot, estimateKey, scopeWindow };
+  const api = { NOTES, COLOURS, CAMELOT, clamp, rms, dbfs, frequencyToNote, estimatePitch, spectrumChroma, toCamelot, estimateKey, selectCamelotTones, scopeWindow };
   if (typeof module === "object" && module.exports) module.exports = api;
   else window.AudioToysAnalysis = Object.freeze(api);
 })();

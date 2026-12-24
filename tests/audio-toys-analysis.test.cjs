@@ -63,3 +63,12 @@ test('scope zero crossing and time-window extent', () => {
   assert.equal(dbfs(1), 0);
   assert.equal(dbfs(0), -Infinity);
 });
+
+test('Camelot selects at most three salient tones and does not chase tiny fluctuations', () => {
+  const { selectCamelotTones } = require('../assets/audio-toys-analysis.js');
+  assert.deepEqual(selectCamelotTones([.95,.8,.7,.65,.55,.4,.3,.2,.1,.05,0,0]), [0,1,2]);
+  assert.deepEqual(selectCamelotTones([.9,.35,.2,0,0,0,0,0,0,0,0,0]), [0]);
+  assert.deepEqual(selectCamelotTones(Array(12).fill(.02)), []);
+  assert.deepEqual(selectCamelotTones([.9,.75,.57,.60,0,0,0,0,0,0,0,0], [0,1,2]), [0,1,2]);
+  assert.deepEqual(selectCamelotTones([.9,.75,.57,.80,0,0,0,0,0,0,0,0], [0,1,2]), [0,1,3]);
+});
