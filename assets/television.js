@@ -92,6 +92,10 @@
       this.errorGeneration = undefined;
       this.player = undefined;
       this.mode = undefined;
+      this.ytSession = undefined;
+      this.ytExpectedId = undefined;
+      this.ytStarted = false;
+      this.ytRetry = 0;
 
       this.playButton.addEventListener("click", () => this.togglePlay());
       this.muteButton.addEventListener("click", () => this.toggleMute());
@@ -140,6 +144,9 @@
       window.clearTimeout(this.readyTimer);
       // Invalidate all callbacks before destroying the old player.
       this.generation++;
+      this.ytSession = undefined;
+      this.ytExpectedId = undefined;
+      this.ytStarted = false;
       this.ready = false;
       this.playing = false;
       if (this.mode === "youtube" && this.player) {
@@ -172,10 +179,24 @@
 
     async loadChannel(index, autoplay, retry = 0) {
       if (!this.channels.length) return;
+      const nextIndex = ((index % this.channels.length) + this.channels.length) % this.channels.length;
+      const channel = this.channels[nextIndex];
+
+      // Like the original television, reuse an already-ready YouTube player.
+      // Only the selected video changes; the iframe and mute state remain.
+      if (channel.type === "youtube" && this.mode === "youtube" && this.ready && this.player) {
+        window.clearTimeout(this.retryTimer);
+        window.clearTimeout(this.readyTimer);
+        this.generation++;
+        this.index = nextIndex;
+        this.wantsPlay = autoplay;
+        this.tuneYouTube(channel, retry);
+        return;
+      }
+
       this.clearCurrent();
       const generation = this.generation;
-      this.index = (index + this.channels.length) % this.channels.length;
-      const channel = this.channels[this.index];
+      this.index = nextIndex;
       this.wantsPlay = autoplay;
       this.mode = channel.type;
       this.setState("loading", "Tuning…");
@@ -219,10 +240,15 @@
         if (!active()) return;
         const target = document.createElement("div");
         this.mount.append(target);
+        const session = generation;
+        this.ytSession = session;
+        this.ytExpectedId = channel.id;
+        this.ytRetry = retry;
+        const currentSession = () => this.ytSession === session && this.mode === "youtube";
         const playerVars = { autoplay: 0, controls: 0, rel: 0, playsinline: 1 };
         if (/^https?:$/.test(window.location.protocol)) playerVars.origin = window.location.origin;
         this.readyTimer = window.setTimeout(() => {
-          if (active() && !this.ready) this.channelError(generation, retry, false);
+          if (currentSession() && !this.ready) this.channelError(this.generation, retry, false);
         }, 12000);
         this.player = new YT.Player(target, {
           width: "100%",
@@ -231,32 +257,46 @@
           playerVars,
           events: {
             onReady: event => {
-              if (!active()) return;
+              if (!currentSession()) return;
               window.clearTimeout(this.readyTimer);
               this.player = event.target;
               this.ready = true;
-              if (this.muted) this.player.mute(); else this.player.unMute();
-              this.setState("paused");
-              if (this.wantsPlay) this.playCurrent(generation);
+              this.tuneYouTube(this.channels[this.index], this.ytRetry);
             },
             onStateChange: event => {
-              if (!active()) return;
+              if (!currentSession() || !this.isYouTubeClipCurrent()) return;
               if (event.data === YT.PlayerState.PLAYING) {
+                window.clearTimeout(this.readyTimer);
+                this.ytStarted = true;
                 this.failed.clear();
                 this.setState("playing");
               } else if (event.data === YT.PlayerState.PAUSED) {
-                this.setState("paused");
+                // Ignore a late PAUSED event belonging to a departing clip.
+                if (this.ytStarted || !this.wantsPlay) {
+                  window.clearTimeout(this.readyTimer);
+                  this.setState("paused");
+                }
               } else if (event.data === YT.PlayerState.ENDED) {
-                this.advance(false);
-              } else if (event.data === YT.PlayerState.BUFFERING) {
+                // A late ENDED event must not skip the newly tuned channel.
+                if (this.ytStarted) this.advance(false);
+              } else if (event.data === YT.PlayerState.BUFFERING && this.wantsPlay) {
                 this.setState("loading", "Tuning…");
+              } else if (event.data === YT.PlayerState.CUED && !this.wantsPlay) {
+                window.clearTimeout(this.readyTimer);
+                this.setState("paused");
               }
             },
             onAutoplayBlocked: () => {
-              if (active()) this.setState("paused", "", "Press Play to start the channel.");
+              if (currentSession() && this.isYouTubeClipCurrent()) {
+                window.clearTimeout(this.readyTimer);
+                this.wantsPlay = false;
+                this.setState("paused", "", "Press Play to start the channel.");
+              }
             },
             onError: event => {
-              if (active()) this.channelError(generation, retry, event.data === 5);
+              if (currentSession() && this.isYouTubeClipCurrent()) {
+                this.channelError(this.generation, this.ytRetry, event.data === 5);
+              }
             }
           }
         });
@@ -269,6 +309,38 @@
           });
           this.channelError(generation, retry, false);
         }
+      }
+    }
+
+    isYouTubeClipCurrent() {
+      // getVideoData() can be empty while the iframe tunes a new channel.
+      // When the API does report an ID, reject events from the old clip.
+      const id = this.player?.getVideoData?.()?.video_id;
+      return !id || id === this.ytExpectedId;
+    }
+
+    tuneYouTube(channel, retry) {
+      const generation = this.generation;
+      this.ytExpectedId = channel.id;
+      this.ytRetry = retry;
+      this.ytStarted = false;
+      this.setState("loading", "Tuning…");
+      try {
+        // Muting before loadVideoById matches the legacy muted autoplay.
+        if (this.muted) this.player.mute(); else this.player.unMute();
+        this.readyTimer = window.setTimeout(() => {
+          if (generation === this.generation && this.wantsPlay && !this.ytStarted) {
+            this.channelError(generation, retry, false);
+          }
+        }, 18000);
+        if (this.wantsPlay) {
+          this.player.loadVideoById(channel.id);
+        } else {
+          this.player.cueVideoById(channel.id);
+          this.setState("paused");
+        }
+      } catch {
+        this.channelError(generation, retry, false);
       }
     }
 
@@ -302,6 +374,7 @@
       if (!this.channels.length) return;
       if (this.playing || (this.root.dataset.state === "loading" && this.wantsPlay)) {
         this.wantsPlay = false;
+        window.clearTimeout(this.readyTimer);
         if (this.mode === "local") this.player?.pause();
         else if (this.ready) this.player.pauseVideo();
         this.setState("paused");
@@ -322,6 +395,9 @@
     advance(manual) {
       if (!this.channels.length) return;
       if (manual) this.failed.clear();
+      // The catalogue is Fisher-Yates shuffled once at startup. Both the
+      // Channel button and ENDED advance through that same shuffled sequence.
+      // Modulo in loadChannel wraps the final channel back to the first.
       this.loadChannel(this.index + 1, true);
     }
 
