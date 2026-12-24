@@ -316,6 +316,23 @@
   outline-offset: 3px;
 }
 
+/* Magnified artwork behaves like a hand-tool canvas; scrollbars and touch
+   scrolling remain native. */
+.adventure-newspaper--spread.is-zoomed .adventure-newspaper-spread {
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.adventure-newspaper--spread.is-zoomed .adventure-newspaper-page img {
+  -webkit-user-drag: none;
+}
+
+.adventure-newspaper--spread.is-panning .adventure-newspaper-viewport,
+.adventure-newspaper--spread.is-panning .adventure-newspaper-spread {
+  cursor: grabbing;
+}
+
 .adventure-newspaper-open {
   color: var(--gold);
   text-decoration: underline;
