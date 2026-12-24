@@ -194,6 +194,11 @@
         window.addEventListener("resize", () => this.resize());
       }
       this.resize();
+      if (document.fonts?.load) {
+        document.fonts.load('300 16px "Copperplate Light"')
+          .then(() => { if (!this.running) this.render(); })
+          .catch(() => { /* The serif fallback remains legible. */ });
+      }
     }
 
     resize() {
@@ -278,10 +283,10 @@
     }
   }
 
-  function text(ctx, textValue, x, y, size, colour = "#ffd563", weight = "400") {
+  function text(ctx, textValue, x, y, size, colour = "#ffd563", weight = "300") {
     ctx.save();
     ctx.fillStyle = colour;
-    ctx.font = `${weight} ${size}px "WF Fafner", Georgia, serif`;
+    ctx.font = `${weight} ${size}px "Copperplate Light", Copperplate, Georgia, serif`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText(textValue, x, y);
