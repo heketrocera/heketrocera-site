@@ -159,7 +159,11 @@
   white-space: nowrap;
 }
 
-.adventure-choice-panel {
+/* The unlit grid sits on its own static canvas. Only the transparent layers
+   containing the active segments receive the amber glow and flicker. */
+.adventure-choice-panel,
+.adventure-choice-lights,
+.adventure-choice-flicker-lights {
   position: absolute;
   inset: 0;
   display: block;
@@ -167,29 +171,60 @@
   height: 100%;
 }
 
-.adventure-choice-screen:hover .adventure-choice-panel,
-.adventure-choice-screen:focus-visible .adventure-choice-panel {
-  filter: brightness(1.16);
+.adventure-choice-lights,
+.adventure-choice-flicker-lights {
+  filter:
+    drop-shadow(0 0 1px #ffb02675)
+    drop-shadow(0 0 3px #ff861b45);
+}
+
+.adventure-choice-screen:hover .adventure-choice-lights,
+.adventure-choice-screen:focus-visible .adventure-choice-lights,
+.adventure-choice-screen:hover .adventure-choice-flicker-lights,
+.adventure-choice-screen:focus-visible .adventure-choice-flicker-lights {
+  filter:
+    brightness(1.12)
+    drop-shadow(0 0 1px #ffc04c99)
+    drop-shadow(0 0 4px #ff8a1e65);
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .adventure-choice-panel {
-    animation: adventure-choice-panel-glow 5s ease-in-out infinite alternate;
+  .adventure-choice-lights {
+    animation: adventure-choice-power-flicker 8.1s linear infinite;
   }
 
-  .adventure-choices li:nth-child(even) .adventure-choice-panel {
-    animation-delay: -2.5s;
+  .adventure-choice-flicker-lights {
+    animation: adventure-choice-cell-flicker 5.9s linear infinite;
   }
 
-  .adventure-choice-screen:hover .adventure-choice-panel,
-  .adventure-choice-screen:focus-visible .adventure-choice-panel {
-    animation: none;
+  /* Adjacent screens fluctuate independently rather than in unison. */
+  .adventure-choices li:nth-child(even) .adventure-choice-lights {
+    animation-duration: 9.7s;
+    animation-delay: -3.1s;
+  }
+
+  .adventure-choices li:nth-child(even) .adventure-choice-flicker-lights {
+    animation-duration: 7.3s;
+    animation-delay: -2.4s;
   }
 }
 
-@keyframes adventure-choice-panel-glow {
-  from { opacity: .90; }
-  to { opacity: 1; }
+/* Brief, shallow power dips separated by longer stable periods. */
+@keyframes adventure-choice-power-flicker {
+  0%, 17%, 20%, 42%, 46%, 73%, 77%, 100% { opacity: 1; }
+  18.4% { opacity: .86; }
+  43.5% { opacity: .92; }
+  45% { opacity: .82; }
+  74.5% { opacity: .88; }
+}
+
+/* A small scattered group of active segments fluctuates independently. */
+@keyframes adventure-choice-cell-flicker {
+  0%, 20%, 25%, 48%, 54%, 79%, 84%, 100% { opacity: 1; }
+  22% { opacity: .70; }
+  49.5% { opacity: .84; }
+  52% { opacity: .62; }
+  81% { opacity: .70; }
 }
 
 .adventure-about-link {

@@ -56,7 +56,7 @@
 
   // Paint a real matrix of rectangular light segments. The SVG and live label
   // are rendered together as cells; neither is painted as a solid silhouette on screen.
-  function renderPanel(display, image, label, canvas) {
+  function renderPanel(display, image, label, canvas, lights, flickerLights) {
     const width = display.clientWidth;
     const height = display.clientHeight;
     if (width < 24 || height < 24) return false;
@@ -102,14 +102,24 @@
 
     const pixels = sample.getImageData(0, 0, mask.width, mask.height).data;
     const ratio = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = Math.max(1, Math.round(width * ratio));
-    canvas.height = Math.max(1, Math.round(height * ratio));
 
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return false;
-    ctx.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);
-    ctx.fillStyle = "#080604";
-    ctx.fillRect(0, 0, width, height);
+    // Separate the static unlit grid from the illuminated segments so neither
+    // the bloom nor the flicker can lighten the inactive cells or screen frame.
+    function prepareCanvas(layer) {
+      layer.width = Math.max(1, Math.round(width * ratio));
+      layer.height = Math.max(1, Math.round(height * ratio));
+      const context = layer.getContext("2d");
+      if (!context) return null;
+      context.setTransform(layer.width / width, 0, 0, layer.height / height, 0, 0);
+      return context;
+    }
+
+    const background = prepareCanvas(canvas);
+    const steady = prepareCanvas(lights);
+    const flicker = prepareCanvas(flickerLights);
+    if (!background || !steady || !flicker) return false;
+    background.fillStyle = "#080604";
+    background.fillRect(0, 0, width, height);
 
     // The gaps are deliberately much wider than in a drawn grid overlay.
     // Faint outer edges make the lit cells luminous without filling the gaps.
@@ -134,16 +144,21 @@
         const x = column * pitchX + gapX;
         const y = row * pitchY + gapY;
 
-        if (coverage < .10) {
-          ctx.fillStyle = "#221509";
-          ctx.fillRect(x, y, segmentWidth, segmentHeight);
-          continue;
-        }
+        // All cells have the same dark housing, including the ones that
+        // temporarily dim beneath the independently animated light layers.
+        background.fillStyle = "#221509";
+        background.fillRect(x, y, segmentWidth, segmentHeight);
+        if (coverage < .10) continue;
 
-        // Individual cells have dim/bright levels. At no point is there a
-        // continuous amber background beneath the logo or the words.
+        // A deterministic scatter of roughly one cell in eight has its own
+        // flicker timing. The selection is repeatable for a given grid.
+        const hash = (Math.imul(row + 1, 73856093) ^ Math.imul(column + 1, 19349663)) >>> 0;
+        const ctx = hash % 23 < 3 ? flicker : steady;
+
+        // The active layers stay transparent between cells. A restrained
+        // amber halo is drawn close to each individual luminous rectangle.
         const strength = Math.min(1, coverage * 1.35);
-        const halo = .10 + .15 * strength;
+        const halo = .14 + .20 * strength;
         ctx.fillStyle = "rgba(255, 135, 8, " + halo + ")";
         ctx.fillRect(x - pitchX * .07, y - pitchY * .07,
           segmentWidth + pitchX * .14, segmentHeight + pitchY * .14);
@@ -186,22 +201,31 @@
       return; // Leave the original image and live text in place.
     }
 
-    const canvas = document.createElement("canvas");
-    canvas.className = "adventure-choice-panel";
-    canvas.setAttribute("aria-hidden", "true");
+    function createLayer(className) {
+      const layer = document.createElement("canvas");
+      layer.className = className;
+      layer.setAttribute("aria-hidden", "true");
+      return layer;
+    }
+
+    const canvas = createLayer("adventure-choice-panel");
+    const lights = createLayer("adventure-choice-lights");
+    const flickerLights = createLayer("adventure-choice-flicker-lights");
     let frame = 0;
 
     function update() {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
         try {
-          if (!renderPanel(display, image, label, canvas)) return;
-          if (!canvas.isConnected) display.append(canvas);
+          if (!renderPanel(display, image, label, canvas, lights, flickerLights)) return;
+          if (!canvas.isConnected) display.append(canvas, lights, flickerLights);
           display.classList.add("is-segmented");
         } catch {
           // If the browser cannot sample the image (for example, an offline
           // file-origin restriction), retain the normal clickable fallback.
           canvas.remove();
+          lights.remove();
+          flickerLights.remove();
           display.classList.remove("is-segmented");
         }
       });
