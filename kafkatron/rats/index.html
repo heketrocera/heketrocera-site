@@ -10,6 +10,7 @@
   <script src="../../assets/story-reveal.js" defer></script>
   <script src="../../assets/visual-loops.js" defer></script>
   <script src="../../assets/adventure-audio.js" defer></script>
+  <script src="../../assets/adventure-newspaper.js" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -59,8 +60,31 @@
     </div>
     </div>
     <div class="adventure-extras">
-    <figure class="adventure-newspaper">
-      <a href="https://heketrocera.co.uk/wp-content/uploads/2024/01/ratsconfinedpages.png"><img src="https://heketrocera.co.uk/wp-content/uploads/2024/01/ratsconfinedpages-2048x1499.png" srcset="https://heketrocera.co.uk/wp-content/uploads/2024/01/ratsconfinedpages-300x220.png 300w, https://heketrocera.co.uk/wp-content/uploads/2024/01/ratsconfinedpages-1024x750.png 1024w, https://heketrocera.co.uk/wp-content/uploads/2024/01/ratsconfinedpages-768x562.png 768w, https://heketrocera.co.uk/wp-content/uploads/2024/01/ratsconfinedpages-1536x1124.png 1536w, https://heketrocera.co.uk/wp-content/uploads/2024/01/ratsconfinedpages-2048x1499.png 2048w" sizes="(max-width: 77rem) 94vw, 74rem" width="7796" height="5707" loading="lazy" alt="Rats: Confined newspaper spread"></a>
+    <figure class="adventure-newspaper adventure-newspaper--spread" data-newspaper-viewer>
+      <div class="adventure-newspaper-controls" data-newspaper-controls hidden>
+        <button class="button" type="button" data-newspaper-zoom-out aria-label="Zoom out" title="Zoom out" disabled>−</button>
+        <output class="adventure-newspaper-zoom-value" data-newspaper-zoom-value aria-live="polite">100%</output>
+        <button class="button" type="button" data-newspaper-zoom-in aria-label="Zoom in" title="Zoom in">+</button>
+        <button class="button" type="button" data-newspaper-zoom-fit aria-label="Fit newspaper to page" disabled>Fit</button>
+      </div>
+      <div class="adventure-newspaper-viewport" data-newspaper-viewport role="region" tabindex="0" aria-label="CYNOSURE newspaper: Social Behaviour in Confined Spaces">
+        <div class="adventure-newspaper-spread" data-newspaper-spread>
+          <span class="adventure-newspaper-page">
+            <span class="adventure-newspaper-ink-ornaments" aria-hidden="true">
+              <span class="adventure-newspaper-rule adventure-newspaper-rule--upper"></span>
+              <span class="adventure-newspaper-rule adventure-newspaper-rule--lower"></span>
+            </span>
+            <img src="../../assets/newspapers/social-behaviour-in-confined-spaces-page-1.webp" width="2186" height="3200" loading="lazy" decoding="async" alt="CYNOSURE newspaper, page one: Social Behaviour in Confined Spaces and The Mouse Utopia Experiment.">
+          </span>
+          <span class="adventure-newspaper-page">
+            <span class="adventure-newspaper-ink-ornaments" aria-hidden="true">
+              <span class="adventure-newspaper-rule adventure-newspaper-rule--upper"></span>
+              <span class="adventure-newspaper-rule adventure-newspaper-rule--lower"></span>
+            </span>
+            <img src="../../assets/newspapers/social-behaviour-in-confined-spaces-page-2.webp" width="2186" height="3200" loading="lazy" decoding="async" alt="CYNOSURE newspaper, page two: The Rise and Fall of Fortunes, and reflections on work and society.">
+          </span>
+        </div>
+      </div>
     </figure>
     <video data-visual-loop width="1024" height="1024" muted loop playsinline preload="none" aria-hidden="true">
       <source src="../../assets/video/kafkatron/k06-02-the-ossuary-passage.webm" type="video/webm">
