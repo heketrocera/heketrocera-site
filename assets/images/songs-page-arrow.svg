@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 42" fill="none">
+  <!-- An original, sinuous ink ornament with a leaf-shaped arrowhead. -->
+  <g stroke="#352619" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M5 33C13 38 28 27 25 18C22 10 10 13 11 22C12 28 20 29 23 23C28 14 36 12 57 20" stroke-width="2.3"/>
+    <path d="M26 22C25 31 33 35 38 31C41 28 37 24 34 27M32 17C35 9 42 6 47 12" stroke-width="1.5"/>
+    <path d="M47 10C51 15 56 18 61 20C55 21 51 24 47 30C48 25 50 22 54 20C50 18 48 15 47 10Z" fill="#352619" stroke-width="1.1"/>
+    <path d="M13 33C9 32 7 28 7 25C12 25 14 29 13 33Z" fill="#352619" stroke-width=".8"/>
+  </g>
+</svg>

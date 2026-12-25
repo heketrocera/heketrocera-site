@@ -1,6 +1,7 @@
 /* A quiet, book-like stage: the artwork is the interface. */
 .songs-book {
   --paper-edge: #dfd4b5;
+  --book-paper-wash: linear-gradient(125deg, #fffcf5ae, #fffdf6bf 48%, #fff8ecae);
   --book-ink: #c3ad80;
   width: min(100%, 67.5rem);
   margin-inline: auto;
@@ -29,10 +30,27 @@
   display: grid;
   align-items: center;
   justify-items: center;
+  /* Isolate the ink from the surrounding website. The grain is placed
+     on the figure itself so it can never extend outside the active pages. */
+  isolation: isolate;
+  background-color: #f8f0df;
+  background-image:
+    var(--book-paper-wash),
+    url("newspapers/newsprint-grain.webp"),
+    url("newspapers/newsprint-grain.webp");
+  background-position: center, left top, right bottom;
+  background-size: 100% 100%, 50.05% auto, 50.05% auto;
+  background-repeat: no-repeat;
   box-shadow: 0 1px 1px #0008, 0 7px 20px #0009;
 }
 .songs-spread[hidden] { display: none !important; }
-.songs-spread--single { width: 50%; aspect-ratio: 8 / 9; }
+.songs-spread--single {
+  width: 50%;
+  aspect-ratio: 8 / 9;
+  background-image: var(--book-paper-wash), url("newspapers/newsprint-grain.webp");
+  background-size: 100% 100%, 100% auto;
+  background-position: center, center;
+}
 .songs-spread--pair { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0; }
 .songs-spread video {
   display: block;
@@ -41,7 +59,9 @@
   height: 100%;
   max-width: 100%;
   object-fit: contain;
-  background: #000;
+  background: transparent;
+  /* White becomes paper; dark artwork behaves like printed ink. */
+  mix-blend-mode: multiply;
 }
 .songs-book.is-book-enhanced .songs-book-stage {
   aspect-ratio: 16 / 9;
@@ -99,8 +119,8 @@
   position: absolute;
   right: 0;
   bottom: 0;
-  width: 72%;
-  height: 72%;
+  width: 82%;
+  height: 82%;
   background: linear-gradient(135deg, #0000 42%, #544835c2 50%, #aa9976 52%, #f1e7c7 78%, #c8b892 100%);
   clip-path: polygon(0 100%, 100% 0, 100% 100%);
   filter: drop-shadow(-2px -2px 2px #0009);
@@ -110,13 +130,12 @@
 .songs-book-turn::after {
   content: "";
   position: absolute;
-  right: 13%;
-  bottom: 13%;
-  width: 8px;
-  height: 8px;
-  border: solid currentColor;
-  border-width: 1.5px 1.5px 0 0;
-  transform: rotate(45deg);
+  right: 5%;
+  bottom: 5%;
+  width: 53%;
+  height: 37%;
+  background: url("images/songs-page-arrow.svg") center / contain no-repeat;
+  pointer-events: none;
 }
 .songs-book-turn:hover::before, .songs-book-turn:focus-visible::before {
   width: 100%;
@@ -217,3 +236,4 @@
 @media (prefers-reduced-motion: reduce) {
   .songs-book-turn::before { transition: none; }
 }
+
