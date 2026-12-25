@@ -37,11 +37,22 @@
   padding-block: clamp(1rem, 4vw, 3.5rem) 0;
 }
 
-.home-about-intro {
+/* Keep the portrait and vertical heading together as a floating artwork
+   so both the introduction and, if necessary, the quotation flow around it. */
+.home-about-copy {
+  display: flow-root;
+  min-width: 0;
+}
+
+.home-about-profile {
+  float: left;
   display: grid;
-  grid-template-columns: minmax(0, 23%) auto minmax(0, 1fr);
-  align-items: center;
-  gap: clamp(.5rem, 1vw, 1rem);
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: clamp(.3rem, .8vw, .65rem);
+  width: clamp(7.5rem, 27%, 17rem);
+  max-width: 48%;
+  margin: 0 clamp(.55rem, 1.3vw, 1.2rem) .35rem 0;
 }
 
 .home-about-intro h1 {
@@ -64,10 +75,12 @@
 .home-portrait {
   grid-column: 1;
   grid-row: 1;
+  min-width: 0;
 }
 
 .home-about-intro p {
   margin: 0;
+  overflow-wrap: break-word;
 }
 
 .home-about blockquote {
@@ -170,29 +183,14 @@
     align-items: end;
   }
 
-  .home-about-intro {
-    grid-template-columns: auto minmax(0, 1fr);
-    align-items: start;
-    column-gap: .65rem;
+  .home-about-profile {
+    width: min(48%, 9.75rem);
+    margin-right: .55rem;
+    gap: .3rem;
   }
 
   .home-about-intro h1 {
-    grid-column: 1;
-    grid-row: 2;
-    align-self: start;
-  }
-
-  .home-about-intro p {
-    grid-column: 2;
-    grid-row: 2;
-    min-width: 0;
-  }
-
-  .home-portrait {
-    grid-column: 1 / -1;
-    grid-row: 1;
-    max-width: 8rem;
-    justify-self: start;
+    font-size: clamp(1rem, 3.4vw, 1.2rem);
   }
 
   .home-about-moth {
