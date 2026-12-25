@@ -72,3 +72,28 @@ test('Camelot selects at most three salient tones and does not chase tiny fluctu
   assert.deepEqual(selectCamelotTones([.9,.75,.57,.60,0,0,0,0,0,0,0,0], [0,1,2]), [0,1,2]);
   assert.deepEqual(selectCamelotTones([.9,.75,.57,.80,0,0,0,0,0,0,0,0], [0,1,2]), [0,1,3]);
 });
+
+test('scope history stores bounded min/max buckets, does not duplicate overlapping reads and leaves gaps',()=>{
+  const {ScopeHistory}=require('../assets/audio-toys-analysis.js');
+  const h=new ScopeHistory(100,10);
+  h.push(Float32Array.from([-.5,.75,0,0,0,0,0,0,0,0]),1000,10);
+  h.push(Float32Array.from([-.5,.75,0,0,0,0,0,0,0,0]),1000,10); // overlap is ignored
+  h.push(Float32Array.from([-1,1,0,0,0,0,0,0,0,0]),1000,50);
+  const {minimum,maximum,elapsedMs}=h.columns(50,5);
+  assert.equal(minimum[0],-.5);assert.equal(maximum[0],.75);
+  assert.equal(minimum[1],Infinity);assert.equal(maximum[2],-Infinity);
+  assert.equal(minimum[4],-1);assert.equal(maximum[4],1);assert.equal(elapsedMs,50);
+  h.push(Float32Array.of(.3),1000,180);const recent=h.columns(100,10);assert.equal(recent.minimum[0],Infinity);
+  h.clear();assert.equal(h.columns(100,10).elapsedMs,0);
+});
+test('maximum oscilloscope history supports 1,000,000 milliseconds without raw audio storage',()=>{
+  const {ScopeHistory}=require('../assets/audio-toys-analysis.js');
+  const h=new ScopeHistory();
+  assert.equal(h.capacity,100001);
+  h.push(Float32Array.of(-.25,.25),1000,2);
+  h.push(Float32Array.of(-.5,.5),1000,1000000);
+  const c=h.columns(1000000,1000);
+  assert.equal(c.minimum[0],-.25);assert.equal(c.maximum[999],.5);
+  assert.equal(c.elapsedMs,1000000);
+  assert.equal(c.minimum[500],Infinity);
+});

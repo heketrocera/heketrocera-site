@@ -10,6 +10,7 @@
   <script src="../assets/audio-monitor.js" defer></script>
   <script src="../assets/kaoss-pad.js" defer></script>
   <script src="../assets/audio-toys.js" defer></script>
+  <script src="../assets/audio-workspace.js" defer></script>
   <link rel="icon" type="image/png" href="../assets/images/HeketroceraFavicon.png">
 </head>
 <body class="audio-toys-page">
@@ -69,176 +70,212 @@
       </div>
       <p class="monitor-advice">Use headphones when monitoring a microphone to avoid feedback. A shared browser tab may continue playing through its original output.</p>
     </section>
-    <section class="audio-instrument" data-key-instrument data-state="idle" aria-labelledby="key-title">
-      <h2 id="key-title">Chromatic Key Visualiser</h2>
-      <div class="instrument-frame">
-        <div class="instrument-toolbar">
-          <div class="instrument-modes" role="group" aria-label="Visualiser mode">
-            <button type="button" data-key-mode="chromatic" aria-pressed="true">Chromatic</button>
-            <button type="button" data-key-mode="camelot" aria-pressed="false">Camelot</button>
-          </div>
-          <button type="button" class="instrument-listen" data-listen aria-pressed="false">Begin Listening</button>
+    <div class="audio-dock-workspace kaoss-instrument" data-audio-workspace data-kaoss-pad data-pad-active="false" data-pad-playing="false" data-arranging="false">
+      <div class="workspace-toolbar" aria-label="Instrument layout controls">
+        <button type="button" data-workspace-arrange aria-pressed="false">Arrange windows</button>
+        <button type="button" data-workspace-reset>Reset layout</button>
+        <p data-workspace-help hidden>Drag a window by its grip into any dock, or choose a dock and use the arrow buttons.</p>
+        <p data-workspace-status role="status" class="workspace-status"></p>
+      </div>
+      <div class="audio-dock dock-wide" data-dock-zone="top" aria-label="Top full-width dock">
+        <section class="audio-instrument audio-module" data-audio-module="key" data-key-instrument data-state="idle" aria-labelledby="key-title">
+              <h2 id="key-title">Chromatic Key Visualiser</h2>
+              <div class="instrument-frame">
+                <div class="instrument-toolbar">
+                  <div class="instrument-modes" role="group" aria-label="Visualiser mode">
+                    <button type="button" data-key-mode="chromatic" aria-pressed="true">Chromatic</button>
+                    <button type="button" data-key-mode="camelot" aria-pressed="false">Camelot</button>
+                  </div>
+                  <button type="button" class="instrument-listen" data-listen aria-pressed="false">Begin Listening</button>
+                </div>
+                <div class="key-instrument-layout">
+                  <div class="instrument-screen key-screen">
+                    <canvas width="600" height="600" role="img" aria-label="Chromatic pitch rings">Live chromatic pitch or Camelot key display.</canvas>
+                  </div>
+                  <div class="instrument-side">
+                    <div class="instrument-readout">
+                      <span class="instrument-label">Detected tone / key</span>
+                      <output data-key-value aria-live="off">—</output>
+                      <p data-key-detail>Detected pitch</p>
+                    </div>
+                    <p class="instrument-description" data-key-note>Concentric rings illuminate when their corresponding pitch is detected.</p>
+                  </div>
+                </div>
+                <p class="instrument-status" data-instrument-status role="status">Input off</p>
+              </div>
+            </section>
+      </div>
+      <div class="audio-workbench modular-workbench">
+        <div class="audio-dock dock-column" data-dock-zone="left" aria-label="Left dock">
+          <section class="audio-instrument audio-module" data-audio-module="scope" data-pinnable data-scope-instrument data-state="idle" aria-labelledby="scope-title">
+                <h2 id="scope-title">Oscilloscope</h2>
+                <div class="instrument-frame">
+                  <div class="instrument-toolbar">
+                    <button type="button" class="instrument-listen" data-listen aria-pressed="false">Begin Listening</button>
+                    <div class="scope-controls">
+                      <label>Signal
+                        <select data-scope-source aria-label="Oscilloscope signal">
+                          <option value="input">Browser / microphone</option>
+                          <option value="pad" disabled>Kaossilator output</option>
+                        </select>
+                      </label>
+                      <label>Time window
+                        <select data-scope-time>
+                          <option value="5">5 ms</option>
+                          <option value="10">10 ms</option>
+                          <option value="25" selected>25 ms</option>
+                          <option value="50">50 ms</option>
+                          <option value="100">100 ms</option>
+                          <option value="250">250 ms</option>
+                          <option value="500">500 ms</option>
+                          <option value="1000">1,000 ms · 1 s</option>
+                          <option value="2000">2,000 ms · 2 s</option>
+                          <option value="5000">5,000 ms · 5 s</option>
+                          <option value="10000">10,000 ms · 10 s</option>
+                          <option value="30000">30,000 ms · 30 s</option>
+                          <option value="60000">60,000 ms · 1 min</option>
+                          <option value="120000">120,000 ms · 2 min</option>
+                          <option value="300000">300,000 ms · 5 min</option>
+                          <option value="600000">600,000 ms · 10 min</option>
+                          <option value="1000000">1,000,000 ms · 16:40</option>
+                        </select>
+                      </label>
+                      <label>Display gain
+                        <select data-scope-gain>
+                          <option value="0.5">×0.5</option>
+                          <option value="1" selected>×1</option>
+                          <option value="2">×2</option>
+                          <option value="4">×4</option>
+                        </select>
+                      </label>
+                    </div>
+                  </div>
+                  <div class="instrument-screen scope-screen">
+                    <canvas width="1200" height="400" role="img" aria-label="Live audio waveform">Live audio amplitude over time.</canvas>
+                  </div>
+                  <div class="scope-readouts">
+                    <div class="instrument-readout">
+                      <span class="instrument-label">Peak level</span>
+                      <output data-scope-peak aria-live="off">—</output>
+                    </div>
+                    <div class="instrument-readout">
+                      <span class="instrument-label">Sample rate</span>
+                      <output data-scope-rate aria-live="off">—</output>
+                    </div>
+                  </div>
+                  <p class="scope-history-info" data-scope-history-info hidden></p>
+                  <p class="instrument-status" data-instrument-status role="status">Input off</p>
+                </div>
+              </section>
         </div>
-        <div class="key-instrument-layout">
-          <div class="instrument-screen key-screen">
-            <canvas width="600" height="600" role="img" aria-label="Chromatic pitch rings">Live chromatic pitch or Camelot key display.</canvas>
-          </div>
-          <div class="instrument-side">
-            <div class="instrument-readout">
-              <span class="instrument-label">Detected tone / key</span>
-              <output data-key-value aria-live="off">—</output>
-              <p data-key-detail>Detected pitch</p>
+        <div class="audio-dock dock-column" data-dock-zone="middle" aria-label="Middle dock">
+          <section class="audio-instrument audio-module kaoss-performance" data-audio-module="performance" data-pinnable aria-labelledby="kaoss-title">
+            <h2 id="kaoss-title">Kaossilator</h2>
+            <div class="instrument-frame">
+              <div class="instrument-toolbar">
+                        <label class="pad-select-label">Instrument
+                          <select data-pad-mode>
+                            <option value="synth">Synthesiser</option>
+                            <option value="microphone">Microphone FX</option>
+                          </select>
+                        </label>
+                        <button type="button" data-pad-follow>Follow input key</button>
+                        <div class="instrument-modes">
+                          <button type="button" data-pad-enable>Enable pad</button>
+                          <button type="button" data-pad-stop disabled>Stop</button>
+                        </div>
+                      </div>
+              <div class="pad-surface-column">
+                          <div class="pad-axis pad-axis-y"><span class="pad-normal-axis synth-only">Filter cutoff</span><span class="pad-normal-axis mic-only">Effect intensity</span><span class="pad-loop-axis">Filter cutoff</span></div>
+                          <div class="instrument-screen pad-screen">
+                            <div class="pad-surface" data-pad-surface tabindex="0" role="application" aria-label="Synthesiser XY pad">
+                              <div class="pad-grid" aria-hidden="true"></div>
+                              <div class="pad-crosshair" data-pad-cursor aria-hidden="true"></div>
+                            </div>
+                          </div>
+                          <div class="pad-axis"><span class="pad-normal-axis synth-only">Pitch / octave</span><span class="pad-normal-axis mic-only">Filter cutoff</span><span class="pad-loop-axis">Effect intensity</span></div>
+                          <p class="pad-instruction pad-play-help">Drag to play, or use arrows and Space.</p>
+                          <div class="pad-readouts">
+                            <div class="instrument-readout"><span class="instrument-label">Key</span><output data-pad-key>C major · free play</output></div>
+                            <div class="instrument-readout"><span class="instrument-label">Pad position</span><output data-pad-pitch>—</output></div>
+                          </div>
+                          <p class="instrument-status" data-pad-status role="status">Pad off</p>
+                        </div>
+              <p class="pad-instruction mic-only">Select Microphone as the shared source and use headphones to prevent feedback.</p>
             </div>
-            <p class="instrument-description" data-key-note>Concentric rings illuminate when their corresponding pitch is detected.</p>
-          </div>
+          </section>
         </div>
-        <p class="instrument-status" data-instrument-status role="status">Input off</p>
-      </div>
-    </section>
-    <div class="audio-workbench">
-    <section class="audio-instrument" data-scope-instrument data-state="idle" aria-labelledby="scope-title">
-      <h2 id="scope-title">Oscilloscope</h2>
-      <div class="instrument-frame">
-        <div class="instrument-toolbar">
-          <button type="button" class="instrument-listen" data-listen aria-pressed="false">Begin Listening</button>
-          <div class="scope-controls">
-            <label>Signal
-              <select data-scope-source aria-label="Oscilloscope signal">
-                <option value="input">Browser / microphone</option>
-                <option value="pad" disabled>Pad output</option>
-              </select>
-            </label>
-            <label>Time window
-              <select data-scope-time>
-                <option value="5">5 ms</option>
-                <option value="10">10 ms</option>
-                <option value="25" selected>25 ms</option>
-                <option value="50">50 ms</option>
-                <option value="100">100 ms</option>
-              </select>
-            </label>
-            <label>Display gain
-              <select data-scope-gain>
-                <option value="0.5">×0.5</option>
-                <option value="1" selected>×1</option>
-                <option value="2">×2</option>
-                <option value="4">×4</option>
-              </select>
-            </label>
-          </div>
-        </div>
-        <div class="instrument-screen scope-screen">
-          <canvas width="1200" height="400" role="img" aria-label="Live audio waveform">Live audio amplitude over time.</canvas>
-        </div>
-        <div class="scope-readouts">
-          <div class="instrument-readout">
-            <span class="instrument-label">Peak level</span>
-            <output data-scope-peak aria-live="off">—</output>
-          </div>
-          <div class="instrument-readout">
-            <span class="instrument-label">Sample rate</span>
-            <output data-scope-rate aria-live="off">—</output>
-          </div>
-        </div>
-        <p class="instrument-status" data-instrument-status role="status">Input off</p>
-      </div>
-    </section>
-    <section class="audio-instrument kaoss-instrument" data-kaoss-pad data-pad-active="false" data-pad-playing="false" aria-labelledby="kaoss-title">
-      <h2 id="kaoss-title">Kaoss Pad</h2>
-      <div class="instrument-frame">
-        <div class="instrument-toolbar">
-          <label class="pad-select-label">Instrument
-            <select data-pad-mode>
-              <option value="synth">Synthesiser</option>
-              <option value="microphone">Microphone FX</option>
-            </select>
-          </label>
-          <button type="button" data-pad-follow>Follow input key</button>
-          <div class="instrument-modes">
-            <button type="button" data-pad-enable>Enable pad</button>
-            <button type="button" data-pad-stop disabled>Stop</button>
-          </div>
-        </div>
-        <div class="pad-layout">
-          <div class="pad-surface-column">
-            <div class="pad-axis pad-axis-y"><span class="pad-normal-axis synth-only">Filter cutoff</span><span class="pad-normal-axis mic-only">Effect intensity</span><span class="pad-loop-axis">Filter cutoff</span></div>
-            <div class="instrument-screen pad-screen">
-              <div class="pad-surface" data-pad-surface tabindex="0" role="application" aria-label="Synthesiser XY pad">
-                <div class="pad-grid" aria-hidden="true"></div>
-                <div class="pad-crosshair" data-pad-cursor aria-hidden="true"></div>
+        <div class="audio-dock dock-column" data-dock-zone="right" aria-label="Right dock">
+          <section class="audio-instrument audio-module kaoss-control-module" data-audio-module="controls" aria-labelledby="kaoss-controls-title">
+            <h2 id="kaoss-controls-title">Kaossilator controls</h2>
+            <div class="instrument-frame">
+              <div class="pad-controls modular-pad-controls">
+                <fieldset class="pad-parameters pad-control-group">
+                                <legend>Sound &amp; effects</legend>
+                                <label class="synth-only">Waveform<select data-pad-wave><option value="sine">Sine</option><option value="triangle">Triangle</option><option value="square">Square</option><option value="sawtooth">Sawtooth</option></select></label>
+                                <label class="synth-only">Base octave<select data-pad-octave><option value="2">2</option><option value="3" selected>3</option><option value="4">4</option><option value="5">5</option></select></label>
+                                <label>Filter<select data-pad-filter><option value="lowpass">Low-pass</option><option value="highpass">High-pass</option></select></label>
+                                <label>Effect<select data-pad-effect><option value="none">None</option><option value="chorus">Chorus</option><option value="flanger">Flanger</option><option value="delay">Delay</option></select></label>
+                                <label>Resonance<input data-pad-resonance type="range" min=".1" max="9" step=".1" value=".7"></label>
+                                <label>Feedback<input data-pad-feedback type="range" min="0" max="65" value="25"></label>
+                                <label class="synth-only">Wet level<input data-pad-wet type="range" min="0" max="85" value="45"></label>
+                                <label>Pad volume<input data-pad-volume type="range" min="0" max="60" value="30"></label>
+                              </fieldset>
+                <fieldset class="pad-adsr synth-only pad-control-group">
+                                <legend>Envelope · ADSR</legend>
+                                <label>Attack (s)<input data-pad-attack type="range" min=".005" max="1" step=".005" value=".04"></label>
+                                <label>Decay (s)<input data-pad-decay type="range" min=".005" max="1" step=".005" value=".18"></label>
+                                <label>Sustain<input data-pad-sustain type="range" min="0" max="100" value="65"></label>
+                                <label>Release (s)<input data-pad-release type="range" min=".02" max="2" step=".02" value=".3"></label>
+                              </fieldset>
+                <fieldset class="pad-arpeggiator synth-only pad-control-group">
+                                <legend>Arpeggiator</legend>
+                                <label class="pad-arp-enable"><input type="checkbox" data-pad-arp> Arpeggiate held notes</label>
+                                <label>Tempo (BPM)<input data-pad-arp-bpm type="number" min="40" max="240" step="1" value="120" inputmode="numeric"></label>
+                                <label>Rate<select data-pad-arp-division><option value="4">1/4</option><option value="8" selected>1/8</option><option value="16">1/16</option></select></label>
+                                <label>Direction<select data-pad-arp-direction><option value="up">Up</option><option value="down">Down</option><option value="updown">Up / down</option></select></label>
+                                <label>Octave range<select data-pad-arp-octaves><option value="1">1</option><option value="2" selected>2</option><option value="3">3</option></select></label>
+                                <label class="pad-arp-gate">Gate<input data-pad-arp-gate type="range" min="15" max="95" value="75"></label>
+                              </fieldset>
               </div>
             </div>
-            <div class="pad-axis"><span class="pad-normal-axis synth-only">Pitch / octave</span><span class="pad-normal-axis mic-only">Filter cutoff</span><span class="pad-loop-axis">Effect intensity</span></div>
-            <p class="pad-instruction pad-play-help">Drag to play, or use arrows and Space.</p>
-            <div class="pad-readouts">
-              <div class="instrument-readout"><span class="instrument-label">Key</span><output data-pad-key>C major · free play</output></div>
-              <div class="instrument-readout"><span class="instrument-label">Pad position</span><output data-pad-pitch>—</output></div>
-            </div>
-            <p class="instrument-status" data-pad-status role="status">Pad off</p>
-          </div>
-          <div class="pad-controls">
-            <div class="pad-control-bank">
-              <fieldset class="pad-parameters pad-control-group">
-                <legend>Sound &amp; effects</legend>
-                <label class="synth-only">Waveform<select data-pad-wave><option value="sine">Sine</option><option value="triangle">Triangle</option><option value="square">Square</option><option value="sawtooth">Sawtooth</option></select></label>
-                <label class="synth-only">Base octave<select data-pad-octave><option value="2">2</option><option value="3" selected>3</option><option value="4">4</option><option value="5">5</option></select></label>
-                <label>Filter<select data-pad-filter><option value="lowpass">Low-pass</option><option value="highpass">High-pass</option></select></label>
-                <label>Effect<select data-pad-effect><option value="none">None</option><option value="chorus">Chorus</option><option value="flanger">Flanger</option><option value="delay">Delay</option></select></label>
-                <label>Resonance<input data-pad-resonance type="range" min=".1" max="9" step=".1" value=".7"></label>
-                <label>Feedback<input data-pad-feedback type="range" min="0" max="65" value="25"></label>
-                <label class="synth-only">Wet level<input data-pad-wet type="range" min="0" max="85" value="45"></label>
-                <label>Pad volume<input data-pad-volume type="range" min="0" max="60" value="30"></label>
-              </fieldset>
-              <fieldset class="pad-adsr synth-only pad-control-group">
-                <legend>Envelope · ADSR</legend>
-                <label>Attack (s)<input data-pad-attack type="range" min=".005" max="1" step=".005" value=".04"></label>
-                <label>Decay (s)<input data-pad-decay type="range" min=".005" max="1" step=".005" value=".18"></label>
-                <label>Sustain<input data-pad-sustain type="range" min="0" max="100" value="65"></label>
-                <label>Release (s)<input data-pad-release type="range" min=".02" max="2" step=".02" value=".3"></label>
-              </fieldset>
-            </div>
-            <div class="pad-extra-bank">
-              <fieldset class="pad-arpeggiator synth-only pad-control-group">
-                <legend>Arpeggiator</legend>
-                <label class="pad-arp-enable"><input type="checkbox" data-pad-arp> Arpeggiate held notes</label>
-                <label>Tempo (BPM)<input data-pad-arp-bpm type="number" min="40" max="240" step="1" value="120" inputmode="numeric"></label>
-                <label>Rate<select data-pad-arp-division><option value="4">1/4</option><option value="8" selected>1/8</option><option value="16">1/16</option></select></label>
-                <label>Direction<select data-pad-arp-direction><option value="up">Up</option><option value="down">Down</option><option value="updown">Up / down</option></select></label>
-                <label>Octave range<select data-pad-arp-octaves><option value="1">1</option><option value="2" selected>2</option><option value="3">3</option></select></label>
-                <label class="pad-arp-gate">Gate<input data-pad-arp-gate type="range" min="15" max="95" value="75"></label>
-              </fieldset>
+          </section>
+          <section class="audio-instrument audio-module kaoss-recorder-module" data-audio-module="recorder" aria-labelledby="kaoss-recorder-title">
+            <h2 id="kaoss-recorder-title">Session &amp; loops</h2>
+            <div class="instrument-frame">
               <div class="pad-recorder">
-                <div class="pad-record-heading"><span>Session recorder</span><output data-pad-timer>00:00</output></div>
-                <label class="mic-only pad-consent"><input type="checkbox" data-pad-consent> I have permission to record and process this microphone audio.</label>
-                <div class="pad-record-controls">
-                  <button type="button" data-pad-record disabled>● Record</button>
-                  <button type="button" data-pad-record-stop disabled>■ Stop recording</button>
-                  <button type="button" data-pad-download disabled>Download session audio (WAV)</button>
-                </div>
-                <div class="pad-loop-panel">
-                  <div class="pad-record-heading"><span>Loop deck</span><output data-pad-loop-status>No recorded take</output></div>
-                  <div class="pad-record-controls">
-                    <button type="button" data-pad-loop-play disabled>▶ Play loop</button>
-                    <button type="button" data-pad-loop-stop disabled>■ Stop loop</button>
-                    <button type="button" data-pad-overdub disabled>Overdub one loop</button>
-                    <button type="button" data-pad-undo disabled>Undo last take</button>
-                  </div>
-                  <div class="pad-loop-controls">
-                    <label class="pad-loop-check"><input type="checkbox" data-pad-loop-fx> Process loop through effects</label>
-                    <label class="pad-loop-check"><input type="checkbox" data-pad-loop-only disabled> Pad controls loop effects only</label>
-                    <label>Loop level<input type="range" data-pad-loop-volume min="0" max="100" value="100"></label>
-                  </div>
-                  <p class="pad-instruction">Overdub records one loop; Undo restores the previous take.</p>
-                </div>
-                <p class="pad-instruction">WAV · up to five minutes per take. Pad output only. Download before closing the page.</p>
-              </div>
+                              <div class="pad-take-panel">
+                              <div class="pad-record-heading"><span>Session recorder</span><output data-pad-timer>00:00</output></div>
+                              <label class="mic-only pad-consent"><input type="checkbox" data-pad-consent> I have permission to record and process this microphone audio.</label>
+                              <div class="pad-record-controls">
+                                <button type="button" data-pad-record disabled>● Record</button>
+                                <button type="button" data-pad-record-stop disabled>■ Stop recording</button>
+                                <button type="button" data-pad-download disabled>Download session audio (WAV)</button>
+                              </div>
+                              </div>
+                              <div class="pad-loop-panel">
+                                <div class="pad-record-heading"><span>Loop deck</span><output data-pad-loop-status>No recorded take</output></div>
+                                <div class="pad-record-controls">
+                                  <button type="button" data-pad-loop-play disabled>▶ Play loop</button>
+                                  <button type="button" data-pad-loop-stop disabled>■ Stop loop</button>
+                                  <button type="button" data-pad-overdub disabled>Overdub one loop</button>
+                                  <button type="button" data-pad-undo disabled>Undo last take</button>
+                                </div>
+                                <div class="pad-loop-controls">
+                                  <label class="pad-loop-check"><input type="checkbox" data-pad-loop-fx> Process loop through effects</label>
+                                  <label class="pad-loop-check"><input type="checkbox" data-pad-loop-only disabled> Pad controls loop effects only</label>
+                                  <label>Loop level<input type="range" data-pad-loop-volume min="0" max="100" value="100"></label>
+                                </div>
+                                <p class="pad-instruction">Overdub records one loop; Undo restores the previous take.</p>
+                              </div>
+                              <p class="pad-instruction pad-record-note">WAV · up to five minutes per take. Pad output only. Download before closing the page.</p>
+                            </div>
             </div>
-          </div>
+          </section>
         </div>
-        <p class="pad-instruction mic-only">Select Microphone as the shared source and use headphones to prevent feedback.</p>
-        <audio data-pad-audio playsinline hidden></audio>
       </div>
-    </section>
+      <div class="audio-dock dock-wide" data-dock-zone="bottom" aria-label="Bottom full-width dock"></div>
+      <audio data-pad-audio playsinline hidden></audio>
     </div>
     <p class="audio-privacy">Audio is analysed locally in your browser and, when the monitor is enabled, played live through your selected output. Recording is opt-in and local to the pad; browser-tab audio is analysed for key detection, never routed to the pad or its recorder. Microphone recordings require permission. No audio is uploaded. When sharing a tab, its video is not processed.</p>
     <noscript><p>Enable JavaScript to use the audio instruments.</p></noscript>

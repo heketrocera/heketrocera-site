@@ -4,7 +4,7 @@
   const A = window.AudioToysAnalysis;
   if (!A) return;
   const { NOTES, COLOURS, CAMELOT, clamp, rms, dbfs, estimatePitch,
-    spectrumChroma, estimateKey, selectCamelotTones, scopeWindow } = A;
+    spectrumChroma, estimateKey, selectCamelotTones, scopeWindow, ScopeHistory } = A;
 
   // Both visualisers and the opt-in live monitor share one explicitly
   // selected audio input. Nothing is played unless the monitor is enabled;
@@ -590,7 +590,7 @@
       this.running = true;
       this.button.textContent = "Stop Listening";
       this.button.setAttribute("aria-pressed", "true");
-      this.setStatus("listening", "Pad output");
+      this.setStatus("listening", "Kaossilator output");
       this.animation = requestAnimationFrame(time => this.tick(time));
     }
 
@@ -605,7 +605,7 @@
     }
 
     stop() {
-      if (this.padAnalyser) this.finish("idle", "Pad display off");
+      if (this.padAnalyser) this.finish("idle", "Kaossilator display off");
       else super.stop();
     }
 
@@ -615,7 +615,7 @@
       if (wasRunning) this.stop();
       if (this.signal.value === "pad") {
         if (wasRunning) this.startPad();
-        else this.setStatus("idle", "Pad output selected. Begin listening to view it.");
+        else this.setStatus("idle", "Kaossilator output selected. Begin listening to view it.");
       } else if (wasRunning) return this.start();
       else this.setStatus("idle", "Shared input selected. Begin listening to view it.");
     }
@@ -623,7 +623,7 @@
     clearPad(analyser) {
       if (this.padSession?.analyser !== analyser) return;
       this.padSession = null;
-      if (this.padAnalyser === analyser) this.finish("idle", "Pad off. Shared input available.");
+      if (this.padAnalyser === analyser) this.finish("idle", "Kaossilator off. Shared input available.");
       if (this.signal) {
         if (this.signal.options[1]) this.signal.options[1].disabled = true;
         if (this.signal.value === "pad") this.signal.value = "input";
@@ -644,7 +644,11 @@
       this.gain = root.querySelector("[data-scope-gain]");
       this.peak = root.querySelector("[data-scope-peak]");
       this.rate = root.querySelector("[data-scope-rate]");
+      this.historyInfo = root.querySelector("[data-scope-history-info]");
+      this.history = new ScopeHistory();
       [this.time, this.gain].forEach(control => control.addEventListener("change", () => {
+        this.historyCache = null;
+        this.updateHistoryInfo();
         if (!this.running) this.render();
       }));
       this.reset();
@@ -655,8 +659,23 @@
       this.samples = null;
       this.sampleRate = 0;
       this.lastReadout = -Infinity;
+      this.history?.clear();
+      this.historyCache = null;
       this.peak.textContent = "—";
       this.rate.textContent = "—";
+      this.updateHistoryInfo();
+    }
+
+    updateHistoryInfo() {
+      if (!this.historyInfo) return;
+      const ms = Number(this.time.value) || 25;
+      this.historyInfo.hidden = ms <= 100;
+      if (ms <= 100) return;
+      const elapsed = this.history?.endMs === null || this.history?.firstMs === null
+        ? 0 : Math.min(ms, this.history.endMs - this.history.firstMs);
+      const format = value => value < 1000 ? Math.round(value) + " ms"
+        : (value / 1000).toLocaleString("en-GB", { maximumFractionDigits: 1 }) + " s";
+      this.historyInfo.textContent = "Amplitude history · " + format(elapsed) + " / " + format(ms);
     }
 
     analyse(time) {
@@ -664,6 +683,8 @@
       analyser.getFloatTimeDomainData(this.timeData);
       this.samples = this.timeData;
       this.sampleRate = context.sampleRate;
+      const endMs = Number.isFinite(context.currentTime) ? context.currentTime * 1000 : time;
+      this.history.push(this.samples, this.sampleRate, endMs);
       if (time - this.lastReadout >= 250) {
         this.lastReadout = time;
         let peak = 0;
@@ -671,6 +692,7 @@
         const level = dbfs(peak);
         this.peak.textContent = Number.isFinite(level) ? `${Math.max(-96, level).toFixed(1)} dBFS` : "−∞ dBFS";
         this.rate.textContent = (this.sampleRate / 1000).toFixed(1) + " kHz";
+        this.updateHistoryInfo();
       }
     }
 
@@ -709,7 +731,24 @@
       ctx.beginPath();
       const gain = Number(this.gain.value) || 1;
       const ms = Number(this.time.value) || 25;
-      if (!this.samples || !this.sampleRate) {
+      if (ms > 100) {
+        // Show peak envelopes in timestamp order, leaving unobserved periods
+        // blank rather than stretching a short waveform across a long window.
+        const count = Math.max(1, Math.min(Math.floor(width), Math.ceil(ms / this.history.bucketMs)));
+        const end = this.history.endMs ?? 0;
+        const refreshMs = ms >= 10000 ? 150 : 25;
+        if (!this.historyCache || this.historyCache.window !== ms || this.historyCache.count !== count ||
+            end - this.historyCache.end >= refreshMs) {
+          this.historyCache = {window:ms,count,end,...this.history.columns(ms,count)};
+        }
+        const {minimum, maximum} = this.historyCache;
+        for (let i = 0; i < count; i++) {
+          if (!Number.isFinite(minimum[i])) continue;
+          const x = padX + width * (i + .5) / count;
+          ctx.moveTo(x, centre - clamp(maximum[i] * gain, -1.4, 1.4) * height * .45);
+          ctx.lineTo(x, centre - clamp(minimum[i] * gain, -1.4, 1.4) * height * .45);
+        }
+      } else if (!this.samples || !this.sampleRate) {
         ctx.moveTo(padX, centre);
         ctx.lineTo(padX + width, centre);
       } else {

@@ -235,7 +235,72 @@
     return { start: latest, count };
   }
 
-  const api = { NOTES, COLOURS, CAMELOT, clamp, rms, dbfs, frequencyToNote, estimatePitch, spectrumChroma, toCamelot, estimateKey, selectCamelotTones, scopeWindow };
+  // Long time windows retain only 10 ms min/max amplitude buckets, not
+  // raw audio. A fixed ring covers 1,000,000 ms without unbounded memory.
+  class ScopeHistory {
+    constructor(maxMs = 1000000, bucketMs = 10) {
+      this.bucketMs = bucketMs;
+      this.capacity = Math.ceil(maxMs / bucketMs) + 1;
+      this.minimum = new Float32Array(this.capacity);
+      this.maximum = new Float32Array(this.capacity);
+      this.ids = new Float64Array(this.capacity);
+      this.clear();
+    }
+
+    clear() {
+      this.ids.fill(-1);
+      this.firstMs = null;
+      this.endMs = null;
+    }
+
+    push(samples, sampleRate, endMs) {
+      if (!samples.length || !Number.isFinite(endMs) || !(sampleRate > 0)) return;
+      if (this.endMs !== null && endMs <= this.endMs) return;
+      const step = 1000 / sampleRate;
+      // An analyser buffer overlaps earlier reads: process only the new
+      // samples. If the browser stopped delivering frames, retain the gap.
+      const newCount = this.endMs === null ? samples.length
+        : Math.min(samples.length, Math.max(0, Math.round((endMs - this.endMs) / step)));
+      const from = samples.length - newCount;
+      const start = Math.max(0, endMs - newCount * step);
+      if (newCount && this.firstMs === null) this.firstMs = start;
+      for (let i = from; i < samples.length; i++) {
+        const at = endMs - (samples.length - i) * step;
+        if (at < 0) continue;
+        const id = Math.floor(at / this.bucketMs);
+        const slot = id % this.capacity;
+        const sample = samples[i];
+        if (this.ids[slot] !== id) {
+          this.ids[slot] = id;
+          this.minimum[slot] = sample;
+          this.maximum[slot] = sample;
+        } else {
+          this.minimum[slot] = Math.min(this.minimum[slot], sample);
+          this.maximum[slot] = Math.max(this.maximum[slot], sample);
+        }
+      }
+      this.endMs = endMs;
+    }
+
+    columns(windowMs, count) {
+      const minimum = new Float32Array(count).fill(Infinity);
+      const maximum = new Float32Array(count).fill(-Infinity);
+      if (this.endMs === null || count < 1 || windowMs <= 0) return {minimum, maximum, elapsedMs:0};
+      const start = this.endMs - windowMs;
+      const first = Math.max(0, Math.floor(start / this.bucketMs));
+      const last = Math.floor(this.endMs / this.bucketMs);
+      for (let id = Math.max(first, last - this.capacity + 1); id <= last; id++) {
+        const slot = id % this.capacity;
+        if (this.ids[slot] !== id) continue;
+        const x = clamp(Math.floor(((id + .5) * this.bucketMs - start) / windowMs * count), 0, count - 1);
+        minimum[x] = Math.min(minimum[x], this.minimum[slot]);
+        maximum[x] = Math.max(maximum[x], this.maximum[slot]);
+      }
+      return {minimum, maximum, elapsedMs:Math.min(windowMs, Math.max(0, this.endMs - (this.firstMs ?? this.endMs)))};
+    }
+  }
+
+  const api = { NOTES, COLOURS, CAMELOT, clamp, rms, dbfs, frequencyToNote, estimatePitch, spectrumChroma, toCamelot, estimateKey, selectCamelotTones, scopeWindow, ScopeHistory };
   if (typeof module === "object" && module.exports) module.exports = api;
   else window.AudioToysAnalysis = Object.freeze(api);
 })();
