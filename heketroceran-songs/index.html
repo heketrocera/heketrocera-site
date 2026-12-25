@@ -6,7 +6,7 @@
   <title>Heketroceran Songs | Heketrocera</title>
   <link rel="stylesheet" href="../assets/site.css">
   <link rel="stylesheet" href="../assets/songs.css">
-  <script src="../assets/visual-loops.js" defer></script>
+  <script src="../assets/songs-book.js" defer></script>
   <link rel="icon" type="image/png" href="../assets/images/HeketroceraFavicon.png">
 </head>
 <body>
@@ -33,42 +33,66 @@
   </header>
   <main id="main">
     <h1>Heketroceran Songs</h1>
-    <ol class="songs-pages" role="list" aria-label="Portfolio pages">
-      <li class="songs-single-page">
-        <img src="../assets/video/songs/01-moth-seraph.webp" width="960" height="1080" alt="Moth Seraph">
-      </li>
-      <li>
-        <video data-visual-loop width="960" height="540" poster="../assets/video/songs/02-pages-1-2.webp" muted loop playsinline preload="none" aria-label="Portfolio pages 1–2">
-          <source src="../assets/video/songs/02-pages-1-2.webm" type="video/webm">
-        </video>
-      </li>
-      <li>
-        <video data-visual-loop width="960" height="540" poster="../assets/video/songs/03-pages-3-4.webp" muted loop playsinline preload="none" aria-label="Portfolio pages 3–4">
-          <source src="../assets/video/songs/03-pages-3-4.webm" type="video/webm">
-        </video>
-      </li>
-      <li class="songs-single-page">
-        <img src="../assets/video/songs/04-moth-seraph-text.webp" width="960" height="1080" alt="Moth Seraph text" loading="lazy">
-      </li>
-      <li>
-        <video data-visual-loop width="960" height="540" poster="../assets/video/songs/05-pages-6-7.webp" muted loop playsinline preload="none" aria-label="Portfolio pages 6–7">
-          <source src="../assets/video/songs/05-pages-6-7.webm" type="video/webm">
-        </video>
-      </li>
-      <li>
-        <img src="../assets/video/songs/06-scribbles.webp" width="480" height="270" alt="Scribbles" loading="lazy">
-      </li>
-      <li>
-        <video data-visual-loop width="960" height="540" poster="../assets/video/songs/07-shrooms.webp" muted loop playsinline preload="none" aria-label="Shrooms">
-          <source src="../assets/video/songs/07-shrooms.webm" type="video/webm">
-        </video>
-      </li>
-      <li class="songs-single-page">
-        <video data-visual-loop width="960" height="1080" poster="../assets/video/songs/08-page-0.webp" muted loop playsinline preload="none" aria-label="Portfolio page 0">
-          <source src="../assets/video/songs/08-page-0.webm" type="video/webm">
-        </video>
-      </li>
-    </ol>
+    <div class="songs-book" data-songs-book role="region" aria-label="Portfolio book">
+      <div class="songs-book-stage" data-book-stage tabindex="0" aria-label="Portfolio pages; use left and right arrow keys to turn pages">
+        <figure class="songs-spread songs-spread--single" data-book-spread data-label="Front cover">
+          <video width="960" height="1080" poster="../assets/video/songs/01-moth-seraph.webp" muted loop playsinline preload="none" controls aria-label="Front cover — Moth Seraph">
+            <source src="../assets/video/songs/01-moth-seraph.webm" type="video/webm">
+          </video>
+        </figure>
+        <figure class="songs-spread songs-spread--spread" data-book-spread data-label="Pages 1–2">
+          <video width="1920" height="1080" poster="../assets/video/songs/02-pages-1-2.webp" muted loop playsinline preload="none" controls aria-label="Portfolio pages 1–2">
+            <source src="../assets/video/songs/02-pages-1-2.webm" type="video/webm">
+          </video>
+        </figure>
+        <figure class="songs-spread songs-spread--spread" data-book-spread data-label="Pages 3–4">
+          <video width="1920" height="1080" poster="../assets/video/songs/03-pages-3-4.webp" muted loop playsinline preload="none" controls aria-label="Portfolio pages 3–4">
+            <source src="../assets/video/songs/03-pages-3-4.webm" type="video/webm">
+          </video>
+        </figure>
+        <figure class="songs-spread songs-spread--pair" data-book-spread data-label="Moth and moon spread">
+          <video width="960" height="1080" poster="../assets/video/songs/04a-moth-moon.webp" muted loop playsinline preload="none" controls aria-label="Moth and moon — left page">
+            <source src="../assets/video/songs/04a-moth-moon.webm" type="video/webm">
+          </video>
+          <video width="960" height="1080" poster="../assets/video/songs/04b-moth-moon.webp" muted loop playsinline preload="none" controls aria-label="Moth and moon — right page">
+            <source src="../assets/video/songs/04b-moth-moon.webm" type="video/webm">
+          </video>
+        </figure>
+        <figure class="songs-spread songs-spread--spread" data-book-spread data-label="Pages 6–7">
+          <video width="1920" height="1080" poster="../assets/video/songs/05-pages-6-7.webp" muted loop playsinline preload="none" controls aria-label="Portfolio pages 6–7">
+            <source src="../assets/video/songs/05-pages-6-7.webm" type="video/webm">
+          </video>
+        </figure>
+        <figure class="songs-spread songs-spread--spread" data-book-spread data-label="Scribbles">
+          <video width="1920" height="1080" poster="../assets/video/songs/06-scribbles.webp" muted loop playsinline preload="none" controls aria-label="Scribbles spread">
+            <source src="../assets/video/songs/06-scribbles.webm" type="video/webm">
+          </video>
+        </figure>
+        <figure class="songs-spread songs-spread--spread" data-book-spread data-label="Shrooms">
+          <video width="1920" height="1080" poster="../assets/video/songs/07-shrooms.webp" muted loop playsinline preload="none" controls aria-label="Shrooms spread">
+            <source src="../assets/video/songs/07-shrooms.webm" type="video/webm">
+          </video>
+        </figure>
+        <figure class="songs-spread songs-spread--single" data-book-spread data-label="Back cover">
+          <video width="960" height="1080" poster="../assets/video/songs/08-page-0.webp" muted loop playsinline preload="none" controls aria-label="Back cover — Moth Seraph">
+            <source src="../assets/video/songs/08-page-0.webm" type="video/webm">
+          </video>
+        </figure>
+      </div>
+      <div class="songs-book-controls" data-book-controls hidden>
+        <button type="button" data-book-prev aria-label="Previous spread">‹ Previous</button>
+        <div class="songs-book-position" aria-live="polite">
+          <span data-book-label>Front cover</span>
+          <span data-book-count>1 / 8</span>
+        </div>
+        <button type="button" data-book-next aria-label="Next spread">Next ›</button>
+        <div class="songs-book-actions">
+          <button type="button" data-book-motion aria-pressed="false">Pause motion</button>
+          <button type="button" data-book-fullscreen>Full screen</button>
+        </div>
+      </div>
+      <p class="songs-book-status" data-book-status role="status" hidden></p>
+    </div>
   </main>
   <footer class="site-footer">
     <div class="footer-banner">
@@ -92,3 +116,4 @@
   </footer>
 </body>
 </html>
+
