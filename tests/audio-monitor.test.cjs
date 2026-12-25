@@ -22,6 +22,7 @@ function harness({sink=true,blocked=false,failSink=false}={}) {
   let countTracksStopped=0,acquireCount=0,releaseCount=0;
   const destinations=[];
   const context={state:"running",currentTime:1,
+    createAnalyser(){return node("output analyser");},
     createGain(){
       const g=node("gain");g.gain={value:0,cancelScheduledValues(){},setValueAtTime(v){this.value=v;},
         setTargetAtTime(v){this.value=v;}};return g;
@@ -148,4 +149,16 @@ test("stop during pending permission prevents a late playback connection",async(
   assert.equal(h.monitor.phase,"idle");
   assert.equal(h.analyser.connections.size,0);
   assert.equal(h.stats().playCount,0);
+});
+
+test("monitor exposes only its own post-volume output analyser and clears it on stop",async()=>{
+  const h=harness(),signals=[];
+  h.monitor.subscribeSignal(signal=>signals.push(signal));
+  await h.monitor.start();
+  const graph=h.monitor.graph,session=signals.at(-1);
+  assert.equal(session.context,h.context);assert.equal(session.analyser,graph.analyser);
+  assert.ok(graph.gain.connections.has(graph.analyser));
+  assert.ok(graph.analyser.connections.has(graph.destination));
+  h.monitor.stop();
+  assert.equal(signals.at(-1),null);assert.equal(graph.analyser.connections.size,0);
 });

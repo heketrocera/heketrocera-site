@@ -307,6 +307,9 @@
   class KeyInstrument extends Instrument {
     constructor(root, input) {
       super(root, input);
+      this.signal = root.querySelector("[data-key-source]");
+      this.externalSources = {};
+      this.signal?.addEventListener("change", () => this.selectSignal());
       this.mode = "chromatic";
       this.modeButtons = [...root.querySelectorAll("[data-key-mode]")];
       this.value = root.querySelector("[data-key-value]");
@@ -316,6 +319,69 @@
       this.reset();
       this.selectMode("chromatic");
       this.initialize();
+    }
+
+    // Local analyser selection does not request capture or create audio routes.
+    sourceLabel(name) { return name === "pad" ? "Kaossilator output" : "Live monitor output"; }
+
+    setExternalSource(name, session) {
+      if (!["pad", "monitor"].includes(name)) return;
+      const old = this.externalSources[name];
+      if (old?.analyser === session?.analyser) return;
+      if (this.externalName === name) this.finish("idle", this.sourceLabel(name) + " off");
+      if (session) this.externalSources[name] = session;
+      else delete this.externalSources[name];
+      if (this.signal) {
+        const option = this.signal.options[name === "pad" ? 1 : 2];
+        if (option) option.disabled = !session;
+        if (!session && this.signal.value === name) {
+          this.signal.value = "input";
+          this.setStatus("idle", this.sourceLabel(name) + " off. Shared input available.");
+        }
+      }
+    }
+
+    async start() {
+      const name = this.signal?.value || "input";
+      if (name === "input") {
+        if (this.signal) this.signal.disabled = true;
+        try { await super.start(); }
+        finally { if (this.signal) this.signal.disabled = false; }
+        return;
+      }
+      if (this.running || this.pending || !this.ctx) return;
+      const session = this.externalSources[name];
+      if (!session || session.context.state === "closed") {
+        this.setStatus("idle", "Enable " + this.sourceLabel(name).toLowerCase() + " first.");
+        return;
+      }
+      this.session = session;
+      this.externalName = name;
+      this.timeData = new Float32Array(session.analyser.fftSize);
+      this.frequencyData = new Float32Array(session.analyser.frequencyBinCount);
+      this.reset();
+      this.running = true;
+      this.button.textContent = "Stop Listening";
+      this.button.setAttribute("aria-pressed", "true");
+      this.setStatus("listening", this.sourceLabel(name));
+      this.animation = requestAnimationFrame(time => this.tick(time));
+    }
+
+    selectSignal() {
+      if (this.pending) return;
+      const wasRunning = this.running;
+      if (wasRunning) this.stop();
+      if (wasRunning) return this.start();
+      this.setStatus("idle", (this.signal.value === "input" ? "Shared input" : this.sourceLabel(this.signal.value)) + " selected. Begin listening.");
+    }
+
+    stop() {
+      if (this.externalName) this.finish("idle", this.sourceLabel(this.externalName) + " display off");
+      else super.stop();
+    }
+    finish(state, message) {
+      this.externalName = null;
+      super.finish(state, message);
     }
 
     reset() {
@@ -772,13 +838,23 @@
     document.querySelector("[data-audio-input-help]"));
   const keyRoot = document.querySelector("[data-key-instrument]");
   const scopeRoot = document.querySelector("[data-scope-instrument]");
-  if (keyRoot) new KeyInstrument(keyRoot, input);
+  const key = keyRoot ? new KeyInstrument(keyRoot, input) : null;
   const scope = scopeRoot ? new ScopeInstrument(scopeRoot, input) : null;
   const monitorRoot = document.querySelector("[data-audio-monitor]");
   const monitor = monitorRoot && window.AudioToysMonitor
     ? new window.AudioToysMonitor.LiveMonitor(monitorRoot, input, window) : null;
   const padRoot = document.querySelector("[data-kaoss-pad]");
-  if (padRoot && window.AudioToysPad) new window.AudioToysPad.Pad(padRoot, input, window, monitor, scope);
-  window.addEventListener("pagehide", () => input.dispose());
+  monitor?.subscribeSignal?.(session => key?.setExternalSource("monitor", session));
+  const padSignals = {
+    showPad(session) { scope?.showPad(session); key?.setExternalSource("pad", session); },
+    clearPad(analyser) {
+      scope?.clearPad(analyser);
+      if (key?.externalSources.pad?.analyser === analyser) key.setExternalSource("pad", null);
+    }
+  };
+  if (padRoot && window.AudioToysPad) new window.AudioToysPad.Pad(padRoot, input, window, monitor, padSignals);
+  window.addEventListener("pagehide", () => {
+    if (key?.externalName) key.stop();
+    input.dispose();
+  });
 })();
-

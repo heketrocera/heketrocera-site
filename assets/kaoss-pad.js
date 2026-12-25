@@ -9,6 +9,13 @@
   const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
   const MAJOR=[0,2,4,5,7,9,11], MINOR=[0,2,3,5,7,8,10];
   const noteNames=["C","C♯","D","D♯","E","F","F♯","G","G♯","A","A♯","B"];
+  function manualKey(value){
+    const match=/^(10|11|[0-9]):(major|minor)$/.exec(value||"");
+    if(!match)return null;
+    const tonic=Number(match[1]),mode=match[2];
+    const names=["C","C♯","D","E♭","E","F","F♯","G","A♭","A","B♭","B"];
+    return {tonic,mode,name:names[tonic]+" "+mode};
+  }
   function padNote(x,key,octave=3){
     const step=Math.round(clamp(x,0,1)*21);
     const intervals=key?.mode==="minor"?MINOR:MAJOR;
@@ -126,7 +133,7 @@
       const rate=setRack(this,s,frequency,amount,c);
       setRack(this.loopRack,s,loopOnly?cutoff(y):frequency,loopOnly?x:amount,c);
       smooth(this.lfo.frequency,rate,c);smooth(this.master.gain,clamp(s.volume,0,.6),c);
-      if(this.voice)this.voice.osc.type=s.wave;
+
     }
     setLoopControls(process,volume){
       const rack=this.loopRack;
@@ -152,9 +159,23 @@
       const source=this.loopSource;this.loopSource=null;
       if(source){try{source.stop();}catch{}try{source.disconnect();}catch{}}
     }
+    makeVoiceSource(note,wave){
+      const c=this.context;
+      if(wave==="noise"){
+        // Generate independent white-noise samples locally. Loop a short
+        // unpitched buffer; the same envelope and FX gate every noise voice.
+        if(!this.noiseBuffer){
+          this.noiseBuffer=c.createBuffer(1,Math.round(c.sampleRate*2),c.sampleRate);
+          const samples=this.noiseBuffer.getChannelData(0);
+          for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1;
+        }
+        const source=c.createBufferSource();source.buffer=this.noiseBuffer;source.loop=true;return source;
+      }
+      const source=c.createOscillator();source.type=wave;source.frequency.value=note.frequency;return source;
+    }
     playArpNote(note,s,when,duration){
-      const c=this.context,osc=c.createOscillator(),env=c.createGain();
-      osc.type=s.wave;osc.frequency.value=note.frequency;env.gain.value=0;osc.connect(env);env.connect(this.bus);
+      const c=this.context,osc=this.makeVoiceSource(note,s.wave),env=c.createGain();
+      env.gain.value=0;osc.connect(env);env.connect(this.bus);
       const attack=Math.min(Math.max(.005,s.attack),duration*.32);
       const decay=Math.min(Math.max(.005,s.decay),Math.max(.005,duration*.4));
       const release=Math.min(Math.max(.008,s.release),Math.max(.008,duration*.3));
@@ -185,17 +206,25 @@
       const c=this.context;
       if(this.mode==="microphone"){ramp(this.micGate.gain,1,c,.03);return;}
       if(this.voice){this.move(note,s);return;}
-      const osc=c.createOscillator(),env=c.createGain();
-      osc.type=s.wave;osc.frequency.value=note.frequency;env.gain.value=0;
+      const osc=this.makeVoiceSource(note,s.wave),env=c.createGain();
+      env.gain.value=0;
       osc.connect(env);env.connect(this.bus);
       const now=c.currentTime,a=Math.max(.005,s.attack),d=Math.max(.005,s.decay);
       env.gain.setValueAtTime(0,now);env.gain.linearRampToValueAtTime(.24,now+a);
       env.gain.linearRampToValueAtTime(.24*s.sustain,now+a+d);
-      const voice={osc,env};this.voice=voice;this.voices.add(voice);
+      const voice={osc,env,wave:s.wave};this.voice=voice;this.voices.add(voice);
       osc.onended=()=>{osc.disconnect();env.disconnect();this.voices.delete(voice);};
       osc.start();
     }
-    move(note,s){if(this.voice){this.voice.osc.type=s.wave;smooth(this.voice.osc.frequency,note.frequency,this.context,.018);}}
+    move(note,s){
+      const voice=this.voice;if(!voice)return;
+      if((voice.wave==="noise")!==(s.wave==="noise")){
+        // Preserve held/latch state while briefly releasing the old source.
+        this.release({...s,release:.025});this.press(note,s);return;
+      }
+      if(s.wave!=="noise"){voice.osc.type=s.wave;smooth(voice.osc.frequency,note.frequency,this.context,.018);}
+      voice.wave=s.wave;
+    }
     release(s){
       const c=this.context;
       if(this.micGate)ramp(this.micGate.gain,0,c,.04);
@@ -258,11 +287,17 @@
       const get=name=>root.querySelector("[data-pad-"+name+"]");
       for(const name of ["mode","enable","stop","follow","surface","cursor","pitch","key","status","audio","record","record-stop","download","timer","wave","filter","effect","resonance","feedback","wet","volume","attack","decay","sustain","release","octave","consent","arp","arp-bpm","arp-division","arp-direction","arp-octaves","arp-gate","loop-play","loop-stop","loop-fx","loop-volume","loop-only","loop-status","overdub","undo","latch"])this[name]=get(name);
       this.graph=null;this.context=null;this.followSession=null;this.following=false;this.micHeld=false;
-      this.keyValue=null;this.history=[];this.candidate=null;this.matches=0;this.keyTime=0;
+      this.manualKeySelect=get("manual-key");this.manualKey=manualKey(this.manualKeySelect?.value);
+      this.keyValue=this.manualKey;this.history=[];this.candidate=null;this.matches=0;this.keyTime=0;
       this.x=.5;this.y=.55;this.active=false;this.pointer=null;this.generation=0;this.followToken=0;this.blob=null;this.previousBlob=null;this.takeDuration=0;this.previousDuration=0;this.stopping=false;this.loopPlaying=false;this.loopBusy=false;this.recordPreparing=false;this.held=false;this.latched=false;this.lastTap=null;this.gesture=null;this.lastDoubleAt=-Infinity;
       this.enable.addEventListener("click",()=>this.start());
       this.stop.addEventListener("click",()=>this.shutdown());
       this.follow.addEventListener("click",()=>this.following?this.stopFollow():this.startFollow());
+      this.manualKeySelect?.addEventListener("change",()=>{
+        this.manualKey=manualKey(this.manualKeySelect.value);
+        if(this.following)this.stopFollow();
+        else {this.keyValue=this.manualKey;this.updateUI();this.apply();}
+      });
       this.mode.addEventListener("change",()=>{if(this.mode.value==="microphone"&&this.following)this.stopFollow();this.updateUI();this.apply();});
       this.record.addEventListener("click",()=>this.startRecording());
       this["record-stop"].addEventListener("click",()=>this.stopRecording(this.recordMode!=="overdub"));
@@ -331,9 +366,10 @@
     apply(){
       this.cursor.style.left=this.x*100+"%";this.cursor.style.top=(1-this.y)*100+"%";
       const s=this.settings(),note=this.note(),isMic=this.mode.value==="microphone";
-      const loopOnly=this.loopOnly();this.root.dataset.loopOnly=String(loopOnly);
-      this.pitch.textContent=loopOnly?Math.round(cutoff(this.y))+" Hz":isMic?Math.round(cutoff(this.x))+" Hz":note.label;
-      this.surface.setAttribute("aria-label",loopOnly?"Loop effects pad: horizontal intensity, vertical cutoff":isMic?"Effects pad: horizontal cutoff, vertical intensity":"Synthesiser pad: horizontal pitch, vertical cutoff");
+      const loopOnly=this.loopOnly(),noise=!isMic&&s.wave==="noise";this.root.dataset.loopOnly=String(loopOnly);
+      this.root.dataset.padWaveform=noise?"noise":"pitched";this.octave.disabled=noise;
+      this.pitch.textContent=loopOnly?Math.round(cutoff(this.y))+" Hz":isMic?Math.round(cutoff(this.x))+" Hz":noise?"White noise":note.label;
+      this.surface.setAttribute("aria-label",loopOnly?"Loop effects pad: horizontal intensity, vertical cutoff":isMic?"Effects pad: horizontal cutoff, vertical intensity":noise?"White noise pad: vertical filter cutoff; noise has no pitch":"Synthesiser pad: horizontal pitch, vertical cutoff");
       this.graph?.settings(s,this.x,this.y,loopOnly);this.graph?.setLoopControls(this["loop-fx"].checked,+this["loop-volume"].value/100);
       if(!loopOnly)this.graph?.move(note,s);
     }
@@ -393,8 +429,9 @@
       this.root.dataset.padMode=mic?"microphone":"synth";this.root.dataset.padActive=String(this.active);
       this.mode.disabled=busy;this.enable.disabled=Boolean(this.starting||this.active||this.stopping);this.enable.textContent=this.graph&&!this.active?"Enable sound":"Enable pad";
       this.stop.disabled=!busy||this.stopping;
+      if(this.manualKeySelect)this.manualKeySelect.disabled=mic||this.stopping;
       this.follow.disabled=mic||this.stopping;this.follow.textContent=this.following?"Stop key detection":"Follow input key";
-      this.key.textContent=mic?"Microphone FX":this.keyValue?.name|| (this.following?"Estimating key…":"C major · free play");
+      this.key.textContent=mic?"Microphone FX":this.following?(this.keyValue?.name||"Estimating key…"):(this.manualKey?.name||"C major · free play");
       const recording=Boolean(this.recorder)||this.recordPreparing;
       const permission=!(mic&&!this.consent.checked);
       this.record.disabled=!this.active||recording||this.loopBusy||!permission;
@@ -457,7 +494,7 @@
     }
     async startFollow(){
       if(this.following||this.mode.value!=="synth"||this.stopping)return;
-      this.following=true;this.updateUI();
+      this.following=true;this.keyValue=null;this.updateUI();
       const token=this.followToken=(this.followToken||0)+1;
       try{
         const session=await this.input.acquire(this);
@@ -466,7 +503,7 @@
         this.freq=new Float32Array(session.analyser.frequencyBinCount);
         this.timeData=new Float32Array(session.analyser.fftSize);
         this.followLoop(timeNow(this.env));
-      }catch(e){if(token===this.followToken){this.following=false;this.status.textContent=e.message||"Key detection could not start.";this.updateUI();}}
+      }catch(e){if(token===this.followToken){this.following=false;this.keyValue=this.manualKey;this.status.textContent=e.message||"Key detection could not start.";this.updateUI();this.apply();}}
     }
     followLoop(now){
       if(!this.following||!this.followSession)return;
@@ -493,7 +530,7 @@
     stopFollow(release=true){
       ++this.followToken;this.following=false;this.followSession=null;this.env.cancelAnimationFrame(this.frame);
       if(release&&!this.micHeld)this.input.release(this);
-      this.keyValue=null;this.updateUI();this.apply();
+      this.keyValue=this.manualKey;this.updateUI();this.apply();
     }
     inputEnded(){
       if(this.micHeld||this.mode.value==="microphone")this.shutdown(false);
@@ -595,5 +632,5 @@
   }
   const timeNow=env=>env.performance.now();
   const formatTime=seconds=>String(Math.floor(seconds/60)).padStart(2,"0")+":"+String(Math.floor(seconds%60)).padStart(2,"0");
-  return {Pad,PadGraph,Recorder,Arpeggiator,arpNote,arpInterval,padNote,cutoff,encodeWav};
+  return {Pad,PadGraph,Recorder,Arpeggiator,arpNote,arpInterval,padNote,manualKey,cutoff,encodeWav};
 });

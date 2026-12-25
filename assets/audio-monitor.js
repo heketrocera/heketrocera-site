@@ -28,10 +28,17 @@
         this.limiter.release.value = .16;
       }
       analyser.connect(this.gain);
-      if (this.limiter) {
-        this.gain.connect(this.limiter);
-        this.limiter.connect(this.destination);
-      } else this.gain.connect(this.destination);
+      // Analyse the monitor's own post-volume, post-limiter signal, not
+      // operating-system audio. This node passes the signal through unchanged.
+      this.analyser = typeof context.createAnalyser === "function" ? context.createAnalyser() : null;
+      if (this.analyser) {
+        this.analyser.fftSize = analyser.fftSize || 8192;
+        this.analyser.smoothingTimeConstant = .25;
+      }
+      if (this.limiter) this.gain.connect(this.limiter);
+      const output = this.limiter || this.gain;
+      if (this.analyser) { output.connect(this.analyser); this.analyser.connect(this.destination); }
+      else output.connect(this.destination);
     }
 
     level(value, instant = false) {
@@ -48,7 +55,7 @@
       this.level(0, true);
       // Disconnect only our branch, not anyone's input or visualiser.
       try { this.session.analyser.disconnect(this.gain); } catch {}
-      for (const node of [this.gain, this.limiter, this.destination]) {
+      for (const node of [this.gain, this.limiter, this.analyser, this.destination]) {
         try { node?.disconnect(); } catch {}
       }
       this.destination.stream.getTracks().forEach(track => track.stop());
@@ -79,6 +86,7 @@
       this.phase = "idle";
       this.sink = "";
       this.outputListeners = new Set();
+      this.signalListeners = new Set();
       this.switching = false;
       this.canSelect = env.isSecureContext !== false && typeof this.audio.setSinkId === "function";
       this.canChoose = this.canSelect && typeof this.devices?.selectAudioOutput === "function";
@@ -108,6 +116,9 @@
       this.startButton.textContent = phase === "ready" ? "Enable sound" : "Start monitor";
       this.startButton.setAttribute("aria-pressed", String(phase === "playing"));
       this.stopButton.disabled = !["pending", "ready", "playing"].includes(phase);
+      const signal = phase === "playing" && this.graph?.analyser
+        ? { context: this.session.context, analyser: this.graph.analyser } : null;
+      for (const listener of this.signalListeners) listener(signal);
     }
 
     updateVolume() {
@@ -158,6 +169,13 @@
       this.outputHelp.textContent = outputs.length
         ? "Choose the speakers or headphones for the live monitor."
         : "Only the system default is listed. Allow audio-access permission or use system sound settings.";
+    }
+
+    subscribeSignal(listener) {
+      this.signalListeners.add(listener);
+      if (this.phase === "playing" && this.graph?.analyser)
+        listener({ context: this.session.context, analyser: this.graph.analyser });
+      return () => this.signalListeners.delete(listener);
     }
 
     subscribeOutput(listener) {

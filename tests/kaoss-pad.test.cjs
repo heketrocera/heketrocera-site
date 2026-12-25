@@ -8,6 +8,7 @@ function harness(){
   function param(){return {value:0,setTargetAtTime(v){this.value=v;},setValueAtTime(v){this.value=v;},linearRampToValueAtTime(v){this.value=v;},cancelScheduledValues(){}};}
   function node(kind){const obj={kind,connect(to){edges.push([this,to]);return to;},disconnect(){},start(){},stop(){},gain:param(),frequency:param(),Q:param(),delayTime:param(),threshold:param(),knee:param(),ratio:param(),stream:{getTracks:()=>[]}};n.push(obj);return obj;}
   const context={currentTime:0,sampleRate:48000,state:'running',
+    createBuffer(channels,length,sampleRate){const samples=new Float32Array(length);return {length,sampleRate,getChannelData:()=>samples};},
     createMediaStreamSource(stream){captured.push(stream);return node('capture');}};
   for(const type of ['Gain','BiquadFilter','Delay','Oscillator','DynamicsCompressor','Analyser','MediaStreamDestination','BufferSource'])context['create'+type]=()=>node(type);
   return {context,n,captured,edges};
@@ -83,8 +84,8 @@ test('pad UI enables synth without input permission; tab key-follow is input onl
   const {Pad}=require('../assets/kaoss-pad.js');
   const h=harness();
   function el(value=''){return {value,checked:false,disabled:false,textContent:'',style:{},events:{},addEventListener(n,f){this.events[n]=f;},setAttribute(){},setPointerCapture(){},getBoundingClientRect(){return {left:0,top:0,width:100,height:100};}};}
-  const values={mode:'synth',wave:'sine',filter:'lowpass',effect:'none',resonance:'.7',feedback:'25',wet:'45',volume:'30',attack:'.04',decay:'.18',sustain:'65',release:'.3',octave:'3','arp-bpm':'120','arp-division':'8','arp-direction':'up','arp-octaves':'2','arp-gate':'75','loop-volume':'100'};
-  const fields={};for(const name of ['mode','enable','stop','follow','surface','cursor','pitch','key','status','audio','record','record-stop','download','timer','wave','filter','effect','resonance','feedback','wet','volume','attack','decay','sustain','release','octave','consent','arp','arp-bpm','arp-division','arp-direction','arp-octaves','arp-gate','loop-play','loop-stop','loop-fx','loop-volume','loop-only','loop-status','overdub','undo','latch'])fields[name]=el(values[name]);
+  const values={mode:'synth','manual-key':'0:major',wave:'sine',filter:'lowpass',effect:'none',resonance:'.7',feedback:'25',wet:'45',volume:'30',attack:'.04',decay:'.18',sustain:'65',release:'.3',octave:'3','arp-bpm':'120','arp-division':'8','arp-direction':'up','arp-octaves':'2','arp-gate':'75','loop-volume':'100'};
+  const fields={};for(const name of ['manual-key','mode','enable','stop','follow','surface','cursor','pitch','key','status','audio','record','record-stop','download','timer','wave','filter','effect','resonance','feedback','wet','volume','attack','decay','sustain','release','octave','consent','arp','arp-bpm','arp-division','arp-direction','arp-octaves','arp-gate','loop-play','loop-stop','loop-fx','loop-volume','loop-only','loop-status','overdub','undo','latch'])fields[name]=el(values[name]);
   Object.assign(fields.audio,{play:async()=>{},pause(){},setSinkId:async()=>{}});
   const root={dataset:{},querySelector:s=>fields[s.slice(10,-1)]};
   let acquisitions=0,releases=0,shown;
@@ -124,6 +125,14 @@ test('pad UI enables synth without input permission; tab key-follow is input onl
   assert.equal(pad.latched,false);
   fields.latch.events.click();assert.equal(pad.latched,true);pad.releaseNote();assert.equal(pad.latched,false);
   await pad.startFollow();assert.equal(acquisitions,1);assert.equal(pad.followSession.analyser,sourceAnalyser);
+  fields['manual-key'].value='9:minor';fields['manual-key'].events.change();
+  assert.equal(pad.following,false);assert.equal(pad.keyValue.tonic,9);assert.equal(pad.keyValue.mode,'minor');
+  assert.equal(fields.key.textContent,'A minor');
+  pad.x=0;assert.equal(pad.note().midi%12,9);
+  fields.wave.value='noise';fields.wave.events.input();assert.equal(fields.pitch.textContent,'White noise');
+  assert.equal(fields.octave.disabled,true);pad.trigger();assert.equal(pad.graph.voice.osc.kind,'BufferSource');
+  fields.wave.value='sine';fields.wave.events.input();assert.equal(pad.graph.voice.osc.kind,'Oscillator');assert.equal(pad.held,true);
+  pad.releaseNote();assert.equal(fields.octave.disabled,false);
   assert.deepEqual(h.captured,[]);
   // Record, replay, add FX without notes, overdub and undo. The original
   // tab capture remains outside the playback/recording graph throughout.
@@ -207,4 +216,26 @@ test('overdub recorder schedules the loop and recorder on the same audio frame',
   assert.equal(opts.processorOptions.maxFrames,48000);
   assert.equal(scheduled,opts.processorOptions.startFrame/48000);
   assert.ok(scheduled>3);assert.ok(graph.loopSource);await r.stop();
+});
+
+test('white noise uses a locally generated buffer and the same envelope, FX and arpeggiator signal path',()=>{
+  const h=harness(),g=new PadGraph(h.context,'synth'),s={...settings,wave:'noise'},note=padNote(.3,null);
+  g.press(note,s);
+  const voice=g.voice;
+  assert.equal(voice.osc.kind,'BufferSource');assert.equal(voice.osc.loop,true);
+  const samples=voice.osc.buffer.getChannelData(0);
+  assert.equal(samples.length,96000);
+  assert.ok(samples.some(x=>x>0.5)&&samples.some(x=>x<-.5));
+  assert.ok(h.edges.some(([a,b])=>a===voice.osc&&b===voice.env));
+  assert.ok(h.edges.some(([a,b])=>a===voice.env&&b===g.bus));
+  g.move(padNote(.9,null),s);assert.equal(g.voice,voice);
+  g.playArpNote(note,s,1,.1);
+  assert.equal([...g.arpVoices][0].osc.kind,'BufferSource');
+  g.move(note,settings);assert.equal(g.voice.osc.kind,'Oscillator');
+  g.dispose();assert.deepEqual(h.captured,[]);
+});
+test('all 24 manual keys are valid and malformed choices are ignored',()=>{
+  const {manualKey}=require('../assets/kaoss-pad.js');
+  for(const mode of ['major','minor'])for(let tonic=0;tonic<12;tonic++)assert.deepEqual([manualKey(tonic+':'+mode).tonic,manualKey(tonic+':'+mode).mode],[tonic,mode]);
+  assert.equal(manualKey('12:major'),null);
 });

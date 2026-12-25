@@ -87,7 +87,14 @@
                     <button type="button" data-key-mode="chromatic" aria-pressed="true">Chromatic</button>
                     <button type="button" data-key-mode="camelot" aria-pressed="false">Camelot</button>
                   </div>
-                  <button type="button" class="instrument-listen" data-listen aria-pressed="false">Begin Listening</button>
+                  <label class="key-signal-label">Signal
+                      <select data-key-source aria-label="Key visualiser signal">
+                        <option value="input">Browser / microphone</option>
+                        <option value="pad" disabled>Kaossilator output</option>
+                        <option value="monitor" disabled>Live monitor output</option>
+                      </select>
+                    </label>
+                    <button type="button" class="instrument-listen" data-listen aria-pressed="false">Begin Listening</button>
                 </div>
                 <div class="key-instrument-layout">
                   <div class="instrument-screen key-screen">
@@ -180,7 +187,41 @@
                             <option value="microphone">Microphone FX</option>
                           </select>
                         </label>
-                        <button type="button" data-pad-follow>Follow input key</button>
+                        <div class="pad-key-choice">
+                          <button type="button" data-pad-follow>Follow input key</button>
+                          <label class="pad-select-label">Select key
+                            <select data-pad-manual-key>
+                              <optgroup label="Major">
+                                <option value="0:major" selected>C major</option>
+                                <option value="1:major">C♯ major</option>
+                                <option value="2:major">D major</option>
+                                <option value="3:major">E♭ major</option>
+                                <option value="4:major">E major</option>
+                                <option value="5:major">F major</option>
+                                <option value="6:major">F♯ major</option>
+                                <option value="7:major">G major</option>
+                                <option value="8:major">A♭ major</option>
+                                <option value="9:major">A major</option>
+                                <option value="10:major">B♭ major</option>
+                                <option value="11:major">B major</option>
+                              </optgroup>
+                              <optgroup label="Minor">
+                                <option value="0:minor">C minor</option>
+                                <option value="1:minor">C♯ minor</option>
+                                <option value="2:minor">D minor</option>
+                                <option value="3:minor">E♭ minor</option>
+                                <option value="4:minor">E minor</option>
+                                <option value="5:minor">F minor</option>
+                                <option value="6:minor">F♯ minor</option>
+                                <option value="7:minor">G minor</option>
+                                <option value="8:minor">A♭ minor</option>
+                                <option value="9:minor">A minor</option>
+                                <option value="10:minor">B♭ minor</option>
+                                <option value="11:minor">B minor</option>
+                              </optgroup>
+                            </select>
+                          </label>
+                        </div>
                         <div class="instrument-modes">
                           <button type="button" data-pad-enable>Enable pad</button>
                           <button type="button" data-pad-stop disabled>Stop</button>
@@ -194,7 +235,7 @@
                               <div class="pad-crosshair" data-pad-cursor aria-hidden="true"></div>
                             </div>
                           </div>
-                          <div class="pad-axis"><span class="pad-normal-axis synth-only">Pitch / octave</span><span class="pad-normal-axis mic-only">Filter cutoff</span><span class="pad-loop-axis">Effect intensity</span></div>
+                          <div class="pad-axis"><span class="pad-normal-axis synth-only pitch-axis">Pitch / octave</span><span class="pad-normal-axis synth-only noise-axis">White noise · unpitched</span><span class="pad-normal-axis mic-only">Filter cutoff</span><span class="pad-loop-axis">Effect intensity</span></div>
                           <div class="pad-latch-row">
                             <button type="button" data-pad-latch aria-pressed="false" disabled>Latch off</button>
                             <p class="pad-instruction pad-play-help">Double-click/tap to hold or release. Drag to play; L toggles hold.</p>
@@ -216,7 +257,7 @@
               <div class="pad-controls modular-pad-controls">
                 <fieldset class="pad-parameters pad-control-group">
                                 <legend>Sound &amp; effects</legend>
-                                <label class="synth-only">Waveform<select data-pad-wave><option value="sine">Sine</option><option value="triangle">Triangle</option><option value="square">Square</option><option value="sawtooth">Sawtooth</option></select></label>
+                                <label class="synth-only">Waveform<select data-pad-wave><option value="sine">Sine</option><option value="triangle">Triangle</option><option value="square">Square</option><option value="sawtooth">Sawtooth</option><option value="noise">White noise</option></select></label>
                                 <label class="synth-only">Base octave<select data-pad-octave><option value="2">2</option><option value="3" selected>3</option><option value="4">4</option><option value="5">5</option></select></label>
                                 <label>Filter<select data-pad-filter><option value="lowpass">Low-pass</option><option value="highpass">High-pass</option></select></label>
                                 <label>Effect<select data-pad-effect><option value="none">None</option><option value="chorus">Chorus</option><option value="flanger">Flanger</option><option value="delay">Delay</option></select></label>
@@ -307,5 +348,3 @@
   </footer>
 </body>
 </html>
-
-

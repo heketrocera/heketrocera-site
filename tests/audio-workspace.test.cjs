@@ -113,7 +113,7 @@ test('ultrawide boards retain narrow windows and let them reach the entire viewp
   assert.deepEqual(saved,p);
   assert.deepEqual(freeBounds(saved,3840),{left:3620,top:40,width:220,z:1});
 });
-test('free layout reflows when the board itself changes width, including scrollbar changes',()=>{
+test('free layout retains pixel sizes when the board changes width, including scrollbar changes',()=>{
   const h=harness(),board=h.root.fields['[data-free-board]'];
   let resize;
   const env={localStorage:h.localStorage,innerWidth:1500,ResizeObserver:class{
@@ -125,10 +125,23 @@ test('free layout reflows when the board itself changes width, including scrollb
   const panel=w.panels.get('performance'),saved={...w.freePositions.performance};
   board.clientWidth=2400;
   resize();
-  assert.equal(panel.style.left,'600px');
-  assert.equal(panel.style.width,'600px');
+  assert.equal(panel.style.left,'300px');
+  assert.equal(panel.style.width,'300px');
   board.clientWidth=2385;
   resize();
-  assert.equal(panel.style.left,'596.25px');
+  assert.equal(panel.style.left,'300px');
+  board.clientWidth=500;resize();
+  assert.equal(panel.style.left,'200px');assert.equal(panel.style.width,'300px');
+  board.clientWidth=2400;resize();assert.equal(panel.style.left,'300px');
   assert.deepEqual(w.freePositions.performance,saved);
+});
+
+test('old fractional windows migrate once to fixed pixels and the recorder stays portrait',()=>{
+  const h=harness();h.cache.set(FREE_STORAGE,JSON.stringify({mode:'free',positions:{recorder:{x:.1,y:50,w:.8,z:1}}}));
+  const w=new Workspace(h.root,{localStorage:h.localStorage,innerWidth:1500});
+  const recorder=w.panels.get('recorder');
+  assert.equal(recorder.style.width,'440px');
+  assert.equal(w.freePositions.recorder.pixelWidth,440);
+  const saved=JSON.parse(h.cache.get(FREE_STORAGE));
+  assert.equal(saved.positions.recorder.pixelWidth,440);
 });

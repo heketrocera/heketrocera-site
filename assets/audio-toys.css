@@ -471,14 +471,14 @@
 .kaoss-recorder-module .pad-recorder{background:none;border:0;padding:0;display:grid;gap:.65rem}
 .kaoss-recorder-module .pad-loop-panel{margin:0}
 .kaoss-recorder-module .pad-record-note{grid-column:1/-1}
-@container loop-rack (min-width:28rem){
-  .kaoss-recorder-module .pad-recorder{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);align-items:start}
-  .kaoss-recorder-module .pad-loop-panel{border-top:0;border-left:1px solid #685132;padding:0 0 0 .75rem}
-}
-@container loop-rack (min-width:44rem){
-  .kaoss-recorder-module .pad-record-controls{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .kaoss-recorder-module .pad-loop-controls{grid-template-columns:repeat(2,minmax(0,1fr))}
-}
+/* Portrait recorder: stack the session and loop deck even in wide docks. */
+.kaoss-recorder-module{width:100%;max-width:27.5rem;align-self:start}
+.kaoss-recorder-module .pad-recorder{grid-template-columns:minmax(0,1fr)}
+.kaoss-recorder-module .pad-loop-panel{border:1px solid #685132;padding:.65rem}
+.kaoss-recorder-module .pad-record-controls,.kaoss-recorder-module .pad-loop-controls{grid-template-columns:minmax(0,1fr)}
+.kaoss-recorder-module .pad-record-heading{flex-wrap:wrap;gap:.25rem .5rem}
+.kaoss-recorder-module .pad-record-controls button{width:100%;min-width:0}
+.kaoss-recorder-module .pad-loop-controls label{grid-column:1/-1}
 /* Edit mode exposes empty docks and protects the XY playing surface from
    drag gestures: only a window grip is draggable. */
 .audio-dock-workspace[data-arranging="true"] .workspace-toolbar{position:sticky;top:.35rem;z-index:5}
@@ -600,3 +600,24 @@
   .audio-free-board .instrument-readout{padding:.5rem}
   .audio-free-board .pad-record-heading{flex-wrap:wrap}
 }
+
+/* Fixed-size controls in the movable windows. Forms may use the available
+   window width, but action buttons do not grow with the browser. */
+.audio-module .module-titlebar h2{font-size:1.5rem}
+.audio-module .instrument-frame{padding:.85rem}
+.audio-module .instrument-readout{padding:.7rem}
+.audio-module .instrument-toolbar button,.audio-module .instrument-toolbar select{
+  flex:0 0 auto;font-size:.94rem;max-width:100%;
+}
+.audio-module .module-layout-tools button,.workspace-toolbar button{flex:0 0 auto}
+.audio-module .module-layout-tools .module-grip,.audio-module .module-layout-tools .module-resize{width:2.25rem;padding-inline:0}
+.audio-module .instrument-modes{flex:0 1 auto}
+.audio-module .instrument-modes button{flex:0 0 auto}
+.audio-module .instrument-listen{width:auto}
+.key-signal-label{display:grid;gap:.2rem;color:var(--instrument-muted);font-size:.78rem;min-width:0;max-width:100%}
+.key-signal-label select{max-width:100%;min-width:0}
+.kaoss-instrument:not([data-pad-waveform="noise"]) .noise-axis,
+.kaoss-instrument[data-pad-waveform="noise"] .pitch-axis{display:none}
+
+.pad-key-choice{display:grid;gap:.35rem;min-width:0;max-width:100%}
+.pad-key-choice select{width:100%;min-width:0}

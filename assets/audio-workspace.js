@@ -16,7 +16,7 @@
   const IDS=ZONES.flatMap(zone=>DEFAULT[zone]);
   const STORAGE="heketrocera.audio-workspace.layout.v1";
   const FREE_STORAGE="heketrocera.audio-workspace.free.v1";
-  const MAX_Y=20000;
+  const MAX_Y=20000, RECORDER_WIDTH=440;
   const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
   function normaliseFreeLayout(input){
     const out={};
@@ -25,17 +25,26 @@
       if(!p||![p.x,p.y,p.w,p.z].every(Number.isFinite))continue;
       const w=clamp(p.w,0,1);
       out[id]={w,x:clamp(p.x,0,1-w),y:clamp(p.y,0,MAX_Y),z:clamp(Math.round(p.z),1,1000)};
+      if(Number.isFinite(p.pixelWidth)&&Number.isFinite(p.pixelLeft)){
+        out[id].pixelWidth=clamp(p.pixelWidth,220,id==="recorder"?RECORDER_WIDTH:20000);
+        out[id].pixelLeft=clamp(p.pixelLeft,0,20000);
+      }
     }
     return out;
   }
   function freeBounds(position,width){
     const board=Math.max(1,width);
-    const w=clamp(position.w*board,Math.min(220,board),board);
-    return {left:clamp(position.x*board,0,board-w),top:clamp(position.y,0,MAX_Y),width:w,z:position.z};
+    const w=clamp(position.pixelWidth??position.w*board,Math.min(220,board),board);
+    return {left:clamp(position.pixelLeft??position.x*board,0,board-w),top:clamp(position.y,0,MAX_Y),width:w,z:position.z};
   }
   function placeFree(position,width,left,top,panelWidth){
     const board=Math.max(1,width),w=clamp(panelWidth,Math.min(220,board),board);
     return {x:clamp(left,0,board-w)/board,y:clamp(top,0,MAX_Y),w:w/board,z:position.z};
+  }
+  // Pixel positions are authoritative; fractions remain for migrating older saves.
+  function fixedPlace(position,width,left,top,panelWidth,id){
+    const p=placeFree(position,width,left,top,id==="recorder"?Math.min(RECORDER_WIDTH,panelWidth):panelWidth);
+    return {...p,pixelLeft:Math.round(p.x*width*100)/100,pixelWidth:Math.round(p.w*width*100)/100};
   }
   function normaliseLayout(input){
     const out=Object.fromEntries(ZONES.map(zone=>[zone,[]])),seen=new Set();
@@ -192,7 +201,7 @@
       const minTop=Math.min(...measured.map(p=>p.rect.top));
       const out={};
       for(const [z,{id,rect}] of measured.entries()){
-        out[id]=placeFree({z:z+1},width,rect.left-rootRect.left,rect.top-minTop,rect.width);
+        out[id]=fixedPlace({z:z+1},width,rect.left-rootRect.left,rect.top-minTop,rect.width,id);
       }
       return out;
     }
@@ -206,6 +215,15 @@
       if(!this.board)return;
       if(IDS.some(id=>!this.freePositions[id]))this.freePositions={...this.measureDocked(),...this.freePositions};
       this.clearDrag();this.freeActive=true;this.root.dataset.layoutMode="free";this.board.hidden=false;
+      // Migrate old fractional coordinates using the current board, once.
+      for(const id of IDS){
+        const p=this.freePositions[id];
+        if(!Number.isFinite(p.pixelWidth)){
+          const b=freeBounds(p,this.boardWidth());
+          this.freePositions[id]=fixedPlace(p,this.boardWidth(),b.left,b.top,b.width,id);
+        }
+      }
+      this.saveFree();
       for(const panel of this.panels.values())this.moveNode(this.board,panel);
       this.applyFree();
     }
@@ -269,10 +287,10 @@
     positionFreeGesture(g){
       const board=this.board.getBoundingClientRect(),width=this.boardWidth(),p=this.freePositions[g.id],b=freeBounds(p,width);
       if(g.kind==="move"){
-        this.freePositions[g.id]=placeFree(p,width,g.x-board.left-g.grabX,g.y-board.top-g.grabY,b.width);
+        this.freePositions[g.id]=fixedPlace(p,width,g.x-board.left-g.grabX,g.y-board.top-g.grabY,b.width,g.id);
       }else{
         const w=clamp(g.x-board.left-g.left+g.edgeOffset,Math.min(220,width),Math.max(Math.min(220,width),width-g.left));
-        this.freePositions[g.id]=placeFree(p,width,g.left,g.top,w);
+        this.freePositions[g.id]=fixedPlace(p,width,g.left,g.top,w,g.id);
       }
       this.applyFreePanel(g.id);this.updateBoardHeight();
     }
@@ -300,11 +318,11 @@
       this.bringFront(id);
       if(kind==="resize"){
         const change=e.key==="ArrowLeft"||e.key==="ArrowDown"?-step:step;
-        this.freePositions[id]=placeFree(p,width,b.left,b.top,clamp(b.width+change,Math.min(220,width),width-b.left));
+        this.freePositions[id]=fixedPlace(p,width,b.left,b.top,clamp(b.width+change,Math.min(220,width),width-b.left),id);
       }else{
         const x=e.key==="ArrowLeft"?-step:e.key==="ArrowRight"?step:0;
         const y=e.key==="ArrowUp"?-step:e.key==="ArrowDown"?step:0;
-        this.freePositions[id]=placeFree(p,width,b.left+x,b.top+y,b.width);
+        this.freePositions[id]=fixedPlace(p,width,b.left+x,b.top+y,b.width,id);
       }
       this.applyFree();this.saveFree();
     }
@@ -365,5 +383,5 @@
       this.clearDrag();
     }
   }
-  return {Workspace,normaliseLayout,movePanel,shiftPanel,normaliseFreeLayout,freeBounds,placeFree,DEFAULT,STORAGE,FREE_STORAGE};
+  return {Workspace,normaliseLayout,movePanel,shiftPanel,normaliseFreeLayout,freeBounds,placeFree,fixedPlace,DEFAULT,STORAGE,FREE_STORAGE};
 });
