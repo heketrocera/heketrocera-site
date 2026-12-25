@@ -365,13 +365,14 @@
       if(!c.audioWorklet||!this.env.AudioWorkletNode)throw Error("WAV recording requires AudioWorklet in a supported browser.");
       await c.audioWorklet.addModule(this.url);
       if(this.stopped)return false;
-      const maxFrames=Math.max(1,Math.min(Math.floor(c.sampleRate*300),options.frames??Infinity));
       // A one-pass overdub is scheduled at an exact audio frame shared by
       // the buffer source and recorder. Manual recordings begin immediately.
-      const earliest=c.currentTime+.10;
+      const earliest=c.currentTime+(options.lead??.10);
       const scheduled=options.startAt||options.schedule;
       const requested=options.startAt?options.startAt(earliest):earliest;
       const startFrame=scheduled?Math.ceil(Math.max(earliest,requested)*c.sampleRate-1e-7):0;
+      const frameLimit=typeof options.frames==="function"?options.frames(startFrame/c.sampleRate):options.frames;
+      const maxFrames=Math.max(1,Math.min(Math.floor(c.sampleRate*300),frameLimit??Infinity));
       this.startFrame=startFrame;this.maxFrames=maxFrames;
       const node=this.node=new this.env.AudioWorkletNode(c,"heketrocera-pcm",{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[2],channelCount:2,channelCountMode:"explicit",processorOptions:{maxFrames,startFrame}});
       node.port.onmessage=e=>{
@@ -383,6 +384,13 @@
       options.schedule?.(startFrame/c.sampleRate);
       return true;
     }
+    stopAt(when){
+      if(!this.node||this.stopped||this.done)return null;
+      const c=this.graph.context;
+      this.stopFrame=Math.min(this.startFrame+this.maxFrames,Math.max(this.startFrame+1,Math.ceil(when*c.sampleRate-1e-7)));
+      this.node.port.postMessage({type:"stop-at",frame:this.stopFrame});
+      return this.stopFrame/c.sampleRate;
+    }
     async stop(){
       this.stopped=true;const node=this.node;
       if(node){
@@ -390,6 +398,14 @@
         try{this.graph.analyser.disconnect(node);node.disconnect();node.port.close();}catch{}
       }
       this.node=null;
+      // If a stop message arrives a render quantum late, trim the PCM to
+      // the requested boundary rather than retaining the excess samples.
+      const limit=this.stopFrame==null?Infinity:this.stopFrame-this.startFrame;
+      if(this.frames>limit){
+        let remaining=limit*2;
+        this.chunks=this.chunks.flatMap(chunk=>{const slice=chunk.subarray(0,remaining);remaining-=slice.length;return slice.length?[slice]:[];});
+        this.frames=limit;
+      }
       return this.frames?new Blob([encodeWav(this.chunks,this.graph.context.sampleRate)],{type:"audio/wav"}):null;
     }
   }
@@ -407,10 +423,11 @@
       for(const control of [this.crusherBits,this.crusherRate,this.crusherMix])control?.addEventListener("input",()=>this.updateCrusher());
       this.manualKeySelect=get("manual-key");this.manualKey=manualKey(this.manualKeySelect?.value);
       this.keyValue=this.manualKey;this.history=[];this.candidate=null;this.matches=0;this.keyTime=0;
-      this.x=.5;this.y=.55;this.active=false;this.pointer=null;this.generation=0;this.followToken=0;this.blob=null;this.previousBlob=null;this.takeDuration=0;this.previousDuration=0;this.stopping=false;this.loopPlaying=false;this.loopBusy=false;this.recordPreparing=false;this.held=false;this.latched=false;this.lastTap=null;this.gesture=null;this.lastDoubleAt=-Infinity;
+      this.x=.5;this.y=.55;this.active=false;this.pointer=null;this.generation=0;this.followToken=0;this.blob=null;this.previousBlob=null;this.takeDuration=0;this.previousDuration=0;this.takeBeats=null;this.previousBeats=null;this.stopping=false;this.loopPlaying=false;this.loopBusy=false;this.recordPreparing=false;this.held=false;this.latched=false;this.lastTap=null;this.gesture=null;this.lastDoubleAt=-Infinity;
       this.loopRate=get("loop-rate");this.loopRateValue=get("loop-rate-value");
       this.loopReverse=get("loop-reverse");this.loopSeek=get("loop-seek");this.loopPositionValue=get("loop-position-value");
       this.recordPhase=get("record-phase");this.loopRestart=get("loop-restart");this.loopFit=get("loop-fit");this.loopTempoValue=get("loop-tempo-value");
+      this.snapRecord=get("snap-record");this.recordBoundary=get("record-boundary");this.snapRecording=false;this.recordGrid=null;this.recordStopAt=null;
       this.quantise=get("quantise");this.gridBpm=get("grid-bpm");this.gridDivision=get("grid-division");this.gridBars=get("grid-bars");this.alignOverdub=get("align-overdub");this.correctOverdub=get("overdub-quantise");
       this.loopOffset=0;this.loopPaused=false;this.loopReversed=false;this.gridOrigin=0;this.transportTimer=null;this.scrubbing=false;
       this.loopRate?.addEventListener("input",()=>this.changeLoopRate());
@@ -421,6 +438,8 @@
       this.loopRestart?.addEventListener("click",()=>this.restartLoop());
       this.loopFit?.addEventListener("click",()=>this.fitLoopToGrid());
       for(const control of [this.quantise,this.gridBpm,this.gridDivision,this.gridBars,this.alignOverdub,this.correctOverdub])control?.addEventListener("change",()=>this.changeGrid());
+      this.snapRecord?.addEventListener("change",()=>this.updateUI());
+      this.recordBoundary?.addEventListener("change",()=>this.updateUI());
       this.enable.addEventListener("click",()=>this.start());
       this.stop.addEventListener("click",()=>this.shutdown());
       this.follow.addEventListener("click",()=>this.following?this.stopFollow():this.startFollow());
@@ -431,7 +450,7 @@
       });
       this.mode.addEventListener("change",()=>{if(this.mode.value==="microphone"&&this.following)this.stopFollow();this.updateUI();this.apply();});
       this.record.addEventListener("click",()=>this.startRecording());
-      this["record-stop"].addEventListener("click",()=>this.stopRecording(this.recordMode!=="overdub"&&!this.fixedRecording));
+      this["record-stop"].addEventListener("click",()=>this.requestRecordStop());
       this["loop-play"].addEventListener("click",()=>this.loopPlaying?this.pauseLoop():this.playLoop());
       this["loop-stop"].addEventListener("click",()=>this.stopLoop());
       this.overdub.addEventListener("click",()=>this.startRecording("overdub"));
@@ -482,12 +501,17 @@
     tempoSettings(){
       return {enabled:Boolean(this.quantise?.checked),bpm:clamp(Number(this.gridBpm?.value)||120,40,240),
         division:clamp(Number(this.gridDivision?.value)||16,4,32),bars:clamp(Math.round(Number(this.gridBars?.value)||1),1,8),
+        snap:Boolean(this.snapRecord?.checked),boundary:this.recordBoundary?.value||"grid",
         align:this.alignOverdub?this.alignOverdub.checked:true,correct:Boolean(this.correctOverdub?.checked)};
     }
     gridClock(){
       const s=this.tempoSettings(),t=this.graph?.loopTransport;
-      const bar=t&&this.loopPlaying&&t.buffer.duration>0?t.buffer.duration/t.rate/s.bars:barLength(s.bpm,1);
+      const bar=t&&this.loopPlaying&&t.buffer.duration>0?t.buffer.duration/t.rate/(this.takeBeats?this.takeBeats/4:s.bars):barLength(s.bpm,1);
       return {origin:t&&this.loopPlaying?t.when-t.offset/t.rate:this.gridOrigin,bar,step:bar/s.division,bpm:240/bar};
+    }
+    recordClock(){
+      const clock=this.gridClock(),boundary=this.tempoSettings().boundary;
+      return {origin:clock.origin,beat:clock.bar/4,step:boundary==="bar"?clock.bar:boundary==="beat"?clock.bar/4:clock.step};
     }
     snapNotes(){
       const s=this.tempoSettings();
@@ -637,7 +661,7 @@
       const recording=Boolean(this.recorder)||this.recordPreparing;
       const permission=!(mic&&!this.consent.checked);
       this.record.disabled=!this.active||recording||this.loopBusy||!permission;
-      this["record-stop"].disabled=!this.recorder;this["record-stop"].textContent=this.recordMode==="overdub"?"Cancel overdub":this.fixedRecording?"Cancel quantised take":"■ Stop recording";
+      this["record-stop"].disabled=!this.recorder||this.recordStopAt!==null;this["record-stop"].textContent=this.recordMode==="overdub"?"Cancel overdub":this.fixedRecording?"Cancel quantised take":"■ Stop recording";
       this.download.disabled=!this.blob||recording;
       this.consent.disabled=!mic||recording;
       this["loop-play"].disabled=!this.active||!this.blob||this.loopBusy||recording;
@@ -647,6 +671,8 @@
       if(this.loopFit)this.loopFit.disabled=!this.blob||this.loopBusy||recording;
       for(const control of [this.loopRate,this.loopReverse,this.loopSeek])if(control)control.disabled=!this.blob||this.loopBusy||recording;
       for(const control of [this.quantise,this.gridBpm,this.gridDivision,this.gridBars,this.alignOverdub,this.correctOverdub])if(control)control.disabled=recording;
+      if(this.snapRecord)this.snapRecord.disabled=recording;
+      if(this.recordBoundary)this.recordBoundary.disabled=recording||!this.snapRecord?.checked;
       this.overdub.disabled=!this.active||!this.blob||this.loopBusy||recording||!permission;
       this.undo.disabled=!this.previousBlob||recording||this.loopBusy;
       this["loop-only"].disabled=!this.loopPlaying||!this["loop-fx"].checked;
@@ -765,18 +791,22 @@
       if(this.loopSeek&&!this.scrubbing)this.loopSeek.value=duration>0?Math.round(clamp(position/duration,0,1)*1000):0;
       if(this.loopPositionValue)this.loopPositionValue.textContent=formatLoopTime(position/rate)+" / "+formatLoopTime(duration/rate);
       if(this.loopRateValue)this.loopRateValue.textContent=rate.toFixed(2)+"×";
+      const now=this.context?.currentTime||0;
+      if(this.recorder&&this.snapRecording){
+        this["record-stop"].textContent=this.recordStopAt!==null?"Stopping on grid…":this.recordStart===null||this.recordStart>now?"Cancel armed recording":"■ Stop on grid";
+      }
       if(this.recordPhase){
-        const now=this.context?.currentTime||0;
-        const phase=this.recordPreparing?"Preparing recording…":this.recorder
+        const phase=(this.recordPreparing||(this.recorder&&this.snapRecording&&this.recordStart===null))?"Preparing recording…":this.recorder
           ?this.recordStart>now?"Armed · starts in "+(this.recordStart-now).toFixed(1)+" s"
-            :this.recordMode==="overdub"?"Overdubbing one cycle":this.fixedRecording?"Recording whole bars":"Recording"
+            :this.recordStopAt!==null?"Stopping in "+Math.max(0,this.recordStopAt-now).toFixed(1)+" s"
+            :this.recordMode==="overdub"?"Overdubbing one cycle":this.fixedRecording?"Recording whole bars":this.snapRecording?"Recording · grid stop":"Recording"
           :"";
         if(this.recordPhase.textContent!==phase)this.recordPhase.textContent=phase;
         this.recordPhase.hidden=!phase;
       }
       if(this.loopTempoValue){
         const s=this.tempoSettings();
-        this.loopTempoValue.textContent=duration>0?(s.bars*240*rate/duration).toFixed(1)+" BPM":"— BPM";
+        this.loopTempoValue.textContent=duration>0?((this.takeBeats||s.bars*4)*60*rate/duration).toFixed(1)+" BPM":"— BPM";
       }
     }
     startTransportTimer(){
@@ -845,9 +875,9 @@
     }
     fitLoopToGrid(){
       if(!this.loopRate||!this.blob||this.recorder||this.recordPreparing)return;
-      const s=this.tempoSettings(),target=barLength(s.bpm,s.bars);
+      const s=this.tempoSettings(),target=this.takeBeats?this.takeBeats*60/s.bpm:barLength(s.bpm,s.bars);
       const required=this.takeDuration/target;
-      if(required<.5||required>2){this.status.textContent="Choose a different number of bars or BPM for the 0.5–2× speed range.";return;}
+      if(required<.5||required>2){this.status.textContent=this.takeBeats?"Choose a BPM within the 0.5–2× speed range.":"Choose a different number of bars or BPM for the 0.5–2× speed range.";return;}
       this.loopRate.value=required;
       this.changeLoopRate();this.status.textContent="Loop fitted to the tempo grid (playback speed and pitch change).";
     }
@@ -858,22 +888,23 @@
     }
     undoTake(){
       if(!this.previousBlob||this.recorder||this.recordPreparing||this.loopBusy)return;
-      this.stopLoop();this.blob=this.previousBlob;this.takeDuration=this.previousDuration;
-      this.previousBlob=null;this.previousDuration=0;this.loopBuffer=null;this.resetTransportSettings();
+      this.stopLoop();this.blob=this.previousBlob;this.takeDuration=this.previousDuration;this.takeBeats=this.previousBeats;
+      this.previousBlob=null;this.previousDuration=0;this.previousBeats=null;this.loopBuffer=null;this.resetTransportSettings();
       this.timer.textContent=formatTime(this.takeDuration);this.status.textContent="Previous take restored.";this.updateUI();
     }
     async startRecording(mode="manual"){
       if(!this.active||this.recorder||this.recordPreparing||this.loopBusy||(this.mode.value==="microphone"&&!this.consent.checked))return;
       if(mode==="overdub"&&!this.blob)return;
       const token=this.generation,settings=this.tempoSettings();
-      this.recordPreparing=true;this.recordMode=mode;this.fixedRecording=mode==="manual"&&settings.enabled;this.recordStart=null;this.timer.textContent="00:00";
+      const snap=mode==="manual"&&settings.snap,fixed=mode==="manual"&&settings.enabled&&!snap;
+      this.recordPreparing=true;this.recordMode=mode;this.snapRecording=snap;this.fixedRecording=fixed;this.recordStart=null;this.recordStopAt=null;this.recordGrid=null;this.timer.textContent="00:00";
       this.updateUI();this.status.textContent=mode==="overdub"?"Preparing one-loop overdub…":"Preparing WAV recorder…";
       let recorder;
       try{
         const buffer=mode==="overdub"?await this.playbackBuffer():null;
         if(token!==this.generation||!this.active)return;
         const c=this.context,rate=this.transportRate();
-        const duration=buffer?buffer.length/(buffer.sampleRate||c.sampleRate)/rate:settings.enabled?this.gridClock().bar*settings.bars:0;
+        const duration=buffer?buffer.length/(buffer.sampleRate||c.sampleRate)/rate:fixed?this.gridClock().bar*settings.bars:0;
         // decodeAudioData normally resamples to the current context. Some
         // implementations/mock buffers expose duration, so support either.
         const cycle=buffer?(buffer.duration||buffer.length/(buffer.sampleRate||c.sampleRate))/rate:duration;
@@ -881,6 +912,7 @@
         recorder=this.recorder=new Recorder(this.graph,this.env,new URL("../assets/kaoss-recorder-worklet.js",this.env.location.href));
         this.recordPreparing=false;this.updateUI();
         const autoAlign=Boolean(buffer&&settings.align&&this.loopPlaying&&this.graph.loopTransport?.buffer===buffer);
+        let plannedClock;
         const options=buffer?{
           frames:Math.max(1,Math.round(cycle*c.sampleRate)),
           startAt:earliest=>autoAlign?this.graph.nextLoopBoundary(earliest):earliest,
@@ -890,7 +922,21 @@
             if(!autoAlign)this.beginLoop(buffer,when,{offset:0,rate});
             else if(this.held&&this.arp.checked&&this.snapNotes())this.refreshPerformanceMode();
           }
-        }:settings.enabled?{
+        }:snap?{
+          lead:.03,
+          startAt:earliest=>{
+            plannedClock=this.recordClock();
+            if(plannedClock.step>300)throw Error("Choose a shorter recording boundary for the five-minute take limit.");
+            return gridTime(earliest,plannedClock.origin,plannedClock.step);
+          },
+          // Keep the five-minute safety limit on a grid boundary too.
+          frames:()=>Math.floor(Math.floor(300/plannedClock.step)*plannedClock.step*c.sampleRate),
+          schedule:when=>{
+            this.recordStart=when;
+            this.recordGrid={origin:when,step:plannedClock.step,beat:plannedClock.beat};
+            if(!this.loopPlaying)this.gridOrigin=when;
+          }
+        }:fixed?{
           frames:Math.max(1,Math.round(duration*c.sampleRate)),
           startAt:earliest=>{const clock=this.gridClock();return gridTime(earliest,clock.origin,clock.step);},
           schedule:when=>{this.recordStart=when;if(!this.loopPlaying)this.gridOrigin=when;}
@@ -900,19 +946,35 @@
           this.timer.textContent=formatTime(seconds);
           if(first){
             first=false;
-            this.status.textContent=buffer?"Overdubbing one full loop · play or apply effects.":settings.enabled?"Recording "+settings.bars+" bar"+(settings.bars===1?"":"s")+" · quantised length.":"Recording pad output and any playing loop.";
+            if(this.recordStopAt!==null)return;
+            this.status.textContent=buffer?"Overdubbing one full loop · play or apply effects.":snap?"Recording on grid · press Stop to finish on a boundary.":fixed?"Recording "+settings.bars+" bar"+(settings.bars===1?"":"s")+" · quantised length.":"Recording pad output and any playing loop.";
           }
         },()=>this.stopRecording(true),options);
         if(started&&this.recorder===recorder)this.startTransportTimer();
         if(started&&this.recorder===recorder&&first){
-          this.status.textContent=buffer?(autoAlign?"Overdub armed · waiting for next loop boundary.":"Overdub armed · starting from loop beginning."):settings.enabled?"Recording armed · starts on next grid point.":"Recording pad output and any playing loop.";
+          this.status.textContent=buffer?(autoAlign?"Overdub armed · waiting for next loop boundary.":"Overdub armed · starting from loop beginning."):(snap||fixed)?"Recording armed · starts on next grid point.":"Recording pad output and any playing loop.";
         }
       }catch(e){
         if(token===this.generation){
           if(recorder&&this.recorder===recorder){await recorder.stop();this.recorder=null;}
-          this.recordMode=null;this.fixedRecording=false;this.recordStart=null;this.status.textContent=e.message||"Recording could not start.";this.timer.textContent=formatTime(this.takeDuration);
+          this.recordMode=null;this.fixedRecording=false;this.snapRecording=false;this.recordStart=null;this.recordGrid=null;this.recordStopAt=null;this.status.textContent=e.message||"Recording could not start.";this.timer.textContent=formatTime(this.takeDuration);
         }
       }finally{if(token===this.generation){this.recordPreparing=false;this.updateUI();}}
+    }
+    requestRecordStop(){
+      if(!this.recorder||this.recordingStop||this.recordStopAt!==null)return;
+      if(!this.snapRecording)return this.stopRecording(this.recordMode!=="overdub"&&!this.fixedRecording);
+      const now=this.context.currentTime;
+      if(!this.recordGrid||this.recordStart===null||now<this.recordStart)return this.stopRecording(false);
+      const {origin,step}=this.recordGrid;
+      // Stop at the next grid point, at least one complete interval from
+      // the start. The worklet can finish inside an audio render quantum.
+      const when=gridTime(Math.max(now+1/this.context.sampleRate,origin+step),origin,step);
+      this.recordStopAt=this.recorder.stopAt(when);
+      if(this.recordStopAt!==null){
+        this.status.textContent="Stop armed · waiting for next grid point.";
+        this.updateUI();
+      }
     }
     async stopRecording(commit=true){
       const r=this.recorder;if(!r)return;
@@ -923,8 +985,12 @@
           if(next&&commit){
             // An interrupted or empty recording does not destroy the previous take.
             this.stopLoop();
-            this.previousBlob=this.blob;this.previousDuration=this.takeDuration;
-            this.blob=next;this.takeDuration=r.frames/r.graph.context.sampleRate;this.loopBuffer=null;this.resetTransportSettings();
+            this.previousBlob=this.blob;this.previousDuration=this.takeDuration;this.previousBeats=this.takeBeats;
+            this.blob=next;this.takeDuration=r.frames/r.graph.context.sampleRate;
+            // Variable-length snapped takes retain their actual beat count so
+            // playback and later overdubs do not reinterpret them as whole bars.
+            this.takeBeats=this.snapRecording&&this.recordGrid?Math.round(this.takeDuration/this.recordGrid.beat*8)/8:this.recordMode==="overdub"?this.previousBeats:null;
+            this.loopBuffer=null;this.resetTransportSettings();
             this.status.textContent="New take ready. Play loop, overdub or download (WAV).";
           }else{
             if(this.recordMode==="overdub")this.stopLoop();
@@ -933,7 +999,7 @@
         }catch(e){
           this.status.textContent=(e.message||"Recording could not be saved.")+" Previous take retained.";
         }finally{
-          this.recorder=null;this.recordMode=null;this.fixedRecording=false;this.recordStart=null;this.recordingStop=null;this.timer.textContent=formatTime(this.takeDuration);if(!this.loopPlaying)this.stopTransportTimer();if(this.held&&this.arp.checked)this.refreshPerformanceMode();this.updateUI();
+          this.recorder=null;this.recordMode=null;this.fixedRecording=false;this.snapRecording=false;this.recordStart=null;this.recordGrid=null;this.recordStopAt=null;this.recordingStop=null;this.timer.textContent=formatTime(this.takeDuration);if(!this.loopPlaying)this.stopTransportTimer();if(this.held&&this.arp.checked)this.refreshPerformanceMode();this.updateUI();
         }
       })();
       return this.recordingStop;
@@ -947,8 +1013,8 @@
       if(this.stopping)return;
       this.stopping=true;++this.generation;this.active=false;this.starting=false;this.crusherEnabled=false;this.crusherPending=false;this.crusherError="";this.audio.muted=true;this.releaseNote({cancelPending:true});this.updateUI();
       this.stopFollow(release&&!this.micHeld);if(release)this.input.release(this);this.micHeld=false;
-      await this.stopRecording(this.recordMode!=="overdub"&&!this.fixedRecording);
-      this.recordPreparing=false;this.recordMode=null;this.fixedRecording=false;this.recordStart=null;this.loopBusy=false;this.stopLoop();this.loopBuffer=null;this.arpeggiator=null;
+      await this.stopRecording(this.recordMode!=="overdub"&&!this.fixedRecording&&!this.snapRecording);
+      this.recordPreparing=false;this.recordMode=null;this.fixedRecording=false;this.snapRecording=false;this.recordStart=null;this.recordGrid=null;this.recordStopAt=null;this.loopBusy=false;this.stopLoop();this.loopBuffer=null;this.arpeggiator=null;
       if(this.graph)this.scope?.clearPad?.(this.graph.analyser);
       this.audio.pause();this.audio.srcObject=null;
       this.graph?.dispose();this.graph=null;

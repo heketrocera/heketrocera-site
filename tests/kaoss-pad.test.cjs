@@ -58,7 +58,7 @@ test('worklet interleaves stereo PCM, enforces duration cap and emits no audio',
   let Processor;const messages=[];
   class Base{constructor(){this.port={postMessage(d){messages.push(d);}};}}
   vm.runInNewContext(fs.readFileSync(require.resolve('../assets/kaoss-recorder-worklet.js'),'utf8'),{
-    AudioWorkletProcessor:Base,registerProcessor(name,p){Processor=p;},Int16Array,Math});
+    AudioWorkletProcessor:Base,registerProcessor(name,p){Processor=p;},Int16Array,Math,currentFrame:0});
   const p=new Processor({processorOptions:{maxFrames:2}});
   assert.equal(p.process([[Float32Array.from([1,-1,0]),Float32Array.from([.5,-.5,0])]]),false);
   assert.deepEqual(Array.from(new Int16Array(messages[0].samples)),[32767,16384,-32768,-16384]);
@@ -84,8 +84,8 @@ test('pad UI enables synth without input permission; tab key-follow is input onl
   const {Pad}=require('../assets/kaoss-pad.js');
   const h=harness();
   function el(value=''){return {value,checked:false,disabled:false,textContent:'',style:{},events:{},addEventListener(n,f){this.events[n]=f;},setAttribute(){},setPointerCapture(){},getBoundingClientRect(){return {left:0,top:0,width:100,height:100};}};}
-  const values={'loop-rate':'1','loop-seek':'0','grid-bpm':'120','grid-bars':'1','grid-division':'16','crusher-bits':'8','crusher-rate':'4','crusher-mix':'100',mode:'synth','manual-key':'0:major',wave:'sine',filter:'lowpass',effect:'none',resonance:'.7',feedback:'25',wet:'45',volume:'30',attack:'.04',decay:'.18',sustain:'65',release:'.3',octave:'3','arp-bpm':'120','arp-division':'8','arp-direction':'up','arp-octaves':'2','arp-gate':'75','loop-volume':'100'};
-  const fields={};for(const name of ['loop-rate','loop-rate-value','loop-reverse','loop-seek','loop-position-value','loop-restart','loop-fit','loop-tempo-value','record-phase','quantise','grid-bpm','grid-bars','grid-division','align-overdub','overdub-quantise','crusher-toggle','crusher-bits','crusher-rate','crusher-mix','crusher-bits-value','crusher-rate-value','crusher-mix-value','crusher-status','manual-key','mode','enable','stop','follow','surface','cursor','pitch','key','status','audio','record','record-stop','download','timer','wave','filter','effect','resonance','feedback','wet','volume','attack','decay','sustain','release','octave','consent','arp','arp-bpm','arp-division','arp-direction','arp-octaves','arp-gate','loop-play','loop-stop','loop-fx','loop-volume','loop-only','loop-status','overdub','undo','latch'])fields[name]=el(values[name]);
+  const values={'loop-rate':'1','loop-seek':'0','grid-bpm':'120','grid-bars':'1','grid-division':'16','record-boundary':'grid','crusher-bits':'8','crusher-rate':'4','crusher-mix':'100',mode:'synth','manual-key':'0:major',wave:'sine',filter:'lowpass',effect:'none',resonance:'.7',feedback:'25',wet:'45',volume:'30',attack:'.04',decay:'.18',sustain:'65',release:'.3',octave:'3','arp-bpm':'120','arp-division':'8','arp-direction':'up','arp-octaves':'2','arp-gate':'75','loop-volume':'100'};
+  const fields={};for(const name of ['loop-rate','loop-rate-value','loop-reverse','loop-seek','loop-position-value','loop-restart','loop-fit','loop-tempo-value','record-phase','snap-record','record-boundary','quantise','grid-bpm','grid-bars','grid-division','align-overdub','overdub-quantise','crusher-toggle','crusher-bits','crusher-rate','crusher-mix','crusher-bits-value','crusher-rate-value','crusher-mix-value','crusher-status','manual-key','mode','enable','stop','follow','surface','cursor','pitch','key','status','audio','record','record-stop','download','timer','wave','filter','effect','resonance','feedback','wet','volume','attack','decay','sustain','release','octave','consent','arp','arp-bpm','arp-division','arp-direction','arp-octaves','arp-gate','loop-play','loop-stop','loop-fx','loop-volume','loop-only','loop-status','overdub','undo','latch'])fields[name]=el(values[name]);
   Object.assign(fields.audio,{play:async()=>{},pause(){},setSinkId:async()=>{}});
   fields["align-overdub"].checked=true;fields["overdub-quantise"].checked=true;
   const root={dataset:{},querySelector:s=>fields[s.slice(10,-1)]};
@@ -94,7 +94,7 @@ test('pad UI enables synth without input permission; tab key-follow is input onl
   const input={mode:'tab',async acquire(){acquisitions++;return {mode:'tab',stream:{},analyser:sourceAnalyser,context:{sampleRate:48000}};},release(){releases++;}};
   function Context(){return Object.assign(h.context,{async close(){this.state='closed';},audioWorklet:{async addModule(){}},async decodeAudioData(data){return h.context.createBuffer(2,(data.byteLength-44)/4,48000);}});}
   class Worklet{
-    constructor(c,n,o){this.name=n;this.options=o;this.port={postMessage:()=>this.port.onmessage({data:{type:'done'}}),close(){}};this.parameters=new Map(['bits','reduction'].map(k=>[k,{value:0,setValueAtTime(v){this.value=v;}}]));}
+    constructor(c,n,o){this.name=n;this.options=o;this.messages=[];this.port={postMessage:d=>{this.messages.push(d);if(d.type==='stop')this.port.onmessage({data:{type:'done'}});},close(){}};this.parameters=new Map(['bits','reduction'].map(k=>[k,{value:0,setValueAtTime(v){this.value=v;}}]));}
     connect(){}disconnect(){}
   }
   const env={AudioContext:Context,AudioWorkletNode:Worklet,location:{href:'http://localhost/audio-toys/'},setTimeout,clearTimeout,setInterval,clearInterval,AudioToysAnalysis:require('../assets/audio-toys-analysis.js'),performance:{now:()=>0},requestAnimationFrame:()=>1,cancelAnimationFrame(){},addEventListener(){}};
@@ -200,6 +200,41 @@ test('pad UI enables synth without input permission; tab key-follow is input onl
   armed.node.port.onmessage({data:{type:'done'}});
   await pad.recordingStop;
   assert.equal(pad.takeDuration,2);assert.equal(pad.fixedRecording,false);assert.equal(pad.previousBlob,firstTake);
+  // Snap start/stop overrides fixed bars, but leaves note quantisation intact.
+  fields['snap-record'].checked=true;fields['snap-record'].events.change();
+  assert.equal(fields['record-boundary'].disabled,false);
+  fields['record-boundary'].value='grid';assert.equal(pad.recordClock().step,.125);
+  fields['record-boundary'].value='bar';assert.equal(pad.recordClock().step,2);
+  fields['record-boundary'].value='beat';assert.equal(pad.recordClock().step,.5);
+  pad.context.currentTime=2.1;
+  const expectedStart=pad.recordClock();
+  await pad.startRecording();const snapped=pad.recorder;
+  assert.equal(pad.snapRecording,true);assert.equal(pad.fixedRecording,false);
+  assert.equal(snapped.maxFrames,48000*300);assert.equal(pad.snapNotes(),true);
+  assert.equal(fields['record-boundary'].disabled,true);
+  assert.equal(fields['record-stop'].textContent,'Cancel armed recording');
+  assert.ok(pad.recordStart>2.1);
+  assert.ok(Math.abs((pad.recordStart-expectedStart.origin)/.5-Math.round((pad.recordStart-expectedStart.origin)/.5))<1e-4);
+  pad.context.currentTime=pad.recordStart+.63;pad.updateTransport();
+  assert.equal(fields['record-stop'].textContent,'■ Stop on grid');
+  fields['record-stop'].events.click();
+  assert.equal(pad.recorder,snapped);
+  assert.equal(snapped.stopFrame-snapped.startFrame,48000);
+  assert.deepEqual(snapped.node.messages, [{type:'stop-at',frame:snapped.stopFrame}]);
+  assert.equal(fields['record-stop'].disabled,true);assert.match(fields['record-phase'].textContent,/Stopping in/);
+  // Late worklet delivery is trimmed to the precise scheduled boundary.
+  snapped.node.port.onmessage({data:{type:'pcm',samples:new Int16Array(48005*2).buffer}});
+  snapped.node.port.onmessage({data:{type:'done'}});await pad.recordingStop;
+  assert.equal(pad.takeDuration,1);assert.equal(pad.blob.size,44+48000*4);
+  assert.equal(pad.takeBeats,2);assert.equal(fields['loop-tempo-value'].textContent,'120.0 BPM');
+  await pad.playLoop();assert.ok(Math.abs(pad.gridClock().bar-2)<1e-8);pad.stopLoop();
+  const snappedTake=pad.blob;
+  // Stop before the armed start cancels without replacing the saved take.
+  fields.quantise.checked=false;fields['record-boundary'].value='bar';
+  pad.context.currentTime+=.03;await pad.startRecording();
+  assert.equal(pad.snapRecording,true);assert.equal(pad.snapNotes(),false);
+  await fields['record-stop'].events.click();assert.equal(pad.blob,snappedTake);
+  assert.equal(pad.recordStopAt,null);assert.equal(pad.snapRecording,false);
   assert.deepEqual(h.captured,[]);
   await pad.shutdown();assert.equal(pad.active,false);assert.equal(pad.graph,null);assert.ok(releases>0);
   fields.mode.value='microphone';await pad.start();assert.match(fields.status.textContent,/Select Microphone/);assert.equal(h.captured.length,0);
@@ -386,4 +421,19 @@ test('a scheduled silent recording counts render frames and closes at its exact 
   assert.equal(p.process([[]],[[new Float32Array(4)]]),false);
   assert.deepEqual(Array.from(new Int16Array(messages[0].samples)),[0,0,0,0,0,0]);
   assert.equal(messages[1].type,'done');
+});
+
+test('scheduled recorder stop captures only samples before the exact stop frame',()=>{
+  let Processor;const messages=[];
+  class Base{constructor(){this.port={postMessage(d){messages.push(d);}};}}
+  const sandbox={AudioWorkletProcessor:Base,registerProcessor(name,p){Processor=p;},Int16Array,Math,currentFrame:100};
+  vm.runInNewContext(fs.readFileSync(require.resolve('../assets/kaoss-recorder-worklet.js'),'utf8'),sandbox);
+  const p=new Processor({processorOptions:{maxFrames:100,startFrame:102}});
+  assert.equal(p.process([[Float32Array.of(0,0,.5,.5)]]),true);
+  p.port.onmessage({data:{type:'stop-at',frame:106}});
+  sandbox.currentFrame=104;
+  assert.equal(p.process([[Float32Array.of(1,-1,.8,.8)]]),false);
+  assert.deepEqual(Array.from(new Int16Array(messages[0].samples)),[16384,16384,16384,16384,32767,32767,-32768,-32768]);
+  assert.equal(messages[1].type,'done');
+  assert.equal(p.process([[]]),false);
 });

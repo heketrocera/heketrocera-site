@@ -337,9 +337,15 @@
                                     <option value="16" selected>1/16</option><option value="32">1/32</option>
                                   </select>
                                 </label>
+                                <label class="loop-grid-check"><input type="checkbox" data-pad-snap-record> Snap recording start/stop</label>
+                                <label>Recording boundary
+                                  <select data-pad-record-boundary disabled>
+                                    <option value="grid" selected>Note grid</option><option value="beat">Beat (1/4)</option><option value="bar">Bar (4/4)</option>
+                                  </select>
+                                </label>
                                 <label class="loop-grid-check"><input type="checkbox" data-pad-align-overdub checked> Sync overdub to loop boundary</label>
                                 <label class="loop-grid-check"><input type="checkbox" data-pad-overdub-quantise checked> Correct overdub synth timing</label>
-                                <p class="pad-instruction">Quantised recording captures whole 4/4 bars. Synth starts snap to the next grid point; the playing loop defines the grid.</p>
+                                <p class="pad-instruction">Quantise captures whole 4/4 bars and snaps synth notes. Snap recording replaces the fixed length with grid-aligned manual start and stop. A playing loop defines the grid.</p>
                               </fieldset>
                               <div class="pad-record-controls">
                                 <button type="button" data-pad-record disabled>● Record</button>
@@ -366,7 +372,7 @@
                                     <input type="range" data-pad-loop-rate min=".5" max="2" step="any" value="1" aria-label="Loop playback speed" disabled>
                                   </label>
                                   <label class="pad-loop-check"><input type="checkbox" data-pad-loop-reverse disabled> Reverse playback</label>
-                                  <div class="loop-fit-row"><output data-pad-loop-tempo-value>— BPM</output><button type="button" data-pad-loop-fit disabled title="Adjust playback speed so the take fits the selected BPM and bar count">Fit loop to grid</button></div>
+                                  <div class="loop-fit-row"><output data-pad-loop-tempo-value>— BPM</output><button type="button" data-pad-loop-fit disabled title="Adjust speed to the selected BPM using the snapped take’s beat count, or the selected bar count for other takes">Fit loop to grid</button></div>
                                 </div>
                                 <div class="pad-loop-controls">
                                   <label class="pad-loop-check"><input type="checkbox" data-pad-loop-fx> Process loop through effects</label>
