@@ -70,9 +70,10 @@
       </div>
       <p class="monitor-advice">Use headphones when monitoring a microphone to avoid feedback. A shared browser tab may continue playing through its original output.</p>
     </section>
-    <div class="audio-dock-workspace kaoss-instrument" data-audio-workspace data-kaoss-pad data-pad-active="false" data-pad-playing="false" data-arranging="false">
+    <div class="audio-dock-workspace kaoss-instrument" data-audio-workspace data-kaoss-pad data-pad-active="false" data-pad-playing="false" data-arranging="false" data-layout-mode="docked">
       <div class="workspace-toolbar" aria-label="Instrument layout controls">
         <button type="button" data-workspace-arrange aria-pressed="false">Arrange windows</button>
+        <button type="button" data-workspace-free aria-pressed="false">Free drag</button>
         <button type="button" data-workspace-reset>Reset layout</button>
         <p data-workspace-help hidden>Drag a window by its grip into any dock, or choose a dock and use the arrow buttons.</p>
         <p data-workspace-status role="status" class="workspace-status"></p>
@@ -278,6 +279,7 @@
         </div>
       </div>
       <div class="audio-dock dock-wide" data-dock-zone="bottom" aria-label="Bottom full-width dock"></div>
+      <div class="audio-free-board" data-free-board aria-label="Free-position instrument workspace" hidden></div>
       <audio data-pad-audio playsinline hidden></audio>
     </div>
     <p class="audio-privacy">Audio is analysed locally in your browser and, when the monitor is enabled, played live through your selected output. Recording is opt-in and local to the pad; browser-tab audio is analysed for key detection, never routed to the pad or its recorder. Microphone recordings require permission. No audio is uploaded. When sharing a tab, its video is not processed.</p>

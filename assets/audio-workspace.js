@@ -1,4 +1,4 @@
-/* Dockable instrument windows. Only existing DOM nodes are moved; the audio
+/* Dockable and free-position instrument windows. Only existing DOM nodes are moved; the audio
    contexts, analyser connections, recorded takes and media elements stay live. */
 (function(root,factory){
   const api=factory();
@@ -15,6 +15,28 @@
   const DEFAULT={top:["key"],left:["scope"],middle:["performance"],right:["controls","recorder"],bottom:[]};
   const IDS=ZONES.flatMap(zone=>DEFAULT[zone]);
   const STORAGE="heketrocera.audio-workspace.layout.v1";
+  const FREE_STORAGE="heketrocera.audio-workspace.free.v1";
+  const MAX_Y=20000;
+  const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
+  function normaliseFreeLayout(input){
+    const out={};
+    for(const id of IDS){
+      const p=input?.[id];
+      if(!p||![p.x,p.y,p.w,p.z].every(Number.isFinite))continue;
+      const w=clamp(p.w,.12,1);
+      out[id]={w,x:clamp(p.x,0,1-w),y:clamp(p.y,0,MAX_Y),z:clamp(Math.round(p.z),1,1000)};
+    }
+    return out;
+  }
+  function freeBounds(position,width){
+    const board=Math.max(1,width);
+    const w=clamp(position.w*board,Math.min(220,board),board);
+    return {left:clamp(position.x*board,0,board-w),top:clamp(position.y,0,MAX_Y),width:w,z:position.z};
+  }
+  function placeFree(position,width,left,top,panelWidth){
+    const board=Math.max(1,width),w=clamp(panelWidth,Math.min(220,board),board);
+    return {x:clamp(left,0,board-w)/board,y:clamp(top,0,MAX_Y),w:w/board,z:position.z};
+  }
   function normaliseLayout(input){
     const out=Object.fromEntries(ZONES.map(zone=>[zone,[]])),seen=new Set();
     for(const zone of ZONES){
@@ -46,16 +68,29 @@
       this.panels=new Map([...root.querySelectorAll("[data-audio-module]")].map(el=>[el.dataset.audioModule,el]));
       this.arrange=root.querySelector("[data-workspace-arrange]");this.reset=root.querySelector("[data-workspace-reset]");
       this.help=root.querySelector("[data-workspace-help]");this.status=root.querySelector("[data-workspace-status]");
-      this.widgets=new Map();this.dragId=null;
+      this.freeButton=root.querySelector("[data-workspace-free]");this.board=root.querySelector("[data-free-board]");
+      this.widgets=new Map();this.dragId=null;this.freeActive=false;this.preferredFree=false;this.freePositions={};this.freeGesture=null;
       for(const [id,panel] of this.panels)this.addTitlebar(id,panel);
       this.arrange.addEventListener("click",()=>this.setArranging(!this.arranging));
-      this.reset.addEventListener("click",()=>{this.layout=normaliseLayout(DEFAULT);this.apply();this.save();this.status.textContent="Default layout restored.";});
+      this.reset.addEventListener("click",()=>this.resetLayout());
+      this.freeButton?.addEventListener("click",()=>{
+        if(!this.canFree())return;
+        if(!this.arranging)this.setArranging(true);
+        this.setFree(!this.preferredFree);
+      });
       for(const [zone,el] of this.zones){
         el.addEventListener("dragover",e=>this.dragOver(e,zone));
         el.addEventListener("drop",e=>this.drop(e,zone));
         el.addEventListener("dragleave",e=>{if(!el.contains(e.relatedTarget))el.classList.remove("dock-target");});
       }
-      this.layout=this.load();this.apply();this.setArranging(false);
+      this.layout=this.load();this.apply();
+      this.loadFree();
+      this.setArranging(false);this.syncFreeMode();
+      this.env.addEventListener?.("resize",()=>{this.syncFreeMode();if(this.freeActive)this.applyFree();});
+      if(this.env.ResizeObserver&&this.board){
+        this.observer=new this.env.ResizeObserver(()=>{if(this.freeActive)this.updateBoardHeight();});
+        for(const panel of this.panels.values())this.observer.observe(panel);
+      }
     }
     el(tag,attributes={},text=""){
       const node=this.document.createElement(tag);
@@ -73,18 +108,28 @@
       for(const zone of ZONES)select.append(this.el("option",{value:zone},LABELS[zone]));
       const up=this.el("button",{type:"button","aria-label":"Move "+name+" earlier",title:"Move earlier"},"↑");
       const down=this.el("button",{type:"button","aria-label":"Move "+name+" later",title:"Move later"},"↓");
-      tools.append(grip,select,up,down);bar.append(tools);
+      const resize=this.el("button",{type:"button",class:"module-resize","aria-label":"Resize "+name, title:"Drag horizontally to resize, or use left and right arrows"},"↔");
+      tools.append(grip,select,up,down,resize);bar.append(tools);
       grip.addEventListener("dragstart",e=>{
-        if(!this.arranging){e.preventDefault();return;}
+        if(!this.arranging||this.freeActive){e.preventDefault();return;}
         this.dragId=id;e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain",id);
         if(e.dataTransfer.setDragImage)e.dataTransfer.setDragImage(panel,20,20);
         panel.classList.add("module-dragging");
       });
       grip.addEventListener("dragend",()=>this.clearDrag());
-      grip.addEventListener("click",()=>select.focus());
+      grip.addEventListener("click",()=>{if(!this.freeActive)select.focus();});
       select.addEventListener("change",()=>this.relocate(id,select.value));
       up.addEventListener("click",()=>this.shift(id,-1));down.addEventListener("click",()=>this.shift(id,1));
-      this.widgets.set(id,{tools,select,up,down,name});
+      for(const [handle,kind] of [[grip,"move"],[resize,"resize"]]){
+        handle.addEventListener("pointerdown",e=>this.startFreeGesture(e,id,kind,handle));
+        handle.addEventListener("pointermove",e=>this.moveFreeGesture(e));
+        for(const type of ["pointerup","pointercancel","lostpointercapture"])handle.addEventListener(type,e=>{
+          if(this.freeGesture?.pointerId===e.pointerId)this.finishFreeGesture();
+        });
+        handle.addEventListener("keydown",e=>this.freeKey(e,id,kind));
+      }
+      panel.addEventListener("pointerdown",()=>{if(this.freeActive)this.bringFront(id);});
+      this.widgets.set(id,{tools,select,up,down,grip,resize,name});
     }
     load(){try{return normaliseLayout(JSON.parse(this.env.localStorage.getItem(STORAGE)));}catch{return normaliseLayout(DEFAULT);}}
     save(){try{this.env.localStorage.setItem(STORAGE,JSON.stringify(this.layout));}catch{/* Private browsing can prohibit persistence. */}}
@@ -93,7 +138,168 @@
       this.arrange.textContent=enabled?"Done arranging":"Arrange windows";
       this.arrange.setAttribute("aria-pressed",String(enabled));this.help.hidden=!enabled;
       for(const {tools} of this.widgets.values())tools.hidden=!enabled;
-      if(!enabled)this.clearDrag();
+      if(!enabled){this.finishFreeGesture();this.clearDrag();}
+      this.updateModeControls();
+    }
+    canFree(){return Boolean(this.board)&&(this.env.innerWidth??0)>=1024;}
+    loadFree(){
+      try{const saved=JSON.parse(this.env.localStorage.getItem(FREE_STORAGE));
+        this.preferredFree=saved?.mode==="free";this.freePositions=normaliseFreeLayout(saved?.positions);
+      }catch{this.preferredFree=false;this.freePositions={};}
+    }
+    saveFree(){
+      try{this.env.localStorage.setItem(FREE_STORAGE,JSON.stringify({mode:this.preferredFree?"free":"docked",positions:this.freePositions}));}catch{}
+    }
+    resetLayout(){
+      this.finishFreeGesture();this.preferredFree=false;this.freePositions={};
+      this.layout=normaliseLayout(DEFAULT);this.syncFreeMode();this.apply();this.save();this.saveFree();
+      this.status.textContent="Default layout restored.";
+    }
+    setFree(enabled){
+      this.preferredFree=Boolean(enabled);this.syncFreeMode();this.saveFree();
+      this.status.textContent=this.freeActive?"Free drag layout. Drag grips to move; use ↔ to resize.":"Docked layout restored.";
+    }
+    updateModeControls(){
+      if(this.freeButton){
+        this.freeButton.disabled=!this.canFree();
+        this.freeButton.setAttribute("aria-pressed",String(this.freeActive));
+        this.freeButton.title=this.canFree()?"Switch between free-position and docked layouts":"Free drag is available on desktop-width windows.";
+      }
+      this.help.textContent=this.freeActive
+        ?"Drag the grip to move a window freely. Drag ↔ to resize it; arrow keys also work."
+        :"Drag a window by its grip into any dock, or choose a dock and use the arrow buttons.";
+      for(const {select,up,down,grip,resize} of this.widgets.values()){
+        select.hidden=this.freeActive;up.hidden=this.freeActive;down.hidden=this.freeActive;resize.hidden=!this.freeActive;
+        grip.setAttribute("draggable",String(!this.freeActive));
+      }
+    }
+    syncFreeMode(){
+      const next=this.preferredFree&&this.canFree();
+      if(next&&!this.freeActive)this.enterFree();
+      else if(!next&&this.freeActive)this.exitFree();
+      this.root.dataset.layoutMode=this.freeActive?"free":"docked";
+      this.updateModeControls();
+    }
+    measureDocked(){
+      const rootRect=this.root.getBoundingClientRect(),width=Math.max(1,this.root.clientWidth||rootRect.width);
+      const measured=[...this.panels].map(([id,panel])=>({id,rect:panel.getBoundingClientRect()}));
+      const minTop=Math.min(...measured.map(p=>p.rect.top));
+      const out={};
+      for(const [z,{id,rect}] of measured.entries()){
+        out[id]=placeFree({z:z+1},width,rect.left-rootRect.left,rect.top-minTop,rect.width);
+      }
+      return out;
+    }
+    moveNode(parent,node,reference=null){
+      if(typeof parent.moveBefore==="function"){
+        try{parent.moveBefore(node,reference);return;}catch{}
+      }
+      parent.insertBefore(node,reference);
+    }
+    enterFree(){
+      if(!this.board)return;
+      if(IDS.some(id=>!this.freePositions[id]))this.freePositions={...this.measureDocked(),...this.freePositions};
+      this.clearDrag();this.freeActive=true;this.root.dataset.layoutMode="free";this.board.hidden=false;
+      for(const panel of this.panels.values())this.moveNode(this.board,panel);
+      this.applyFree();
+    }
+    exitFree(){
+      this.finishFreeGesture();this.freeActive=false;this.root.dataset.layoutMode="docked";
+      for(const panel of this.panels.values()){
+        panel.style.left="";panel.style.top="";panel.style.width="";panel.style.zIndex="";
+      }
+      this.apply();this.board.hidden=true;this.board.style.height="";
+    }
+    boardWidth(){return Math.max(1,this.board.clientWidth||this.board.getBoundingClientRect().width);}
+    applyFreePanel(id){
+      const panel=this.panels.get(id),position=this.freePositions[id];
+      if(!panel||!position)return;
+      const b=freeBounds(position,this.boardWidth());
+      panel.style.left=b.left+"px";panel.style.top=b.top+"px";panel.style.width=b.width+"px";panel.style.zIndex=String(b.z);
+    }
+    applyFree(){
+      if(!this.freeActive)return;
+      for(const id of this.panels.keys())this.applyFreePanel(id);
+      this.updateBoardHeight();
+    }
+    updateBoardHeight(){
+      if(!this.freeActive)return;
+      let height=360;
+      for(const [id,panel] of this.panels)height=Math.max(height,(this.freePositions[id]?.y??0)+panel.offsetHeight+20);
+      const value=Math.ceil(height)+"px";
+      if(this.board.style.height!==value)this.board.style.height=value;
+    }
+    bringFront(id){
+      if(!this.freeActive||!this.freePositions[id])return;
+      const order=Object.keys(this.freePositions).sort((a,b)=>this.freePositions[a].z-this.freePositions[b].z);
+      if(order.at(-1)===id)return;
+      order.splice(order.indexOf(id),1);
+      order.push(id);
+      for(const [i,key] of order.entries()){
+        this.freePositions[key].z=i+1;const panel=this.panels.get(key);if(panel)panel.style.zIndex=String(i+1);
+      }
+      this.saveFree();
+    }
+    startFreeGesture(e,id,kind,handle){
+      if(!this.freeActive||!this.arranging||this.freeGesture||e.isPrimary===false||(e.button!==undefined&&e.button!==0))return;
+      const panel=this.panels.get(id),rect=panel.getBoundingClientRect();
+      e.preventDefault();e.stopPropagation();
+      handle.focus({preventScroll:true});
+      this.bringFront(id);
+      const bounds=freeBounds(this.freePositions[id],this.boardWidth());
+      this.freeGesture={id,kind,handle,pointerId:e.pointerId,grabX:e.clientX-rect.left,grabY:e.clientY-rect.top,
+        edgeOffset:rect.right-e.clientX,left:bounds.left,top:bounds.top,x:e.clientX,y:e.clientY};
+      panel.classList.add("module-free-moving");
+      handle.setPointerCapture?.(e.pointerId);
+      this.autoScroll();
+    }
+    moveFreeGesture(e){
+      const gesture=this.freeGesture;
+      if(!gesture||gesture.pointerId!==e.pointerId)return;
+      e.preventDefault();gesture.x=e.clientX;gesture.y=e.clientY;
+      this.positionFreeGesture(gesture);
+    }
+    positionFreeGesture(g){
+      const board=this.board.getBoundingClientRect(),width=this.boardWidth(),p=this.freePositions[g.id],b=freeBounds(p,width);
+      if(g.kind==="move"){
+        this.freePositions[g.id]=placeFree(p,width,g.x-board.left-g.grabX,g.y-board.top-g.grabY,b.width);
+      }else{
+        const w=clamp(g.x-board.left-g.left+g.edgeOffset,Math.min(220,width),Math.max(Math.min(220,width),width-g.left));
+        this.freePositions[g.id]=placeFree(p,width,g.left,g.top,w);
+      }
+      this.applyFreePanel(g.id);this.updateBoardHeight();
+    }
+    autoScroll(){
+      if(!this.freeGesture||!this.env.requestAnimationFrame)return;
+      this.scrollFrame=this.env.requestAnimationFrame(()=>{
+        const g=this.freeGesture;if(!g)return;
+        const h=this.env.innerHeight||0;
+        const speed=g.y<55?-Math.min(20,55-g.y):g.y>h-55?Math.min(20,g.y-h+55):0;
+        if(speed&&this.env.scrollBy){this.env.scrollBy(0,speed);this.positionFreeGesture(g);}
+        this.autoScroll();
+      });
+    }
+    finishFreeGesture(){
+      const g=this.freeGesture;if(!g)return;
+      this.freeGesture=null;
+      this.panels.get(g.id)?.classList.remove("module-free-moving");
+      this.env.cancelAnimationFrame?.(this.scrollFrame);
+      try{if(g.handle.hasPointerCapture?.(g.pointerId))g.handle.releasePointerCapture(g.pointerId);}catch{}
+      this.saveFree();
+    }
+    freeKey(e,id,kind){
+      if(!this.arranging||!this.freeActive||!["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"].includes(e.key))return;
+      e.preventDefault();const step=e.shiftKey?40:10,width=this.boardWidth(),p=this.freePositions[id],b=freeBounds(p,width);
+      this.bringFront(id);
+      if(kind==="resize"){
+        const change=e.key==="ArrowLeft"||e.key==="ArrowDown"?-step:step;
+        this.freePositions[id]=placeFree(p,width,b.left,b.top,clamp(b.width+change,Math.min(220,width),width-b.left));
+      }else{
+        const x=e.key==="ArrowLeft"?-step:e.key==="ArrowRight"?step:0;
+        const y=e.key==="ArrowUp"?-step:e.key==="ArrowDown"?step:0;
+        this.freePositions[id]=placeFree(p,width,b.left+x,b.top+y,b.width);
+      }
+      this.applyFree();this.saveFree();
     }
     apply(){
       // Reparent only when a node is out of order. moveBefore preserves
@@ -105,10 +311,7 @@
           const panel=this.panels.get(id);if(!panel)continue;
           const reference=dock.children[index]||null;
           if(reference!==panel){
-            if(typeof dock.moveBefore==="function"){
-              try{dock.moveBefore(panel,reference);}
-              catch{dock.insertBefore(panel,reference);}
-            }else dock.insertBefore(panel,reference);
+            this.moveNode(dock,panel,reference);
           }
           const w=this.widgets.get(id);w.select.value=zone;w.up.disabled=index===0;w.down.disabled=index===ids.length-1;
         }
@@ -119,12 +322,12 @@
       this.root.dataset.dockColumns=String(["left","middle","right"].filter(zone=>this.layout[zone].length).length);
     }
     relocate(id,zone,before){
-      if(!this.arranging)return;
+      if(!this.arranging||this.freeActive)return;
       this.layout=movePanel(this.layout,id,zone,before);this.apply();this.save();
       this.status.textContent=this.widgets.get(id).name+" moved to "+LABELS[zone]+".";
     }
     shift(id,direction){
-      if(!this.arranging)return;
+      if(!this.arranging||this.freeActive)return;
       this.layout=shiftPanel(this.layout,id,direction);this.apply();this.save();this.status.textContent=this.widgets.get(id).name+" reordered.";
     }
     clearDrag(){
@@ -155,5 +358,5 @@
       this.clearDrag();
     }
   }
-  return {Workspace,normaliseLayout,movePanel,shiftPanel,DEFAULT,STORAGE};
+  return {Workspace,normaliseLayout,movePanel,shiftPanel,normaliseFreeLayout,freeBounds,placeFree,DEFAULT,STORAGE,FREE_STORAGE};
 });
