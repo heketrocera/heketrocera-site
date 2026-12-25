@@ -4,12 +4,14 @@ const fs = require('node:fs');
 const path = require('node:path');
 const read = name => fs.readFileSync(path.resolve(__dirname, '..', name), 'utf8');
 
-test('cookie floater mirrors moth four throughout its animation', () => {
+test('cookie floater uses unmirrored moth four on the left', () => {
   assert.match(read('assets/cookie-consent.js'), /assetURL\("images\/PhospherMothBat4\.svg"\)/);
   const css = read('assets/cookie-consent.css');
-  assert.match(css, /\.cookie-moth-art\{[^}]*transform:scaleX\(-1\)/);
-  assert.match(css, /translateY\(0\) scaleX\(-1\)/);
-  assert.match(css, /translateY\(-3px\) scaleX\(-1\)/);
+  assert.doesNotMatch(css, /scaleX\(-1\)/);
+  assert.match(css, /\.cookie-moth\{[^}]*left:max\(/);
+  assert.match(css, /grid-template-areas:"art bubble"/);
+  assert.match(css, /\.cookie-moth-bubble::after\{[^}]*left:-\.48rem/);
+  assert.match(css, /translateY\(-3px\)/);
 });
 
 test('About moth fills its own text-height column without cropping', () => {
