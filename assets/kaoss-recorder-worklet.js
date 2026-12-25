@@ -6,13 +6,14 @@ class HeketroceraPCM extends AudioWorkletProcessor {
   }
   flush(){if(!this.used)return;const samples=this.buf.slice(0,this.used).buffer;this.port.postMessage({type:"pcm",samples},[samples]);this.used=0;}
   finish(){if(this.done)return;this.done=true;this.flush();this.port.postMessage({type:"done"});}
-  process(inputs){
+  process(inputs,outputs){
     if(this.done)return false;
     const bus=inputs[0],left=bus?.[0],right=bus?.[1]||left;
-    if(!left)return true;
+    // A fixed-length take advances through silent render quanta as well.
+    const length=left?.length||outputs?.[0]?.[0]?.length||128;
     const first=this.startFrame?Math.max(0,this.startFrame-currentFrame):0;
-    for(let i=first;i<left.length&&this.count<this.max;i++){
-      for(const sample of [left[i],right[i]]){
+    for(let i=first;i<length&&this.count<this.max;i++){
+      for(const sample of [left?.[i]||0,right?.[i]||0]){
         const s=Math.max(-1,Math.min(1,sample));this.buf[this.used++]=Math.round(s*(s<0?32768:32767));
       }
       this.count++;if(this.used===this.buf.length)this.flush();

@@ -319,7 +319,28 @@
               <div class="pad-recorder">
                               <div class="pad-take-panel">
                               <div class="pad-record-heading"><span>Session recorder</span><output data-pad-timer>00:00</output></div>
+                              <p class="loop-record-phase" data-pad-record-phase hidden></p>
                               <label class="mic-only pad-consent"><input type="checkbox" data-pad-consent> I have permission to record and process this microphone audio.</label>
+                              <fieldset class="loop-grid-controls">
+                                <legend>Tempo &amp; quantise</legend>
+                                <label class="loop-grid-check"><input type="checkbox" data-pad-quantise> Quantise (snap synth notes &amp; take length)</label>
+                                <label>BPM<input type="number" data-pad-grid-bpm min="40" max="240" value="120" step="1" inputmode="numeric"></label>
+                                <label>Bars
+                                  <select data-pad-grid-bars>
+                                    <option value="1">1 bar</option><option value="2">2 bars</option>
+                                    <option value="4">4 bars</option><option value="8">8 bars</option>
+                                  </select>
+                                </label>
+                                <label>Note grid
+                                  <select data-pad-grid-division>
+                                    <option value="4">1/4</option><option value="8">1/8</option>
+                                    <option value="16" selected>1/16</option><option value="32">1/32</option>
+                                  </select>
+                                </label>
+                                <label class="loop-grid-check"><input type="checkbox" data-pad-align-overdub checked> Sync overdub to loop boundary</label>
+                                <label class="loop-grid-check"><input type="checkbox" data-pad-overdub-quantise checked> Correct overdub synth timing</label>
+                                <p class="pad-instruction">Quantised recording captures whole 4/4 bars. Synth starts snap to the next grid point; the playing loop defines the grid.</p>
+                              </fieldset>
                               <div class="pad-record-controls">
                                 <button type="button" data-pad-record disabled>● Record</button>
                                 <button type="button" data-pad-record-stop disabled>■ Stop recording</button>
@@ -331,15 +352,28 @@
                                 <div class="pad-record-controls">
                                   <button type="button" data-pad-loop-play disabled>▶ Play loop</button>
                                   <button type="button" data-pad-loop-stop disabled>■ Stop loop</button>
+                                  <button type="button" data-pad-loop-restart disabled>↺ Restart</button>
                                   <button type="button" data-pad-overdub disabled>Overdub one loop</button>
                                   <button type="button" data-pad-undo disabled>Undo last take</button>
+                                </div>
+                                <div class="loop-transport">
+                                  <label class="loop-transport-label">
+                                    <span>Playhead</span><output data-pad-loop-position-value>0.00 s / 0.00 s</output>
+                                    <input type="range" data-pad-loop-seek min="0" max="1000" step="1" value="0" aria-label="Loop playhead" disabled>
+                                  </label>
+                                  <label class="loop-transport-label">
+                                    <span>Playback speed</span><output data-pad-loop-rate-value>1.00×</output>
+                                    <input type="range" data-pad-loop-rate min=".5" max="2" step="any" value="1" aria-label="Loop playback speed" disabled>
+                                  </label>
+                                  <label class="pad-loop-check"><input type="checkbox" data-pad-loop-reverse disabled> Reverse playback</label>
+                                  <div class="loop-fit-row"><output data-pad-loop-tempo-value>— BPM</output><button type="button" data-pad-loop-fit disabled title="Adjust playback speed so the take fits the selected BPM and bar count">Fit loop to grid</button></div>
                                 </div>
                                 <div class="pad-loop-controls">
                                   <label class="pad-loop-check"><input type="checkbox" data-pad-loop-fx> Process loop through effects</label>
                                   <label class="pad-loop-check"><input type="checkbox" data-pad-loop-only disabled> Pad controls loop effects only</label>
                                   <label>Loop level<input type="range" data-pad-loop-volume min="0" max="100" value="100"></label>
                                 </div>
-                                <p class="pad-instruction">Overdub records one loop; Undo restores the previous take.</p>
+                                <p class="pad-instruction">Overdub saves one complete cycle at the current playback speed and direction. Undo restores the previous take.</p>
                               </div>
                               <p class="pad-instruction pad-record-note">WAV · up to five minutes per take. Pad output only. Download before closing the page.</p>
                             </div>

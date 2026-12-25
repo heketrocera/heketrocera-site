@@ -36,10 +36,36 @@
     return {midi,frequency:440*Math.pow(2,(midi-69)/12),label:noteNames[midi%12]+(Math.floor(midi/12)-1)};
   }
   function arpInterval(bpm,division){return 60/clamp(Number(bpm)||120,40,240)*4/clamp(Number(division)||8,4,16);}
+  const mod=(n,d)=>((n%d)+d)%d;
+  const tempoGrid=(bpm,division)=>60/clamp(Number(bpm)||120,40,240)*4/clamp(Number(division)||16,4,32);
+  const barLength=(bpm,bars)=>60/clamp(Number(bpm)||120,40,240)*4*clamp(Math.round(Number(bars)||1),1,8);
+  const gridTime=(after,origin,step)=>{
+    if(!Number.isFinite(after)||!Number.isFinite(origin)||!(step>0))return after;
+    return origin+Math.ceil((after-origin)/step-1e-9)*step;
+  };
+  function loopPosition(transport,now){
+    const duration=transport?.buffer?.duration;
+    if(!(duration>0))return 0;
+    return mod(transport.offset+Math.max(0,now-transport.when)*transport.rate,duration);
+  }
+  function loopBoundary(transport,after){
+    const duration=transport?.buffer?.duration;
+    if(!(duration>0)||!(transport.rate>0))return after;
+    return gridTime(Math.max(after,transport.when),transport.when-transport.offset/transport.rate,duration/transport.rate);
+  }
+  function reverseAudioBuffer(context,buffer){
+    const channels=buffer.numberOfChannels||2;
+    const out=context.createBuffer(channels,buffer.length,buffer.sampleRate||context.sampleRate);
+    for(let ch=0;ch<channels;ch++){
+      const input=buffer.getChannelData(ch),output=out.getChannelData(ch);
+      for(let i=0;i<input.length;i++)output[i]=input[input.length-1-i];
+    }
+    return out;
+  }
   class Arpeggiator{
     constructor(graph,env,get){this.graph=graph;this.env=env;this.get=get;this.timer=null;this.index=0;}
-    start(){
-      this.stop();this.index=0;this.next=this.graph.context.currentTime+.015;
+    start(when){
+      this.stop();this.index=0;this.next=Number.isFinite(when)?when:this.graph.context.currentTime+.015;
       this.tick();this.timer=this.env.setInterval(()=>this.tick(),25);
     }
     tick(){
@@ -47,7 +73,7 @@
       if(this.next<now-.1)this.next=now+.015;
       // Schedule against Web Audio time, rather than triggering notes on DOM timers.
       while(this.next<now+.12){
-        const {base,key,settings,arp}=this.get(),step=arpInterval(arp.bpm,arp.division);
+        const {base,key,settings,arp}=this.get(),step=arp.step||arpInterval(arp.bpm,arp.division);
         const note=arpNote(base,key,this.index++,arp.octaves,arp.direction);
         this.graph.playArpNote(note,settings,this.next,step*clamp(arp.gate,.15,.95));
         this.next+=step;
@@ -195,19 +221,34 @@
       }
       smooth(rack.input.gain,clamp(volume,0,1),this.context);
     }
-    playLoop(buffer,when=this.context.currentTime+.015){
+    playLoop(buffer,when=this.context.currentTime+.015,{rate=1,offset=0}={}){
       this.stopLoop();
       const source=this.context.createBufferSource();source.buffer=buffer;source.loop=true;
+      rate=clamp(Number(rate)||1,.5,2);
+      offset=buffer.duration>0?mod(Number(offset)||0,buffer.duration):0;
+      if(source.playbackRate)source.playbackRate.value=rate;
       source.connect(this.loopRack.input);this.loopSource=source;
+      this.loopTransport={buffer,when,offset,rate};
       this.loopRack.output.gain.cancelScheduledValues(this.context.currentTime);
       this.loopRack.output.gain.setValueAtTime(0,this.context.currentTime);
       this.loopRack.output.gain.setValueAtTime(1,when);
-      source.start(when);return when;
+      source.start(when,offset);return when;
+    }
+    loopPosition(){return loopPosition(this.loopTransport,this.context.currentTime);}
+    nextLoopBoundary(after){return loopBoundary(this.loopTransport,after);}
+    setLoopRate(rate){
+      const t=this.loopTransport,source=this.loopSource;
+      if(!t||!source)return;
+      const now=this.context.currentTime;
+      const offset=this.loopPosition();
+      rate=clamp(Number(rate)||1,.5,2);
+      source.playbackRate?.setValueAtTime(rate,now);
+      this.loopTransport={...t,when:Math.max(now,t.when),offset,rate};
     }
     stopLoop(){
       const now=this.context.currentTime;
       this.loopRack.output.gain.cancelScheduledValues(now);this.loopRack.output.gain.setValueAtTime(0,now);
-      const source=this.loopSource;this.loopSource=null;
+      const source=this.loopSource;this.loopSource=null;this.loopTransport=null;
       if(source){try{source.stop();}catch{}try{source.disconnect();}catch{}}
     }
     makeVoiceSource(note,wave){
@@ -253,34 +294,48 @@
       }
       this.arpVoices.clear();
     }
-    press(note,s){
+    press(note,s,when=this.context.currentTime){
       const c=this.context;
       if(this.mode==="microphone"){ramp(this.micGate.gain,1,c,.03);return;}
       if(this.voice){this.move(note,s);return;}
       const osc=this.makeVoiceSource(note,s.wave),env=c.createGain();
       env.gain.value=0;
       osc.connect(env);env.connect(this.bus);
-      const now=c.currentTime,a=Math.max(.005,s.attack),d=Math.max(.005,s.decay);
+      const now=Math.max(c.currentTime,when),a=Math.max(.005,s.attack),d=Math.max(.005,s.decay);
       env.gain.setValueAtTime(0,now);env.gain.linearRampToValueAtTime(.24,now+a);
       env.gain.linearRampToValueAtTime(.24*s.sustain,now+a+d);
-      const voice={osc,env,wave:s.wave};this.voice=voice;this.voices.add(voice);
+      const voice={osc,env,wave:s.wave,when:now,attack:a,decay:d,sustain:s.sustain};this.voice=voice;this.voices.add(voice);
       osc.onended=()=>{osc.disconnect();env.disconnect();this.voices.delete(voice);};
-      osc.start();
+      osc.start(now);
     }
     move(note,s){
       const voice=this.voice;if(!voice)return;
       if((voice.wave==="noise")!==(s.wave==="noise")){
         // Preserve held/latch state while briefly releasing the old source.
-        this.release({...s,release:.025});this.press(note,s);return;
+        this.release({...s,release:.025},true);this.press(note,s,Math.max(this.context.currentTime,voice.when));return;
       }
       if(s.wave!=="noise"){voice.osc.type=s.wave;smooth(voice.osc.frequency,note.frequency,this.context,.018);}
       voice.wave=s.wave;
     }
-    release(s){
-      const c=this.context;
+    release(s,cancelPending=false){
+      const c=this.context,now=c.currentTime;
       if(this.micGate)ramp(this.micGate.gain,0,c,.04);
+      if(cancelPending){
+        for(const voice of this.voices)if(voice.when>now){
+          try{voice.env.gain.cancelScheduledValues(now);voice.env.gain.setValueAtTime(0,now);voice.osc.stop(now);voice.osc.disconnect();voice.env.disconnect();}catch{}
+          this.voices.delete(voice);
+        }
+      }
       const v=this.voice;if(!v)return;this.voice=null;
-      const r=Math.max(.02,s.release);ramp(v.env.gain,0,c,r);v.osc.stop(c.currentTime+r+.02);
+      if(cancelPending&&v.when>now)return;
+      const r=Math.max(.02,s.release);
+      if(v.when>now){
+        // Keep a quick tapped note audible on its quantised grid point.
+        const end=v.when+Math.max(.035,Math.min(.1,v.attack+v.decay));
+        const elapsed=end-v.when,level=elapsed<v.attack ? .24*elapsed/v.attack : .24*(1-(1-v.sustain)*clamp((elapsed-v.attack)/v.decay,0,1));
+        v.env.gain.cancelScheduledValues(end);v.env.gain.linearRampToValueAtTime(level,end);
+        v.env.gain.linearRampToValueAtTime(0,end+r);v.osc.stop(end+r+.02);
+      }else{ramp(v.env.gain,0,c,r);v.osc.stop(now+r+.02);}
     }
     dispose(){
       this.disposed=true;
@@ -313,7 +368,11 @@
       const maxFrames=Math.max(1,Math.min(Math.floor(c.sampleRate*300),options.frames??Infinity));
       // A one-pass overdub is scheduled at an exact audio frame shared by
       // the buffer source and recorder. Manual recordings begin immediately.
-      const startFrame=options.schedule?Math.ceil((c.currentTime+.10)*c.sampleRate):0;
+      const earliest=c.currentTime+.10;
+      const scheduled=options.startAt||options.schedule;
+      const requested=options.startAt?options.startAt(earliest):earliest;
+      const startFrame=scheduled?Math.ceil(Math.max(earliest,requested)*c.sampleRate-1e-7):0;
+      this.startFrame=startFrame;this.maxFrames=maxFrames;
       const node=this.node=new this.env.AudioWorkletNode(c,"heketrocera-pcm",{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[2],channelCount:2,channelCountMode:"explicit",processorOptions:{maxFrames,startFrame}});
       node.port.onmessage=e=>{
         if(e.data.type==="pcm"){this.chunks.push(new Int16Array(e.data.samples));this.frames+=e.data.samples.byteLength/4;onTime(this.frames/c.sampleRate);}
@@ -349,6 +408,19 @@
       this.manualKeySelect=get("manual-key");this.manualKey=manualKey(this.manualKeySelect?.value);
       this.keyValue=this.manualKey;this.history=[];this.candidate=null;this.matches=0;this.keyTime=0;
       this.x=.5;this.y=.55;this.active=false;this.pointer=null;this.generation=0;this.followToken=0;this.blob=null;this.previousBlob=null;this.takeDuration=0;this.previousDuration=0;this.stopping=false;this.loopPlaying=false;this.loopBusy=false;this.recordPreparing=false;this.held=false;this.latched=false;this.lastTap=null;this.gesture=null;this.lastDoubleAt=-Infinity;
+      this.loopRate=get("loop-rate");this.loopRateValue=get("loop-rate-value");
+      this.loopReverse=get("loop-reverse");this.loopSeek=get("loop-seek");this.loopPositionValue=get("loop-position-value");
+      this.recordPhase=get("record-phase");this.loopRestart=get("loop-restart");this.loopFit=get("loop-fit");this.loopTempoValue=get("loop-tempo-value");
+      this.quantise=get("quantise");this.gridBpm=get("grid-bpm");this.gridDivision=get("grid-division");this.gridBars=get("grid-bars");this.alignOverdub=get("align-overdub");this.correctOverdub=get("overdub-quantise");
+      this.loopOffset=0;this.loopPaused=false;this.loopReversed=false;this.gridOrigin=0;this.transportTimer=null;this.scrubbing=false;
+      this.loopRate?.addEventListener("input",()=>this.changeLoopRate());
+      this.loopReverse?.addEventListener("change",()=>this.changeLoopDirection());
+      this.loopSeek?.addEventListener("pointerdown",()=>{this.scrubbing=true;});
+      for(const event of ["pointerup","pointercancel","blur"])this.loopSeek?.addEventListener(event,()=>{this.scrubbing=false;});
+      this.loopSeek?.addEventListener("change",()=>this.seekLoop());
+      this.loopRestart?.addEventListener("click",()=>this.restartLoop());
+      this.loopFit?.addEventListener("click",()=>this.fitLoopToGrid());
+      for(const control of [this.quantise,this.gridBpm,this.gridDivision,this.gridBars,this.alignOverdub,this.correctOverdub])control?.addEventListener("change",()=>this.changeGrid());
       this.enable.addEventListener("click",()=>this.start());
       this.stop.addEventListener("click",()=>this.shutdown());
       this.follow.addEventListener("click",()=>this.following?this.stopFollow():this.startFollow());
@@ -359,8 +431,8 @@
       });
       this.mode.addEventListener("change",()=>{if(this.mode.value==="microphone"&&this.following)this.stopFollow();this.updateUI();this.apply();});
       this.record.addEventListener("click",()=>this.startRecording());
-      this["record-stop"].addEventListener("click",()=>this.stopRecording(this.recordMode!=="overdub"));
-      this["loop-play"].addEventListener("click",()=>this.playLoop());
+      this["record-stop"].addEventListener("click",()=>this.stopRecording(this.recordMode!=="overdub"&&!this.fixedRecording));
+      this["loop-play"].addEventListener("click",()=>this.loopPlaying?this.pauseLoop():this.playLoop());
       this["loop-stop"].addEventListener("click",()=>this.stopLoop());
       this.overdub.addEventListener("click",()=>this.startRecording("overdub"));
       this.undo.addEventListener("click",()=>this.undoTake());
@@ -377,7 +449,7 @@
       this.surface.addEventListener("pointermove",e=>this.pointerMove(e));
       this.surface.addEventListener("pointerup",e=>this.pointerUp(e));
       for(const type of ["pointercancel","lostpointercapture"])this.surface.addEventListener(type,e=>{
-        if(this.pointer===e.pointerId)this.releaseMomentary();
+        if(this.pointer===e.pointerId)this.releaseMomentary(true);
       });
       // Native double-click is a fallback for OS-specific click timings.
       // The pointer-based gesture also works on touchscreens and pens.
@@ -389,17 +461,17 @@
       this.surface.addEventListener("keydown",e=>{
         if(!["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"," ","Enter","l","L","Escape"].includes(e.key))return;
         e.preventDefault();
-        if(e.key==="Escape"){this.releaseNote();return;}
+        if(e.key==="Escape"){this.releaseNote({cancelPending:true});return;}
         if(e.key.toLowerCase()==="l"){if(!e.repeat)this.toggleLatch();return;}
         if(e.key===" "||e.key==="Enter"){if(!e.repeat&&this.active)this.trigger();return;}
         this.x=clamp(this.x+(e.key==="ArrowRight"?.05:e.key==="ArrowLeft"?-.05:0),0,1);
         this.y=clamp(this.y+(e.key==="ArrowUp"?.05:e.key==="ArrowDown"?-.05:0),0,1);this.apply();
       });
       this.surface.addEventListener("keyup",e=>{if(e.key===" "||e.key==="Enter")this.releaseMomentary();});
-      this.surface.addEventListener("blur",()=>this.releaseMomentary());
+      this.surface.addEventListener("blur",()=>this.releaseMomentary(true));
       // Intentional synth holds survive focus changes while adjusting
       // controls. For a live microphone, release on window focus loss.
-      env.addEventListener("blur",()=>this.mode.value==="microphone"?this.releaseNote():this.releaseMomentary());
+      env.addEventListener("blur",()=>this.mode.value==="microphone"?this.releaseNote({cancelPending:true}):this.releaseMomentary(true));
       env.addEventListener("pagehide",()=>this.shutdown());
       this.audio.muted=true;
       this.monitor?.subscribeOutput?.(id=>this.changeOutput(id));
@@ -407,20 +479,52 @@
     }
     settings(){return {wave:this.wave.value,filter:this.filter.value,effect:this.effect.value,resonance:+this.resonance.value,feedback:+this.feedback.value/100,wet:+this.wet.value/100,volume:+this.volume.value/100,attack:+this.attack.value,decay:+this.decay.value,sustain:+this.sustain.value/100,release:+this.release.value};}
     note(){return padNote(this.x,this.keyValue,+this.octave.value);}
-    arpSettings(){return {bpm:+this["arp-bpm"].value,division:+this["arp-division"].value,direction:this["arp-direction"].value,octaves:+this["arp-octaves"].value,gate:+this["arp-gate"].value/100};}
+    tempoSettings(){
+      return {enabled:Boolean(this.quantise?.checked),bpm:clamp(Number(this.gridBpm?.value)||120,40,240),
+        division:clamp(Number(this.gridDivision?.value)||16,4,32),bars:clamp(Math.round(Number(this.gridBars?.value)||1),1,8),
+        align:this.alignOverdub?this.alignOverdub.checked:true,correct:Boolean(this.correctOverdub?.checked)};
+    }
+    gridClock(){
+      const s=this.tempoSettings(),t=this.graph?.loopTransport;
+      const bar=t&&this.loopPlaying&&t.buffer.duration>0?t.buffer.duration/t.rate/s.bars:barLength(s.bpm,1);
+      return {origin:t&&this.loopPlaying?t.when-t.offset/t.rate:this.gridOrigin,bar,step:bar/s.division,bpm:240/bar};
+    }
+    snapNotes(){
+      const s=this.tempoSettings();
+      return s.enabled||(this.recordMode==="overdub"&&s.correct);
+    }
+    noteStart(division=null){
+      const now=this.context?.currentTime||0;
+      if(!this.snapNotes()||this.mode.value!=="synth")return now;
+      const grid=this.gridClock();
+      const start=Math.max(now+.012,this.recordMode==="manual"?(this.recordStart||0):0);
+      return gridTime(start,grid.origin,division?grid.bar/division:grid.step);
+    }
+    changeGrid(){
+      if(this.gridBpm)this.gridBpm.value=this.tempoSettings().bpm;
+      // Changing the clock while a held arpeggio is running resynchronises it.
+      if(this.held&&this.arp.checked)this.refreshPerformanceMode();
+      this.updateUI();
+    }
+    arpSettings(){
+      const division=+this["arp-division"].value;
+      const s={bpm:+this["arp-bpm"].value,division,direction:this["arp-direction"].value,octaves:+this["arp-octaves"].value,gate:+this["arp-gate"].value/100};
+      if(this.snapNotes())s.step=this.gridClock().bar/division;
+      return s;
+    }
     loopOnly(){return this.loopPlaying&&this["loop-fx"].checked&&this["loop-only"].checked;}
     refreshPerformanceMode(){
       if(!this.held||!this.graph)return;
       if(this.loopOnly()&&this.latched){this.releaseNote();return;}
-      this.arpeggiator?.stop();this.graph.release(this.settings());
+      this.arpeggiator?.stop();this.graph.release(this.settings(),true);
       if(!this.loopOnly())this.playHeld();
     }
     playHeld(){
       if(this.loopOnly())return;
       if(this.mode.value==="synth"&&this.arp.checked){
         this.arpeggiator??=new Arpeggiator(this.graph,this.env,()=>({base:this.note(),key:this.keyValue,settings:this.settings(),arp:this.arpSettings()}));
-        this.arpeggiator.start();
-      }else this.graph.press(this.note(),this.settings());
+        this.arpeggiator.start(this.snapNotes()?this.noteStart(+this["arp-division"].value):undefined);
+      }else this.graph.press(this.note(),this.settings(),this.noteStart());
     }
     apply(){
       this.cursor.style.left=this.x*100+"%";this.cursor.style.top=(1-this.y)*100+"%";
@@ -470,17 +574,17 @@
     }
     toggleLatch(){
       if(!this.active||!this.graph||this.loopOnly())return;
-      if(this.latched){this.releaseNote();return;}
+      if(this.latched){this.releaseNote({cancelPending:true});return;}
       this.latched=true;this.trigger();this.updateLatch();
     }
     trigger(){if(!this.active||this.held)return;this.held=true;this.playHeld();this.root.dataset.padPlaying="true";}
-    releaseMomentary(){
+    releaseMomentary(cancelPending=false){
       this.pointer=null;this.gesture=null;this.lastTap=null;
-      if(!this.latched)this.releaseNote();
+      if(!this.latched)this.releaseNote({cancelPending});
     }
-    releaseNote({preserveTap=false}={}){
+    releaseNote({preserveTap=false,cancelPending=false}={}){
       this.pointer=null;this.gesture=null;if(!preserveTap)this.lastTap=null;
-      this.held=false;this.latched=false;this.arpeggiator?.stop();this.graph?.release(this.settings());
+      this.held=false;this.latched=false;this.arpeggiator?.stop();this.graph?.release(this.settings(),cancelPending);
       this.root.dataset.padPlaying="false";this.updateLatch();
     }
     crusherSettings(){
@@ -533,18 +637,24 @@
       const recording=Boolean(this.recorder)||this.recordPreparing;
       const permission=!(mic&&!this.consent.checked);
       this.record.disabled=!this.active||recording||this.loopBusy||!permission;
-      this["record-stop"].disabled=!this.recorder;this["record-stop"].textContent=this.recordMode==="overdub"?"Cancel overdub":"■ Stop recording";
+      this["record-stop"].disabled=!this.recorder;this["record-stop"].textContent=this.recordMode==="overdub"?"Cancel overdub":this.fixedRecording?"Cancel quantised take":"■ Stop recording";
       this.download.disabled=!this.blob||recording;
       this.consent.disabled=!mic||recording;
-      this["loop-play"].disabled=!this.active||!this.blob||this.loopPlaying||this.loopBusy||recording;
-      this["loop-stop"].disabled=!this.loopPlaying||this.recordMode==="overdub";
+      this["loop-play"].disabled=!this.active||!this.blob||this.loopBusy||recording;
+      this["loop-play"].textContent=this.loopPlaying?"Ⅱ Pause":this.loopPaused?"▶ Resume":"▶ Play loop";
+      this["loop-stop"].disabled=(!this.loopPlaying&&!this.loopPaused)||recording;
+      if(this.loopRestart)this.loopRestart.disabled=!this.active||!this.blob||this.loopBusy||recording;
+      if(this.loopFit)this.loopFit.disabled=!this.blob||this.loopBusy||recording;
+      for(const control of [this.loopRate,this.loopReverse,this.loopSeek])if(control)control.disabled=!this.blob||this.loopBusy||recording;
+      for(const control of [this.quantise,this.gridBpm,this.gridDivision,this.gridBars,this.alignOverdub,this.correctOverdub])if(control)control.disabled=recording;
       this.overdub.disabled=!this.active||!this.blob||this.loopBusy||recording||!permission;
       this.undo.disabled=!this.previousBlob||recording||this.loopBusy;
       this["loop-only"].disabled=!this.loopPlaying||!this["loop-fx"].checked;
-      this["loop-status"].textContent=this.blob?(this.loopPlaying?"Loop playing · ":"Saved take · ")+formatTime(this.takeDuration):"No recorded take";
+      this["loop-status"].textContent=this.blob?(this.loopPlaying?"Loop playing · ":this.loopPaused?"Paused · ":"Saved take · ")+formatTime(this.takeDuration):"No recorded take";
       this.root.dataset.loopPlaying=String(this.loopPlaying);
       for(const name of ["arp-bpm","arp-division","arp-direction","arp-octaves","arp-gate"])this[name].disabled=mic||!this.arp.checked;
-      this.arp.disabled=mic;this.updateLatch();this.updateCrusher();
+      if(this.snapNotes())this["arp-bpm"].disabled=true;
+      this.arp.disabled=mic;this.updateLatch();this.updateCrusher();this.updateTransport();
     }
     async start(){
       if(this.starting||this.active||this.stopping)return;
@@ -555,7 +665,7 @@
       try{
         const C=this.env.AudioContext||this.env.webkitAudioContext;
         if(!C)throw Error("Web Audio is unavailable.");
-        const context=this.context=new C();
+        const context=this.context=new C();this.gridOrigin=0;
         if(mic){
           this.stopFollow();this.status.textContent="Requesting microphone permission…";
           const session=await this.input.acquire(this);if(token!==this.generation)return;
@@ -588,7 +698,7 @@
         if(id===null)throw Error("Output disconnected");
         await this.audio.setSinkId(id);
         if(token===this.generation&&this.active)this.audio.muted=false;
-      }catch{if(token===this.generation){this.active=false;this.crusherEnabled=false;this.releaseNote();this.status.textContent="Output unavailable. Choose an output, then enable sound.";this.updateUI();}}
+      }catch{if(token===this.generation){this.active=false;this.crusherEnabled=false;this.releaseNote({cancelPending:true});this.status.textContent="Output unavailable. Choose an output, then enable sound.";this.updateUI();}}
     }
     async startFollow(){
       if(this.following||this.mode.value!=="synth"||this.stopping)return;
@@ -642,47 +752,165 @@
       if(context!==this.context||blob!==this.blob)throw Error("Take changed before playback.");
       this.loopBuffer={context,blob,buffer};return buffer;
     }
-    beginLoop(buffer,when){
-      this.graph.playLoop(buffer,when);this.loopPlaying=true;
-      this.refreshPerformanceMode();this.apply();this.updateUI();
+    async playbackBuffer(){
+      const buffer=await this.getLoopBuffer();
+      if(!this.loopReversed)return buffer;
+      if(!this.loopBuffer.reversed)this.loopBuffer.reversed=reverseAudioBuffer(this.context,buffer);
+      return this.loopBuffer.reversed;
+    }
+    transportRate(){return clamp(Number(this.loopRate?.value)||1,.5,2);}
+    updateTransport(){
+      const rate=this.transportRate(),duration=this.takeDuration||0;
+      const position=this.loopPlaying?this.graph?.loopPosition()||0:this.loopOffset||0;
+      if(this.loopSeek&&!this.scrubbing)this.loopSeek.value=duration>0?Math.round(clamp(position/duration,0,1)*1000):0;
+      if(this.loopPositionValue)this.loopPositionValue.textContent=formatLoopTime(position/rate)+" / "+formatLoopTime(duration/rate);
+      if(this.loopRateValue)this.loopRateValue.textContent=rate.toFixed(2)+"×";
+      if(this.recordPhase){
+        const now=this.context?.currentTime||0;
+        const phase=this.recordPreparing?"Preparing recording…":this.recorder
+          ?this.recordStart>now?"Armed · starts in "+(this.recordStart-now).toFixed(1)+" s"
+            :this.recordMode==="overdub"?"Overdubbing one cycle":this.fixedRecording?"Recording whole bars":"Recording"
+          :"";
+        if(this.recordPhase.textContent!==phase)this.recordPhase.textContent=phase;
+        this.recordPhase.hidden=!phase;
+      }
+      if(this.loopTempoValue){
+        const s=this.tempoSettings();
+        this.loopTempoValue.textContent=duration>0?(s.bars*240*rate/duration).toFixed(1)+" BPM":"— BPM";
+      }
+    }
+    startTransportTimer(){
+      if(this.transportTimer===null)this.transportTimer=this.env.setInterval(()=>this.updateTransport(),80);
+    }
+    stopTransportTimer(){
+      if(this.transportTimer!==null)this.env.clearInterval(this.transportTimer);
+      this.transportTimer=null;
+    }
+    beginLoop(buffer,when,{offset=this.loopOffset,rate=this.transportRate()}={}){
+      this.graph.playLoop(buffer,when,{offset,rate});this.loopPlaying=true;this.loopPaused=false;
+      this.startTransportTimer();this.refreshPerformanceMode();this.apply();this.updateUI();
     }
     async playLoop(){
       if(!this.active||!this.blob||this.loopBusy||this.recorder||this.recordPreparing)return;
       const token=this.generation;this.loopBusy=true;this.updateUI();
-      try{const buffer=await this.getLoopBuffer();if(token!==this.generation||!this.active)return;this.beginLoop(buffer);this.status.textContent="Playing the saved take on a loop.";}
+      try{const buffer=await this.playbackBuffer();if(token!==this.generation||!this.active)return;this.beginLoop(buffer);this.status.textContent="Playing the saved take on a loop.";}
       catch(e){if(token===this.generation)this.status.textContent=e.message||"Loop playback could not start.";}
       finally{if(token===this.generation){this.loopBusy=false;this.updateUI();}}
     }
+    pauseLoop(){
+      if(!this.loopPlaying||this.recorder||this.recordPreparing)return;
+      this.loopOffset=this.graph?.loopPosition()||0;
+      if(this.loopOnly())this.releaseNote({cancelPending:true});
+      this.graph?.stopLoop();this.loopPlaying=false;this.loopPaused=true;this.stopTransportTimer();
+      this["loop-only"].checked=false;this.apply();this.updateUI();this.status.textContent="Loop paused.";
+    }
     stopLoop(){
-      if(this.loopOnly())this.releaseNote();
-      this.graph?.stopLoop();this.loopPlaying=false;this["loop-only"].checked=false;
+      if(this.loopOnly())this.releaseNote({cancelPending:true});
+      this.graph?.stopLoop();this.loopPlaying=false;this.loopPaused=false;this.loopOffset=0;this.stopTransportTimer();this["loop-only"].checked=false;
       this.apply();this.updateUI();
+    }
+    async restartLoop(){
+      if(!this.active||this.recorder||this.recordPreparing||this.loopBusy||!this.blob)return;
+      this.loopOffset=0;
+      if(this.loopPlaying&&this.graph.loopTransport){
+        this.beginLoop(this.graph.loopTransport.buffer,undefined,{offset:0});
+      }else await this.playLoop();
+    }
+    changeLoopRate(){
+      if(this.recorder||this.recordPreparing)return;
+      const rate=this.transportRate();
+      if(this.loopPlaying)this.graph?.setLoopRate(rate);
+      if(this.held&&this.snapNotes()&&this.arp.checked)this.refreshPerformanceMode();
+      this.updateTransport();
+    }
+    async changeLoopDirection(){
+      if(this.recorder||this.recordPreparing||this.loopBusy)return;
+      this.loopReversed=Boolean(this.loopReverse?.checked);
+      const old=this.loopPlaying?this.graph?.loopPosition()||0:this.loopOffset;
+      this.loopOffset=this.takeDuration>0?mod(this.takeDuration-old,this.takeDuration):0;
+      if(this.loopPlaying){
+        await this.playLoop();
+        if(this.graph?.loopTransport?.buffer!==(this.loopReversed?this.loopBuffer?.reversed:this.loopBuffer?.buffer)){
+          this.loopReversed=!this.loopReversed;if(this.loopReverse)this.loopReverse.checked=this.loopReversed;
+          this.loopOffset=old;
+        }
+      }else this.updateTransport();
+    }
+    seekLoop(){
+      if(!this.blob||this.recorder||this.recordPreparing||this.loopBusy)return;
+      this.scrubbing=false;
+      this.loopOffset=(this.takeDuration||0)*clamp(Number(this.loopSeek?.value)||0,0,999)/1000;
+      if(this.loopPlaying&&this.graph.loopTransport)this.beginLoop(this.graph.loopTransport.buffer,undefined,{offset:this.loopOffset});
+      else {this.loopPaused=this.loopOffset>0;this.updateUI();}
+    }
+    fitLoopToGrid(){
+      if(!this.loopRate||!this.blob||this.recorder||this.recordPreparing)return;
+      const s=this.tempoSettings(),target=barLength(s.bpm,s.bars);
+      const required=this.takeDuration/target;
+      if(required<.5||required>2){this.status.textContent="Choose a different number of bars or BPM for the 0.5–2× speed range.";return;}
+      this.loopRate.value=required;
+      this.changeLoopRate();this.status.textContent="Loop fitted to the tempo grid (playback speed and pitch change).";
+    }
+    resetTransportSettings(){
+      this.loopReversed=false;if(this.loopReverse)this.loopReverse.checked=false;
+      if(this.loopRate)this.loopRate.value=1;
+      this.loopOffset=0;this.loopPaused=false;this.updateTransport();
     }
     undoTake(){
       if(!this.previousBlob||this.recorder||this.recordPreparing||this.loopBusy)return;
       this.stopLoop();this.blob=this.previousBlob;this.takeDuration=this.previousDuration;
-      this.previousBlob=null;this.previousDuration=0;this.loopBuffer=null;
+      this.previousBlob=null;this.previousDuration=0;this.loopBuffer=null;this.resetTransportSettings();
       this.timer.textContent=formatTime(this.takeDuration);this.status.textContent="Previous take restored.";this.updateUI();
     }
     async startRecording(mode="manual"){
       if(!this.active||this.recorder||this.recordPreparing||this.loopBusy||(this.mode.value==="microphone"&&!this.consent.checked))return;
       if(mode==="overdub"&&!this.blob)return;
-      const token=this.generation;
-      this.recordPreparing=true;this.recordMode=mode;this.timer.textContent="00:00";
+      const token=this.generation,settings=this.tempoSettings();
+      this.recordPreparing=true;this.recordMode=mode;this.fixedRecording=mode==="manual"&&settings.enabled;this.recordStart=null;this.timer.textContent="00:00";
       this.updateUI();this.status.textContent=mode==="overdub"?"Preparing one-loop overdub…":"Preparing WAV recorder…";
       let recorder;
       try{
-        const buffer=mode==="overdub"?await this.getLoopBuffer():null;
+        const buffer=mode==="overdub"?await this.playbackBuffer():null;
         if(token!==this.generation||!this.active)return;
+        const c=this.context,rate=this.transportRate();
+        const duration=buffer?buffer.length/(buffer.sampleRate||c.sampleRate)/rate:settings.enabled?this.gridClock().bar*settings.bars:0;
+        // decodeAudioData normally resamples to the current context. Some
+        // implementations/mock buffers expose duration, so support either.
+        const cycle=buffer?(buffer.duration||buffer.length/(buffer.sampleRate||c.sampleRate))/rate:duration;
+        if(cycle>300)throw Error("This loop exceeds five minutes at the selected playback speed. Increase speed to overdub.");
         recorder=this.recorder=new Recorder(this.graph,this.env,new URL("../assets/kaoss-recorder-worklet.js",this.env.location.href));
         this.recordPreparing=false;this.updateUI();
-        const options=buffer?{frames:buffer.length,schedule:when=>{this.beginLoop(buffer,when);}}:{};
-        const started=await recorder.start(seconds=>{this.timer.textContent=formatTime(seconds);},()=>this.stopRecording(true),options);
-        if(started&&this.recorder===recorder)this.status.textContent=buffer?"Overdubbing one full loop. Play or apply effects.":"Recording pad output and any playing loop.";
+        const autoAlign=Boolean(buffer&&settings.align&&this.loopPlaying&&this.graph.loopTransport?.buffer===buffer);
+        const options=buffer?{
+          frames:Math.max(1,Math.round(cycle*c.sampleRate)),
+          startAt:earliest=>autoAlign?this.graph.nextLoopBoundary(earliest):earliest,
+          schedule:when=>{
+            this.recordStart=when;
+            // An already playing loop continues without restarting.
+            if(!autoAlign)this.beginLoop(buffer,when,{offset:0,rate});
+            else if(this.held&&this.arp.checked&&this.snapNotes())this.refreshPerformanceMode();
+          }
+        }:settings.enabled?{
+          frames:Math.max(1,Math.round(duration*c.sampleRate)),
+          startAt:earliest=>{const clock=this.gridClock();return gridTime(earliest,clock.origin,clock.step);},
+          schedule:when=>{this.recordStart=when;if(!this.loopPlaying)this.gridOrigin=when;}
+        }:{};
+        let first=true;
+        const started=await recorder.start(seconds=>{
+          this.timer.textContent=formatTime(seconds);
+          if(first){
+            first=false;
+            this.status.textContent=buffer?"Overdubbing one full loop · play or apply effects.":settings.enabled?"Recording "+settings.bars+" bar"+(settings.bars===1?"":"s")+" · quantised length.":"Recording pad output and any playing loop.";
+          }
+        },()=>this.stopRecording(true),options);
+        if(started&&this.recorder===recorder)this.startTransportTimer();
+        if(started&&this.recorder===recorder&&first){
+          this.status.textContent=buffer?(autoAlign?"Overdub armed · waiting for next loop boundary.":"Overdub armed · starting from loop beginning."):settings.enabled?"Recording armed · starts on next grid point.":"Recording pad output and any playing loop.";
+        }
       }catch(e){
         if(token===this.generation){
           if(recorder&&this.recorder===recorder){await recorder.stop();this.recorder=null;}
-          this.recordMode=null;this.status.textContent=e.message||"Recording could not start.";this.timer.textContent=formatTime(this.takeDuration);
+          this.recordMode=null;this.fixedRecording=false;this.recordStart=null;this.status.textContent=e.message||"Recording could not start.";this.timer.textContent=formatTime(this.takeDuration);
         }
       }finally{if(token===this.generation){this.recordPreparing=false;this.updateUI();}}
     }
@@ -696,16 +924,16 @@
             // An interrupted or empty recording does not destroy the previous take.
             this.stopLoop();
             this.previousBlob=this.blob;this.previousDuration=this.takeDuration;
-            this.blob=next;this.takeDuration=r.frames/r.graph.context.sampleRate;this.loopBuffer=null;
+            this.blob=next;this.takeDuration=r.frames/r.graph.context.sampleRate;this.loopBuffer=null;this.resetTransportSettings();
             this.status.textContent="New take ready. Play loop, overdub or download (WAV).";
           }else{
             if(this.recordMode==="overdub")this.stopLoop();
-            this.status.textContent=commit?"No new audio recorded. Previous take retained.":"Overdub cancelled. Previous take retained.";
+            this.status.textContent=commit?"No new audio recorded. Previous take retained.":"Recording cancelled. Previous take retained.";
           }
         }catch(e){
           this.status.textContent=(e.message||"Recording could not be saved.")+" Previous take retained.";
         }finally{
-          this.recorder=null;this.recordMode=null;this.recordingStop=null;this.timer.textContent=formatTime(this.takeDuration);this.updateUI();
+          this.recorder=null;this.recordMode=null;this.fixedRecording=false;this.recordStart=null;this.recordingStop=null;this.timer.textContent=formatTime(this.takeDuration);if(!this.loopPlaying)this.stopTransportTimer();if(this.held&&this.arp.checked)this.refreshPerformanceMode();this.updateUI();
         }
       })();
       return this.recordingStop;
@@ -717,10 +945,10 @@
     }
     async shutdown(release=true){
       if(this.stopping)return;
-      this.stopping=true;++this.generation;this.active=false;this.starting=false;this.crusherEnabled=false;this.crusherPending=false;this.crusherError="";this.audio.muted=true;this.releaseNote();this.updateUI();
+      this.stopping=true;++this.generation;this.active=false;this.starting=false;this.crusherEnabled=false;this.crusherPending=false;this.crusherError="";this.audio.muted=true;this.releaseNote({cancelPending:true});this.updateUI();
       this.stopFollow(release&&!this.micHeld);if(release)this.input.release(this);this.micHeld=false;
-      await this.stopRecording(this.recordMode!=="overdub");
-      this.recordPreparing=false;this.recordMode=null;this.loopBusy=false;this.stopLoop();this.loopBuffer=null;this.arpeggiator=null;
+      await this.stopRecording(this.recordMode!=="overdub"&&!this.fixedRecording);
+      this.recordPreparing=false;this.recordMode=null;this.fixedRecording=false;this.recordStart=null;this.loopBusy=false;this.stopLoop();this.loopBuffer=null;this.arpeggiator=null;
       if(this.graph)this.scope?.clearPad?.(this.graph.analyser);
       this.audio.pause();this.audio.srcObject=null;
       this.graph?.dispose();this.graph=null;
@@ -729,6 +957,7 @@
     }
   }
   const timeNow=env=>env.performance.now();
+  const formatLoopTime=seconds=>seconds<60?Math.max(0,seconds).toFixed(2)+" s":formatTime(seconds);
   const formatTime=seconds=>String(Math.floor(seconds/60)).padStart(2,"0")+":"+String(Math.floor(seconds%60)).padStart(2,"0");
-  return {Pad,PadGraph,Recorder,Arpeggiator,arpNote,arpInterval,padNote,manualKey,cutoff,encodeWav};
+  return {Pad,PadGraph,Recorder,Arpeggiator,arpNote,arpInterval,padNote,manualKey,cutoff,encodeWav,tempoGrid,barLength,gridTime,loopPosition,loopBoundary,reverseAudioBuffer};
 });

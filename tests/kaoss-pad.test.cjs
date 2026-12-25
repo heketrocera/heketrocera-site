@@ -6,9 +6,9 @@ const {PadGraph,padNote,cutoff,encodeWav,Recorder}=require('../assets/kaoss-pad.
 function harness(){
   const n=[],captured=[],edges=[];
   function param(){return {value:0,setTargetAtTime(v){this.value=v;},setValueAtTime(v){this.value=v;},linearRampToValueAtTime(v){this.value=v;},cancelScheduledValues(){}};}
-  function node(kind){const obj={kind,connect(to){edges.push([this,to]);return to;},disconnect(){},start(){},stop(){},gain:param(),frequency:param(),Q:param(),delayTime:param(),threshold:param(),knee:param(),ratio:param(),stream:{getTracks:()=>[]}};n.push(obj);return obj;}
+  function node(kind){const obj={kind,connect(to){edges.push([this,to]);return to;},disconnect(){},start(...args){this.started=args;},stop(...args){this.stopped=args;},gain:param(),playbackRate:param(),frequency:param(),Q:param(),delayTime:param(),threshold:param(),knee:param(),ratio:param(),stream:{getTracks:()=>[]}};n.push(obj);return obj;}
   const context={currentTime:0,sampleRate:48000,state:'running',
-    createBuffer(channels,length,sampleRate){const samples=new Float32Array(length);return {length,sampleRate,getChannelData:()=>samples};},
+    createBuffer(channels,length,sampleRate){const samples=Array.from({length:channels},()=>new Float32Array(length));return {length,sampleRate,numberOfChannels:channels,duration:length/sampleRate,getChannelData:i=>samples[i]};},
     createMediaStreamSource(stream){captured.push(stream);return node('capture');}};
   for(const type of ['Gain','BiquadFilter','Delay','Oscillator','DynamicsCompressor','Analyser','MediaStreamDestination','BufferSource'])context['create'+type]=()=>node(type);
   return {context,n,captured,edges};
@@ -84,14 +84,15 @@ test('pad UI enables synth without input permission; tab key-follow is input onl
   const {Pad}=require('../assets/kaoss-pad.js');
   const h=harness();
   function el(value=''){return {value,checked:false,disabled:false,textContent:'',style:{},events:{},addEventListener(n,f){this.events[n]=f;},setAttribute(){},setPointerCapture(){},getBoundingClientRect(){return {left:0,top:0,width:100,height:100};}};}
-  const values={'crusher-bits':'8','crusher-rate':'4','crusher-mix':'100',mode:'synth','manual-key':'0:major',wave:'sine',filter:'lowpass',effect:'none',resonance:'.7',feedback:'25',wet:'45',volume:'30',attack:'.04',decay:'.18',sustain:'65',release:'.3',octave:'3','arp-bpm':'120','arp-division':'8','arp-direction':'up','arp-octaves':'2','arp-gate':'75','loop-volume':'100'};
-  const fields={};for(const name of ['crusher-toggle','crusher-bits','crusher-rate','crusher-mix','crusher-bits-value','crusher-rate-value','crusher-mix-value','crusher-status','manual-key','mode','enable','stop','follow','surface','cursor','pitch','key','status','audio','record','record-stop','download','timer','wave','filter','effect','resonance','feedback','wet','volume','attack','decay','sustain','release','octave','consent','arp','arp-bpm','arp-division','arp-direction','arp-octaves','arp-gate','loop-play','loop-stop','loop-fx','loop-volume','loop-only','loop-status','overdub','undo','latch'])fields[name]=el(values[name]);
+  const values={'loop-rate':'1','loop-seek':'0','grid-bpm':'120','grid-bars':'1','grid-division':'16','crusher-bits':'8','crusher-rate':'4','crusher-mix':'100',mode:'synth','manual-key':'0:major',wave:'sine',filter:'lowpass',effect:'none',resonance:'.7',feedback:'25',wet:'45',volume:'30',attack:'.04',decay:'.18',sustain:'65',release:'.3',octave:'3','arp-bpm':'120','arp-division':'8','arp-direction':'up','arp-octaves':'2','arp-gate':'75','loop-volume':'100'};
+  const fields={};for(const name of ['loop-rate','loop-rate-value','loop-reverse','loop-seek','loop-position-value','loop-restart','loop-fit','loop-tempo-value','record-phase','quantise','grid-bpm','grid-bars','grid-division','align-overdub','overdub-quantise','crusher-toggle','crusher-bits','crusher-rate','crusher-mix','crusher-bits-value','crusher-rate-value','crusher-mix-value','crusher-status','manual-key','mode','enable','stop','follow','surface','cursor','pitch','key','status','audio','record','record-stop','download','timer','wave','filter','effect','resonance','feedback','wet','volume','attack','decay','sustain','release','octave','consent','arp','arp-bpm','arp-division','arp-direction','arp-octaves','arp-gate','loop-play','loop-stop','loop-fx','loop-volume','loop-only','loop-status','overdub','undo','latch'])fields[name]=el(values[name]);
   Object.assign(fields.audio,{play:async()=>{},pause(){},setSinkId:async()=>{}});
+  fields["align-overdub"].checked=true;fields["overdub-quantise"].checked=true;
   const root={dataset:{},querySelector:s=>fields[s.slice(10,-1)]};
   let acquisitions=0,releases=0,shown;
   const sourceAnalyser={fftSize:8192,frequencyBinCount:4096,getFloatTimeDomainData(a){a.fill(0);}};
   const input={mode:'tab',async acquire(){acquisitions++;return {mode:'tab',stream:{},analyser:sourceAnalyser,context:{sampleRate:48000}};},release(){releases++;}};
-  function Context(){return Object.assign(h.context,{async close(){this.state='closed';},audioWorklet:{async addModule(){}},async decodeAudioData(){return {length:48000,duration:1};}});}
+  function Context(){return Object.assign(h.context,{async close(){this.state='closed';},audioWorklet:{async addModule(){}},async decodeAudioData(data){return h.context.createBuffer(2,(data.byteLength-44)/4,48000);}});}
   class Worklet{
     constructor(c,n,o){this.name=n;this.options=o;this.port={postMessage:()=>this.port.onmessage({data:{type:'done'}}),close(){}};this.parameters=new Map(['bits','reduction'].map(k=>[k,{value:0,setValueAtTime(v){this.value=v;}}]));}
     connect(){}disconnect(){}
@@ -151,17 +152,54 @@ test('pad UI enables synth without input permission; tab key-follow is input onl
   await pad.stopRecording();
   const firstTake=pad.blob;assert.ok(firstTake);assert.equal(pad.takeDuration,1);
   await pad.playLoop();assert.equal(pad.loopPlaying,true);assert.ok(pad.graph.loopSource.loop);
+  pad.context.currentTime=.215;
+  pad.pauseLoop();assert.equal(pad.loopPaused,true);assert.ok(Math.abs(pad.loopOffset-.2)<1e-8);
+  await pad.playLoop();assert.equal(pad.loopPaused,false);
+  assert.ok(Math.abs(pad.graph.loopTransport.offset-.2)<1e-8);
+  fields['loop-rate'].value='1.5';fields['loop-rate'].events.input();
+  assert.equal(pad.graph.loopTransport.rate,1.5);assert.equal(pad.graph.loopSource.playbackRate.value,1.5);
+  await pad.restartLoop();assert.equal(pad.graph.loopTransport.offset,0);
+  fields['loop-seek'].value='500';fields['loop-seek'].events.change();assert.equal(pad.graph.loopTransport.offset,.5);
+  fields['loop-reverse'].checked=true;await fields['loop-reverse'].events.change();
+  assert.equal(pad.graph.loopTransport.buffer,pad.loopBuffer.reversed);
+  fields['loop-reverse'].checked=false;await fields['loop-reverse'].events.change();
+  assert.equal(pad.graph.loopTransport.buffer,pad.loopBuffer.buffer);
+  fields['loop-fit'].events.click();assert.equal(pad.graph.loopTransport.rate,.5);
+  fields['loop-rate'].value='1';fields['loop-rate'].events.input();
+  await pad.restartLoop();
   fields['loop-fx'].checked=true;fields['loop-fx'].events.change();
   fields['loop-only'].checked=true;fields['loop-only'].events.change();pad.trigger();
   assert.equal(pad.graph.voice,null);assert.equal(root.dataset.loopOnly,'true');pad.releaseNote();
+  const playingSource=pad.graph.loopSource;
+  const nextBoundary=pad.graph.nextLoopBoundary(pad.context.currentTime+.10);
   await pad.startRecording('overdub');
   assert.equal(pad.blob,firstTake);assert.equal(pad.recorder.node.options.processorOptions.maxFrames,48000);
+  assert.equal(pad.graph.loopSource,playingSource);
+  assert.ok(Math.abs(pad.recorder.startFrame/48000-nextBoundary)<1/48000);
+  assert.equal(pad.snapNotes(),true);
+  const clock=pad.gridClock(),start=pad.noteStart();
+  assert.ok(Math.abs((start-clock.origin)/clock.step-Math.round((start-clock.origin)/clock.step))<1e-7);
   pad.recorder.node.port.onmessage({data:{type:'pcm',samples:new Int16Array(48000*2).fill(100).buffer}});
   pad.recorder.node.port.onmessage({data:{type:'done'}});
   await pad.recordingStop;
   assert.equal(pad.loopPlaying,false);assert.notEqual(pad.blob,firstTake);assert.equal(pad.previousBlob,firstTake);
   pad.undoTake();assert.equal(pad.blob,firstTake);assert.equal(pad.previousBlob,null);
-  await pad.startRecording('overdub');await pad.stopRecording(false);assert.equal(pad.blob,firstTake);
+  fields['loop-rate'].value='.5';fields['loop-rate'].events.input();
+  await pad.startRecording('overdub');assert.equal(pad.recorder.maxFrames,96000);
+  await pad.stopRecording(false);assert.equal(pad.blob,firstTake);
+  await pad.startRecording('overdub');const slowed=pad.recorder;
+  slowed.node.port.onmessage({data:{type:'pcm',samples:new Int16Array(96000*2).buffer}});
+  slowed.node.port.onmessage({data:{type:'done'}});await pad.recordingStop;
+  assert.equal(pad.takeDuration,2);assert.equal(Number(fields['loop-rate'].value),1);
+  pad.undoTake();assert.equal(pad.blob,firstTake);
+  fields.quantise.checked=true;fields.quantise.events.change();
+  await pad.startRecording();assert.equal(pad.recorder.maxFrames,96000);
+  const armed=pad.recorder;
+  assert.ok(armed.startFrame>0);assert.equal(pad.fixedRecording,true);
+  armed.node.port.onmessage({data:{type:'pcm',samples:new Int16Array(96000*2).buffer}});
+  armed.node.port.onmessage({data:{type:'done'}});
+  await pad.recordingStop;
+  assert.equal(pad.takeDuration,2);assert.equal(pad.fixedRecording,false);assert.equal(pad.previousBlob,firstTake);
   assert.deepEqual(h.captured,[]);
   await pad.shutdown();assert.equal(pad.active,false);assert.equal(pad.graph,null);assert.ok(releases>0);
   fields.mode.value='microphone';await pad.start();assert.match(fields.status.textContent,/Select Microphone/);assert.equal(h.captured.length,0);
@@ -301,4 +339,51 @@ test('shutdown while the bitcrusher worklet loads does not reconnect disposed au
   h.context.audioWorklet={addModule(){return new Promise(resolve=>unlock=resolve);}};
   const pending=g.prepareCrusher({AudioWorkletNode:class{constructor(){constructed++;}}},'worklet.js');
   g.dispose();unlock();assert.equal(await pending,null);assert.equal(constructed,0);
+});
+
+test('audio-clock grid, playback position, and loop boundaries follow the exact loop rate and phase',()=>{
+  const {tempoGrid,barLength,gridTime,loopPosition,loopBoundary}=require('../assets/kaoss-pad.js');
+  assert.equal(tempoGrid(120,16),.125);assert.equal(barLength(120,2),4);
+  assert.equal(gridTime(.13,0,.125),.25);
+  const t={buffer:{duration:4},when:1,offset:1,rate:2};
+  assert.equal(loopPosition(t,1.5),2);assert.equal(loopPosition(t,3),1);
+  assert.equal(loopBoundary(t,1.1),2.5);assert.equal(loopBoundary(t,2.6),4.5);
+  const h=harness(),g=new PadGraph(h.context,'synth');
+  g.playLoop(t.buffer,1,{rate:2,offset:1});
+  h.context.currentTime=1.5;assert.equal(g.loopPosition(),2);
+  g.setLoopRate(.5);assert.equal(g.loopTransport.offset,2);assert.equal(g.loopPosition(),2);
+  h.context.currentTime=2.5;assert.equal(g.loopPosition(),2.5);
+  assert.equal(g.nextLoopBoundary(2.6),5.5);
+  g.dispose();
+});
+test('reverse playback allocates a new stereo buffer and keeps the saved source intact',()=>{
+  const {reverseAudioBuffer}=require('../assets/kaoss-pad.js');
+  const h=harness(),buffer=h.context.createBuffer(2,3,48000);
+  buffer.getChannelData(0).set([.1,.2,.3]);buffer.getChannelData(1).set([-1,0,1]);
+  const out=reverseAudioBuffer(h.context,buffer);
+  assert.deepEqual(Array.from(out.getChannelData(0)),Array.from(buffer.getChannelData(0)).reverse());
+  assert.deepEqual(Array.from(out.getChannelData(1)),[1,0,-1]);
+  assert.deepEqual(Array.from(buffer.getChannelData(1)),[-1,0,1]);assert.notEqual(out,buffer);
+});
+test('quantised synth tap schedules on audio clock and short release does not cancel onset',()=>{
+  const h=harness(),g=new PadGraph(h.context,'synth');
+  h.context.currentTime=.1;
+  g.press(padNote(0,null),settings,.25);
+  const voice=g.voice;assert.deepEqual(voice.osc.started,[.25]);
+  g.release(settings);assert.equal(g.voice,null);assert.ok(voice.osc.stopped[0]>.25);
+  g.press(padNote(.4,null),settings,.5);
+  const pending=g.voice;g.release(settings,true);assert.equal(pending.osc.stopped[0],.1);
+  g.dispose();
+});
+test('a scheduled silent recording counts render frames and closes at its exact length',()=>{
+  let Processor;const messages=[];
+  class Base{constructor(){this.port={postMessage(d){messages.push(d);}};}}
+  const sandbox={AudioWorkletProcessor:Base,registerProcessor(name,p){Processor=p;},Int16Array,Math,currentFrame:100};
+  vm.runInNewContext(fs.readFileSync(require.resolve('../assets/kaoss-recorder-worklet.js'),'utf8'),sandbox);
+  const p=new Processor({processorOptions:{maxFrames:3,startFrame:102}});
+  assert.equal(p.process([[]],[[new Float32Array(4)]]),true);
+  sandbox.currentFrame=104;
+  assert.equal(p.process([[]],[[new Float32Array(4)]]),false);
+  assert.deepEqual(Array.from(new Int16Array(messages[0].samples)),[0,0,0,0,0,0]);
+  assert.equal(messages[1].type,'done');
 });
