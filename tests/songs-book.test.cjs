@@ -156,7 +156,7 @@ test("a video's poster is retained until a frame from the active playback genera
 test("a spread turn uses two stationary pages and exactly one leaf with front and back faces",async()=>{
   const h=harness();
   function node(){
-    const el={children:[],classes:new Set(),events:{},className:"",
+    const el={children:[],classes:new Set(),events:{},dataset:{},className:"",
       append(...items){this.children.push(...items);},
       querySelectorAll(){return [];},setAttribute(){},
       addEventListener(n,f){this.events[n]=f;},removeEventListener(n){delete this.events[n];}};
@@ -167,9 +167,11 @@ test("a spread turn uses two stationary pages and exactly one leaf with front an
   h.book.stage.append=(overlay)=>{h.book.testOverlay=overlay;};
   h.env.setTimeout=setTimeout;h.env.clearTimeout=clearTimeout;
   h.book.snapshotPage=(index,side)=>Object.assign(node(),{index,side});
+  h.spreads[1].dataset.gutter="dark";
   for(const [from,to,forward] of [[1,2,true],[2,1,false]]){
     const promise=h.book.animateTurn(from,to);
     const overlay=h.book.testOverlay;
+    assert.equal(overlay.dataset.gutter,"dark");
     const [left,right,leaf]=overlay.children;
     assert.deepEqual([left.index,left.side],[forward?from:to,"left"]);
     assert.deepEqual([right.index,right.side],[forward?to:from,"right"]);
@@ -181,3 +183,4 @@ test("a spread turn uses two stationary pages and exactly one leaf with front an
     await promise;
   }
 });
+

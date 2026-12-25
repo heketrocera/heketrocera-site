@@ -143,6 +143,7 @@
       const crop = !single && !split;
       const page = this.document.createElement("div");
       page.className = "songs-turn-page songs-turn-page--" + side;
+      if (this.spreads[index].dataset.gutter === "dark") page.dataset.gutter = "dark";
       if (this.hasFrame(video)) {
         try {
           const canvas = this.document.createElement("canvas");
@@ -171,6 +172,7 @@
       const frame = this.document.createElement("div");
       const single = this.spreads[index].classList.contains("songs-spread--single");
       frame.className = "songs-turn-frame" + (single ? " songs-turn-frame--single" : "");
+      if (this.spreads[index].dataset.gutter === "dark") frame.dataset.gutter = "dark";
       if (single) frame.append(this.snapshotPage(index, "cover"));
       else frame.append(this.snapshotPage(index, "left"), this.snapshotPage(index, "right"));
       return frame;
@@ -180,7 +182,13 @@
       const overlay = this.document.createElement("div");
       overlay.className = "songs-turn-overlay";
       overlay.setAttribute("aria-hidden", "true");
+      // During mixed light/dark turns avoid a pale hinge over either inked
+      // surface. Cover dissolves keep the treatment on each individual frame.
       const single = i => this.spreads[i].classList.contains("songs-spread--single");
+      if (!single(from) && !single(to) &&
+          [from, to].some(i => this.spreads[i].dataset.gutter === "dark")) {
+        overlay.dataset.gutter = "dark";
+      }
       const forward = to > from;
       let animated;
 
@@ -389,5 +397,6 @@
   if (typeof module === "object" && module.exports) module.exports = { SongsBook };
   else document.querySelectorAll("[data-songs-book]").forEach(root => new SongsBook(root));
 })();
+
 
 
