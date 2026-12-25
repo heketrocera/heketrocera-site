@@ -498,11 +498,21 @@
 }
 .module-insert-before::before{top:-.35rem}
 .module-insert-after::after{bottom:-.35rem}
+/* The desktop workspace spans the usable viewport, including on ultrawide
+   monitors. Keep the header, source controls and footer centred independently.
+   In-flow widths exclude the vertical scrollbar, unlike 100vw. */
+@media(min-width:64rem){
+  body.audio-toys-page{--audio-page-gutter:clamp(1rem,3vw,2rem);max-width:none;padding-inline:0}
+  main.audio-toys{max-width:none;min-width:0}
+  .audio-toys-page > .site-header,.audio-toys-page > .site-footer{
+    box-sizing:border-box;width:calc(100% - 2 * var(--audio-page-gutter));max-width:73rem;margin-inline:auto
+  }
+  .audio-toys > h1,.audio-toys > .instrument-source,.audio-toys > .audio-privacy{
+    box-sizing:border-box;width:calc(100% - 2 * var(--audio-page-gutter));max-width:68rem;margin-inline:auto
+  }
+}
 @media(min-width:75rem){
-  body.audio-toys-page{max-width:none;padding-inline:clamp(1rem,1.6vw,1.75rem)}
-  .audio-toys-page > .site-header,.audio-toys-page > .site-footer{box-sizing:border-box;width:100%;max-width:73rem;margin-inline:auto}
-  main.audio-toys{max-width:116rem}
-  .audio-toys > h1,.audio-toys > .instrument-source,.audio-toys > .audio-privacy{max-width:68rem;margin-inline:auto;width:100%;box-sizing:border-box}
+  body.audio-toys-page{--audio-page-gutter:clamp(1rem,1.6vw,1.75rem)}
   .modular-workbench{grid-template-columns:minmax(12rem,.8fr) minmax(14rem,1fr) minmax(0,2.25fr);gap:clamp(.7rem,1.25vw,1.35rem)}
   .audio-dock-workspace[data-arranging="false"][data-dock-columns="2"] .modular-workbench{grid-template-columns:minmax(0,1fr) minmax(0,1.8fr)}
   .audio-dock-workspace[data-arranging="false"][data-dock-columns="1"] .modular-workbench{grid-template-columns:minmax(0,1fr)}

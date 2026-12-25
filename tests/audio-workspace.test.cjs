@@ -106,3 +106,29 @@ test('free drag moves existing panels, raises them, resizes and saves independen
   w.resetLayout();assert.equal(w.freeActive,false);assert.equal(w.preferredFree,false);assert.deepEqual(w.freePositions,{});
   assert.deepEqual(w.layout,DEFAULT);assert.equal(original.parentElement.dataset.dockZone,'middle');
 });
+
+test('ultrawide boards retain narrow windows and let them reach the entire viewport',()=>{
+  const p=placeFree({z:1},3840,3620,40,220);
+  const saved=normaliseFreeLayout({scope:p}).scope;
+  assert.deepEqual(saved,p);
+  assert.deepEqual(freeBounds(saved,3840),{left:3620,top:40,width:220,z:1});
+});
+test('free layout reflows when the board itself changes width, including scrollbar changes',()=>{
+  const h=harness(),board=h.root.fields['[data-free-board]'];
+  let resize;
+  const env={localStorage:h.localStorage,innerWidth:1500,ResizeObserver:class{
+    constructor(cb){resize=cb;}
+    observe(){}
+  }};
+  const w=new Workspace(h.root,env);
+  w.setFree(true);
+  const panel=w.panels.get('performance'),saved={...w.freePositions.performance};
+  board.clientWidth=2400;
+  resize();
+  assert.equal(panel.style.left,'600px');
+  assert.equal(panel.style.width,'600px');
+  board.clientWidth=2385;
+  resize();
+  assert.equal(panel.style.left,'596.25px');
+  assert.deepEqual(w.freePositions.performance,saved);
+});

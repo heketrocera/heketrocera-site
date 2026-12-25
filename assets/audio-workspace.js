@@ -23,7 +23,7 @@
     for(const id of IDS){
       const p=input?.[id];
       if(!p||![p.x,p.y,p.w,p.z].every(Number.isFinite))continue;
-      const w=clamp(p.w,.12,1);
+      const w=clamp(p.w,0,1);
       out[id]={w,x:clamp(p.x,0,1-w),y:clamp(p.y,0,MAX_Y),z:clamp(Math.round(p.z),1,1000)};
     }
     return out;
@@ -88,7 +88,13 @@
       this.setArranging(false);this.syncFreeMode();
       this.env.addEventListener?.("resize",()=>{this.syncFreeMode();if(this.freeActive)this.applyFree();});
       if(this.env.ResizeObserver&&this.board){
-        this.observer=new this.env.ResizeObserver(()=>{if(this.freeActive)this.updateBoardHeight();});
+        this.observer=new this.env.ResizeObserver(()=>{
+          if(!this.freeActive)return;
+          // The usable viewport can also change when a scrollbar appears.
+          if(this.boardWidth()!==this.appliedBoardWidth)this.applyFree();
+          else this.updateBoardHeight();
+        });
+        this.observer.observe(this.board);
         for(const panel of this.panels.values())this.observer.observe(panel);
       }
     }
@@ -219,6 +225,7 @@
     }
     applyFree(){
       if(!this.freeActive)return;
+      this.appliedBoardWidth=this.boardWidth();
       for(const id of this.panels.keys())this.applyFreePanel(id);
       this.updateBoardHeight();
     }
