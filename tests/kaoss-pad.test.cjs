@@ -6,7 +6,7 @@ const {PadGraph,padNote,cutoff,encodeWav,Recorder}=require('../assets/kaoss-pad.
 function harness(){
   const n=[],captured=[],edges=[];
   function param(){return {value:0,setTargetAtTime(v){this.value=v;},setValueAtTime(v){this.value=v;},linearRampToValueAtTime(v){this.value=v;},cancelScheduledValues(){}};}
-  function node(kind){const obj={kind,connect(to){edges.push([this,to]);return to;},disconnect(){},start(...args){this.started=args;},stop(...args){this.stopped=args;},gain:param(),playbackRate:param(),frequency:param(),Q:param(),delayTime:param(),threshold:param(),knee:param(),ratio:param(),stream:{getTracks:()=>[]}};n.push(obj);return obj;}
+  function node(kind){const obj={kind,connect(to){edges.push([this,to]);return to;},disconnect(to){for(let i=edges.length-1;i>=0;i--)if(edges[i][0]===this&&(to===undefined||edges[i][1]===to))edges.splice(i,1);},start(...args){this.started=args;},stop(...args){this.stopped=args;},gain:param(),playbackRate:param(),frequency:param(),Q:param(),delayTime:param(),threshold:param(),knee:param(),ratio:param(),stream:{getTracks:()=>[]}};n.push(obj);return obj;}
   const context={currentTime:0,sampleRate:48000,state:'running',
     createBuffer(channels,length,sampleRate){const samples=Array.from({length:channels},()=>new Float32Array(length));return {length,sampleRate,numberOfChannels:channels,duration:length/sampleRate,getChannelData:i=>samples[i]};},
     createMediaStreamSource(stream){captured.push(stream);return node('capture');}};
@@ -105,6 +105,11 @@ test('pad UI enables synth without input permission; tab key-follow is input onl
   assert.equal(fields['crusher-toggle'].disabled,false);
   await fields['crusher-toggle'].events.click();
   assert.equal(root.dataset.crusherActive,'true');assert.equal(pad.graph.crusherWet.gain.value,1);
+  assert.match(fields['crusher-status'].textContent,/pad output only/);
+  fields['loop-fx'].checked=true;fields['loop-fx'].events.change();
+  assert.match(fields['crusher-status'].textContent,/processed loop/);
+  fields['loop-fx'].checked=false;fields['loop-fx'].events.change();
+  assert.match(fields['crusher-status'].textContent,/pad output only/);
   fields['crusher-mix'].value='25';fields['crusher-mix'].events.input();
   assert.equal(pad.graph.crusherWet.gain.value,.25);assert.equal(pad.graph.crusherDry.gain.value,.75);
   fields['crusher-bits'].value='4';fields['crusher-bits'].events.input();
@@ -268,8 +273,11 @@ test('loop buffer is internal, repeats and can bypass pad volume or route throug
   const first=g.loopSource;assert.equal(first.buffer,buf);assert.equal(first.loop,true);
   assert.ok(h.edges.some(([a,b])=>a===first&&b===g.loopRack.input));
   assert.ok(h.edges.some(([a,b])=>a===g.loopRack.input&&b===g.loopRack.output));
-  assert.ok(h.edges.some(([a,b])=>a===g.loopRack.output&&b===g.outputBus));
+  assert.ok(h.edges.some(([a,b])=>a===g.loopRack.output&&b===g.limiter));
+  assert.ok(!h.edges.some(([a,b])=>a===g.loopRack.output&&b===g.outputBus));
   g.setLoopControls(true,.75);
+  assert.ok(h.edges.some(([a,b])=>a===g.loopRack.output&&b===g.outputBus));
+  assert.ok(!h.edges.some(([a,b])=>a===g.loopRack.output&&b===g.limiter));
   assert.ok(h.edges.some(([a,b])=>a===g.loopRack.input&&b===g.loopRack.filter));
   assert.equal(g.loopRack.fxReturn.gain.value,1);assert.equal(g.loopRack.input.gain.value,.75);
   g.playLoop(buf,1);assert.notEqual(g.loopSource,first);
@@ -322,10 +330,11 @@ test('all 24 manual keys are valid and malformed choices are ignored',()=>{
   assert.equal(manualKey('12:major'),null);
 });
 
-test('bitcrusher graph is fail-open, processes both pad and loops before limiter, and blends wet/dry',async()=>{
+test('bitcrusher graph is fail-open, processes pad and FX-enabled loops before limiter, and blends wet/dry',async()=>{
   const h=harness(),g=new PadGraph(h.context,'synth');
   const edge=(a,b)=>h.edges.some(([from,to])=>from===a&&to===b);
-  assert.ok(edge(g.master,g.outputBus)&&edge(g.loopRack.output,g.outputBus));
+  assert.ok(edge(g.master,g.outputBus)&&edge(g.loopRack.output,g.limiter));
+  assert.ok(!edge(g.loopRack.output,g.outputBus));
   assert.ok(edge(g.outputBus,g.crusherDry)&&edge(g.crusherDry,g.limiter));
   assert.equal(g.crusherDry.gain.value,1);assert.equal(g.crusherWet.gain.value,0);
   await assert.rejects(g.prepareCrusher({},'bitcrusher-worklet.js'),/AudioWorklet/);
@@ -345,6 +354,24 @@ test('bitcrusher graph is fail-open, processes both pad and loops before limiter
   assert.equal(node.parameters.get('bits').value,3);assert.equal(node.parameters.get('reduction').value,8);
   assert.equal(g.crusherWet.gain.value,.6);assert.equal(g.crusherDry.gain.value,.4);
   assert.ok(edge(g.limiter,g.analyser)&&edge(g.analyser,g.destination));
+  // Toggle loop processing while a take is playing, with the crusher enabled.
+  g.playLoop({duration:1,length:48000});
+  const source=g.loopSource;
+  const reaches=(start,end,seen=new Set())=>{
+    if(start===end)return true;
+    if(seen.has(start))return false;
+    seen.add(start);
+    return h.edges.some(([from,to])=>from===start&&reaches(to,end,seen));
+  };
+  assert.ok(reaches(g.master,node)&&reaches(source,g.analyser));
+  assert.ok(!reaches(source,node));
+  g.setLoopControls(true,.8);
+  assert.ok(reaches(source,node)&&reaches(source,g.analyser));
+  assert.equal(g.loopSource,source);
+  g.setLoopControls(false,.8);
+  assert.ok(!reaches(source,node)&&reaches(source,g.analyser));
+  assert.equal(g.loopSource,source);
+  assert.ok(reaches(g.master,node));
   node.onprocessorerror();assert.equal(errors,1);assert.equal(g.crusherNode,null);
   assert.equal(g.crusherWet.gain.value,0);assert.equal(g.crusherDry.gain.value,1);
   g.dispose();assert.deepEqual(h.captured,[]);

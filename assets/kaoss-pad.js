@@ -89,7 +89,7 @@
     else {param.cancelScheduledValues(now);param.setValueAtTime(param.value,now);}
     param.linearRampToValueAtTime(v,now+Math.max(.005,seconds));
   }
-  function makeLoopRack(make,context,outputBus,lfo){
+  function makeLoopRack(make,context,bypassBus,lfo){
     const rack={filter:make("createBiquadFilter"),dry:make("createGain"),wet:make("createGain"),
       delay:make("createDelay",2),feedback:make("createGain"),depth:make("createGain"),mix:make("createGain")};
     rack.input=make("createGain");rack.output=make("createGain");rack.fxReturn=make("createGain");
@@ -101,7 +101,7 @@
     rack.filter.connect(rack.delay);rack.delay.connect(rack.wet);rack.wet.connect(rack.mix);
     rack.delay.connect(rack.feedback);rack.feedback.connect(rack.delay);
     lfo.connect(rack.depth);rack.depth.connect(rack.delay.delayTime);
-    rack.mix.connect(rack.fxReturn);rack.fxReturn.connect(rack.output);rack.input.connect(rack.output);rack.output.connect(outputBus);
+    rack.mix.connect(rack.fxReturn);rack.fxReturn.connect(rack.output);rack.input.connect(rack.output);rack.output.connect(bypassBus);
     rack.process=false;return rack;
   }
   function setRack(rack,s,frequency,amount,c){
@@ -157,7 +157,7 @@
         this.mic.connect(this.micGate);this.micGate.connect(this.bus);
       }
       this.voice=null;this.voices=new Set();this.arpVoices=new Set();
-      this.loopRack=makeLoopRack(make,context,this.outputBus,this.lfo);this.loopSource=null;
+      this.loopRack=makeLoopRack(make,context,this.limiter,this.lfo);this.loopSource=null;
     }
     settings(s,x,y,loopOnly=false){
       const c=this.context;
@@ -217,7 +217,14 @@
       if(rack.process!==process){
         // Bypass retains the take's recorded level, independent of synth volume.
         try{rack.input.disconnect();}catch{}
-        rack.input.connect(process?rack.filter:rack.output);rack.fxReturn.gain.setValueAtTime(process?1:0,this.context.currentTime);rack.process=process;
+        rack.input.connect(process?rack.filter:rack.output);
+        rack.fxReturn.gain.setValueAtTime(process?1:0,this.context.currentTime);
+        // A bypassed loop must join the final mix AFTER the bitcrusher,
+        // not the pad's effects bus. Both routes still reach the limiter,
+        // analyser, recorder and audio output.
+        rack.output.disconnect();
+        rack.output.connect(process?this.outputBus:this.limiter);
+        rack.process=process;
       }
       smooth(rack.input.gain,clamp(volume,0,1),this.context);
     }
@@ -627,7 +634,7 @@
       this.crusherToggle.setAttribute("aria-pressed",String(this.crusherEnabled));
       this.crusherToggle.textContent=this.crusherPending?"Loading…":this.crusherEnabled?"Bypass":"Enable crusher";
       this.root.dataset.crusherActive=String(this.crusherEnabled&&ready);
-      this.crusherStatus.textContent=this.crusherError||(!ready?"Enable the Stridulator first.":this.crusherPending?"Preparing processor…":this.crusherEnabled?"Crushing pad and loop output.":"Bypassed");
+      this.crusherStatus.textContent=this.crusherError||(!ready?"Enable the Stridulator first.":this.crusherPending?"Preparing processor…":this.crusherEnabled?(this["loop-fx"].checked?"Crushing pad and processed loop output.":"Crushing pad output only."):"Bypassed");
       if(this.graph&&!this.crusherPending)this.graph.setCrusher(this.crusherEnabled&&ready,s);
     }
     async toggleCrusher(){
