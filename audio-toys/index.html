@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="../assets/audio-toys.css">
   <script src="../assets/audio-toys-analysis.js" defer></script>
   <script src="../assets/audio-monitor.js" defer></script>
+  <script src="../assets/kaoss-pad.js" defer></script>
   <script src="../assets/audio-toys.js" defer></script>
   <link rel="icon" type="image/png" href="../assets/images/HeketroceraFavicon.png">
 </head>
@@ -59,7 +60,7 @@
           <button type="button" data-monitor-start>Start monitor</button>
           <button type="button" data-monitor-stop disabled>Stop</button>
         </div>
-        <label for="monitor-volume">Monitor volume
+        <label for="monitor-volume">Direct monitor volume
           <output data-monitor-volume-value for="monitor-volume">15%</output>
           <input id="monitor-volume" type="range" min="0" max="100" step="1" value="15" data-monitor-volume>
         </label>
@@ -135,7 +136,75 @@
         <p class="instrument-status" data-instrument-status role="status">Input off</p>
       </div>
     </section>
-    <p class="audio-privacy">Audio is analysed locally in your browser and, when the monitor is enabled, played live through your selected output. It is not recorded or uploaded. When sharing a tab, only its audio is used; the video stream is not displayed or processed.</p>
+    <section class="audio-instrument kaoss-instrument" data-kaoss-pad data-pad-active="false" data-pad-playing="false" aria-labelledby="kaoss-title">
+      <h2 id="kaoss-title">Kaoss Pad</h2>
+      <div class="instrument-frame">
+        <div class="instrument-toolbar">
+          <label class="pad-select-label">Instrument
+            <select data-pad-mode>
+              <option value="synth">Synthesiser</option>
+              <option value="microphone">Microphone FX</option>
+            </select>
+          </label>
+          <button type="button" data-pad-follow>Follow input key</button>
+          <div class="instrument-modes">
+            <button type="button" data-pad-enable>Enable pad</button>
+            <button type="button" data-pad-stop disabled>Stop</button>
+          </div>
+        </div>
+        <div class="pad-layout">
+          <div class="pad-surface-column">
+            <div class="pad-axis pad-axis-y"><span class="synth-only">Filter cutoff</span><span class="mic-only">Effect intensity</span></div>
+            <div class="instrument-screen pad-screen">
+              <div class="pad-surface" data-pad-surface tabindex="0" role="application" aria-label="Synthesiser XY pad">
+                <div class="pad-grid" aria-hidden="true"></div>
+                <div class="pad-crosshair" data-pad-cursor aria-hidden="true"></div>
+              </div>
+            </div>
+            <div class="pad-axis"><span class="synth-only">Pitch / octave</span><span class="mic-only">Filter cutoff</span></div>
+            <p class="pad-instruction">Press and drag, or use arrow keys to position and Space to play.</p>
+          </div>
+          <div class="pad-controls">
+            <div class="pad-readouts">
+              <div class="instrument-readout"><span class="instrument-label">Key</span><output data-pad-key>C major · free play</output></div>
+              <div class="instrument-readout"><span class="instrument-label">Pad position</span><output data-pad-pitch>—</output></div>
+            </div>
+            <div class="pad-parameters">
+              <label class="synth-only">Waveform<select data-pad-wave><option value="sine">Sine</option><option value="triangle">Triangle</option><option value="square">Square</option><option value="sawtooth">Sawtooth</option></select></label>
+              <label class="synth-only">Base octave<select data-pad-octave><option value="2">2</option><option value="3" selected>3</option><option value="4">4</option><option value="5">5</option></select></label>
+              <label>Filter<select data-pad-filter><option value="lowpass">Low-pass</option><option value="highpass">High-pass</option></select></label>
+              <label>Effect<select data-pad-effect><option value="none">None</option><option value="chorus">Chorus</option><option value="flanger">Flanger</option><option value="delay">Delay</option></select></label>
+              <label>Resonance<input data-pad-resonance type="range" min=".1" max="9" step=".1" value=".7"></label>
+              <label>Feedback<input data-pad-feedback type="range" min="0" max="65" value="25"></label>
+              <label class="synth-only">Wet level<input data-pad-wet type="range" min="0" max="85" value="45"></label>
+              <label>Pad volume<input data-pad-volume type="range" min="0" max="60" value="30"></label>
+            </div>
+            <fieldset class="pad-adsr synth-only">
+              <legend>Envelope · ADSR</legend>
+              <label>Attack (s)<input data-pad-attack type="range" min=".005" max="1" step=".005" value=".04"></label>
+              <label>Decay (s)<input data-pad-decay type="range" min=".005" max="1" step=".005" value=".18"></label>
+              <label>Sustain<input data-pad-sustain type="range" min="0" max="100" value="65"></label>
+              <label>Release (s)<input data-pad-release type="range" min=".02" max="2" step=".02" value=".3"></label>
+            </fieldset>
+          </div>
+        </div>
+        <p class="pad-instruction synth-only">Enable the pad to play original tones. Follow input key to constrain notes to the estimated key, without playing the browser tab through the pad.</p>
+        <p class="pad-instruction mic-only">Select Microphone as the shared audio source. Use headphones to prevent feedback. Only press the pad when ready to process the live microphone.</p>
+        <div class="pad-recorder">
+          <div class="pad-record-heading"><span>Session recorder</span><output data-pad-timer>00:00</output></div>
+          <label class="mic-only pad-consent"><input type="checkbox" data-pad-consent> I have permission to record and process this microphone audio.</label>
+          <div class="pad-record-controls">
+            <button type="button" data-pad-record disabled>● Record</button>
+            <button type="button" data-pad-record-stop disabled>■ Stop recording</button>
+            <button type="button" data-pad-download disabled>Download session audio (WAV)</button>
+          </div>
+          <p class="pad-instruction">Records the pad output only, up to five minutes. Direct tab audio and the direct monitor are never recorded.</p>
+        </div>
+        <p class="instrument-status" data-pad-status role="status">Pad off</p>
+        <audio data-pad-audio playsinline hidden></audio>
+      </div>
+    </section>
+    <p class="audio-privacy">Audio is analysed locally in your browser and, when the monitor is enabled, played live through your selected output. Recording is opt-in and local to the pad; browser-tab audio is analysed for key detection, never routed to the pad or its recorder. Microphone recordings require permission. No audio is uploaded. When sharing a tab, its video is not processed.</p>
     <noscript><p>Enable JavaScript to use the audio instruments.</p></noscript>
   </main>
   <footer class="site-footer">

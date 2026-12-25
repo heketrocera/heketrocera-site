@@ -78,6 +78,7 @@
       this.deviceGeneration = 0;
       this.phase = "idle";
       this.sink = "";
+      this.outputListeners = new Set();
       this.switching = false;
       this.canSelect = env.isSecureContext !== false && typeof this.audio.setSinkId === "function";
       this.canChoose = this.canSelect && typeof this.devices?.selectAudioOutput === "function";
@@ -145,6 +146,7 @@
       if (!present && onChange && (this.phase === "playing" || this.phase === "ready" || this.phase === "pending")) {
         this.stop("Selected output disconnected. Monitor stopped.", "error");
       }
+      if (!present && onChange) for (const listener of this.outputListeners) listener(null);
       // Preserve a previously chosen output during permission/device-list
       // changes, and never silently reroute a playing microphone.
       if (!present && this.sink) {
@@ -156,6 +158,11 @@
       this.outputHelp.textContent = outputs.length
         ? "Choose the speakers or headphones for the live monitor."
         : "Only the system default is listed. Allow audio-access permission or use system sound settings.";
+    }
+
+    subscribeOutput(listener) {
+      this.outputListeners.add(listener);
+      return () => this.outputListeners.delete(listener);
     }
 
     async chooseOutput() {
@@ -180,6 +187,7 @@
       try {
         await this.audio.setSinkId(selected);
         this.sink = selected;
+        for (const listener of this.outputListeners) listener(selected);
         this.output.value = selected;
         this.outputHelp.textContent = "Monitor output: " + (this.output.selectedOptions?.[0]?.textContent || "System default");
         return true;

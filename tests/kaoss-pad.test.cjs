@@ -1,0 +1,105 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const vm=require('node:vm');
+const fs=require('node:fs');
+const {PadGraph,padNote,cutoff,encodeWav,Recorder}=require('../assets/kaoss-pad.js');
+function harness(){
+  const n=[],captured=[],edges=[];
+  function param(){return {value:0,setTargetAtTime(v){this.value=v;},setValueAtTime(v){this.value=v;},linearRampToValueAtTime(v){this.value=v;},cancelScheduledValues(){}};}
+  function node(kind){const obj={kind,connect(to){edges.push([this,to]);return to;},disconnect(){},start(){},stop(){},gain:param(),frequency:param(),Q:param(),delayTime:param(),threshold:param(),knee:param(),ratio:param(),stream:{getTracks:()=>[]}};n.push(obj);return obj;}
+  const context={currentTime:0,sampleRate:48000,state:'running',
+    createMediaStreamSource(stream){captured.push(stream);return node('capture');}};
+  for(const type of ['Gain','BiquadFilter','Delay','Oscillator','DynamicsCompressor','Analyser','MediaStreamDestination'])context['create'+type]=()=>node(type);
+  return {context,n,captured,edges};
+}
+const settings={wave:'triangle',filter:'lowpass',effect:'delay',resonance:.7,feedback:.25,wet:.4,volume:.3,attack:.02,decay:.1,sustain:.6,release:.2};
+test('synth graph never creates a capture source, even if tab session is accidentally supplied',()=>{
+  const h=harness(),tab={mode:'tab',stream:{secret:'tab samples'}};
+  const graph=new PadGraph(h.context,'synth',tab);
+  const note=padNote(.4,{tonic:7,mode:'major'});
+  graph.settings(settings,.4,.6);graph.press(note,settings);graph.release(settings);
+  assert.deepEqual(h.captured,[]);
+  assert.equal(h.edges.some(([a,b])=>a===graph.analyser&&b===graph.destination),true);
+  assert.equal(h.edges.some(([a,b])=>a===graph.master&&b===graph.limiter),true);
+  graph.dispose();
+});
+test('microphone mode rejects a tab session before constructing any audio nodes',()=>{
+  const h=harness();assert.throws(()=>new PadGraph(h.context,'microphone',{mode:'tab',stream:{}}),/Only microphone/);
+  assert.equal(h.n.length,0);assert.equal(h.captured.length,0);
+});
+test('explicit microphone route is gated, filtered, limited and recordable',()=>{
+  const h=harness(),stream={};const graph=new PadGraph(h.context,'microphone',{mode:'microphone',stream});
+  assert.deepEqual(h.captured,[stream]);assert.equal(graph.micGate.gain.value,0);
+  assert.ok(h.edges.some(([a,b])=>a===graph.mic&&b===graph.micGate));
+  assert.ok(h.edges.some(([a,b])=>a===graph.micGate&&b===graph.bus));
+  assert.ok(h.edges.some(([a,b])=>a===graph.bus&&b===graph.filter));
+  graph.press(null,settings);assert.equal(graph.micGate.gain.value,1);
+  graph.release(settings);assert.equal(graph.micGate.gain.value,0);
+  graph.dispose();
+});
+test('key-constrained pitch positions span three octaves without copying a melody',()=>{
+  for(const mode of ['major','minor']){
+    const key={tonic:9,mode};const valid=mode==='major'?[0,2,4,5,7,9,11]:[0,2,3,5,7,8,10];
+    for(let i=0;i<=21;i++){const n=padNote(i/21,key);assert.ok(valid.includes((n.midi-9)%12));}
+    assert.equal(padNote(1,key).midi-padNote(0,key).midi,36);
+  }
+  assert.equal(padNote(0,{tonic:9,mode:'major'},4).frequency,440);
+  assert.equal(cutoff(0),80);assert.equal(cutoff(1),12000);
+});
+test('WAV contains valid 16-bit stereo PCM and preserves signed samples',()=>{
+  const wav=encodeWav([Int16Array.from([-32768,32767,0,123]),Int16Array.from([100,-100])],48000);
+  const b=Buffer.from(wav);assert.equal(b.toString('ascii',0,4),'RIFF');assert.equal(b.toString('ascii',8,12),'WAVE');
+  assert.equal(b.readUInt16LE(22),2);assert.equal(b.readUInt32LE(24),48000);
+  assert.equal(b.readUInt16LE(34),16);assert.equal(b.readUInt32LE(40),12);
+  assert.equal(b.readInt16LE(44),-32768);assert.equal(b.readInt16LE(46),32767);assert.equal(b.length,56);
+});
+test('worklet interleaves stereo PCM, enforces duration cap and emits no audio',()=>{
+  let Processor;const messages=[];
+  class Base{constructor(){this.port={postMessage(d){messages.push(d);}};}}
+  vm.runInNewContext(fs.readFileSync(require.resolve('../assets/kaoss-recorder-worklet.js'),'utf8'),{
+    AudioWorkletProcessor:Base,registerProcessor(name,p){Processor=p;},Int16Array,Math});
+  const p=new Processor({processorOptions:{maxFrames:2}});
+  assert.equal(p.process([[Float32Array.from([1,-1,0]),Float32Array.from([.5,-.5,0])]]),false);
+  assert.deepEqual(Array.from(new Int16Array(messages[0].samples)),[32767,16384,-32768,-16384]);
+  assert.equal(messages[1].type,'done');assert.equal(p.process([[]]),false);
+});
+test('recorder branches only from limited pad analyser and WAV survives stopping',async()=>{
+  const h=harness();const graph=new PadGraph(h.context,'synth');
+  h.context.audioWorklet={async addModule(){}};
+  const connections=[];
+  class Worklet{
+    constructor(){this.port={postMessage:()=>{this.port.onmessage({data:{type:'done'}});},close(){}};}
+    connect(n){connections.push(n);}disconnect(){}
+  }
+  const r=new Recorder(graph,{AudioWorkletNode:Worklet,setTimeout,clearTimeout},'local-worklet.js');
+  assert.equal(await r.start(()=>{},()=>{}),true);
+  assert.ok(h.edges.some(([a,b])=>a===graph.analyser&&b===r.node));assert.deepEqual(connections,[graph.destination]);
+  r.node.port.onmessage({data:{type:'pcm',samples:Int16Array.from([3,-3]).buffer}});
+  const blob=await r.stop();assert.equal(blob.type,'audio/wav');assert.equal(blob.size,48);
+  assert.deepEqual(h.captured,[]);
+});
+
+test('pad UI enables synth without input permission; tab key-follow is input only and recording stays separate',async()=>{
+  const {Pad}=require('../assets/kaoss-pad.js');
+  const h=harness();
+  function el(value=''){return {value,checked:false,disabled:false,textContent:'',style:{},events:{},addEventListener(n,f){this.events[n]=f;},setAttribute(){},setPointerCapture(){},getBoundingClientRect(){return {left:0,top:0,width:100,height:100};}};}
+  const values={mode:'synth',wave:'sine',filter:'lowpass',effect:'none',resonance:'.7',feedback:'25',wet:'45',volume:'30',attack:'.04',decay:'.18',sustain:'65',release:'.3',octave:'3'};
+  const fields={};for(const name of ['mode','enable','stop','follow','surface','cursor','pitch','key','status','audio','record','record-stop','download','timer','wave','filter','effect','resonance','feedback','wet','volume','attack','decay','sustain','release','octave','consent'])fields[name]=el(values[name]);
+  Object.assign(fields.audio,{play:async()=>{},pause(){},setSinkId:async()=>{}});
+  const root={dataset:{},querySelector:s=>fields[s.slice(10,-1)]};
+  let acquisitions=0,releases=0,shown;
+  const sourceAnalyser={fftSize:8192,frequencyBinCount:4096,getFloatTimeDomainData(a){a.fill(0);}};
+  const input={mode:'tab',async acquire(){acquisitions++;return {mode:'tab',stream:{},analyser:sourceAnalyser,context:{sampleRate:48000}};},release(){releases++;}};
+  function Context(){return Object.assign(h.context,{async close(){this.state='closed';}});}
+  const env={AudioContext:Context,AudioToysAnalysis:require('../assets/audio-toys-analysis.js'),performance:{now:()=>0},requestAnimationFrame:()=>1,cancelAnimationFrame(){},addEventListener(){}};
+  const pad=new Pad(root,input,env,{sink:'',subscribeOutput(){}},{showPad:s=>shown=s,clearPad(){}});
+  await pad.start();
+  assert.equal(acquisitions,0);assert.equal(pad.active,true);assert.equal(root.dataset.padActive,'true');
+  assert.equal(shown.analyser,pad.graph.analyser);
+  pad.trigger();assert.equal(root.dataset.padPlaying,'true');assert.ok(pad.graph.voice);
+  pad.releaseNote();assert.equal(root.dataset.padPlaying,'false');
+  await pad.startFollow();assert.equal(acquisitions,1);assert.equal(pad.followSession.analyser,sourceAnalyser);
+  assert.deepEqual(h.captured,[]);
+  await pad.shutdown();assert.equal(pad.active,false);assert.equal(pad.graph,null);assert.ok(releases>0);
+  fields.mode.value='microphone';await pad.start();assert.match(fields.status.textContent,/Select Microphone/);assert.equal(h.captured.length,0);
+});

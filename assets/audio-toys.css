@@ -311,3 +311,34 @@
   .instrument-source,
   .live-monitor-controls { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Recessed amber XY instrument and compact control panel. */
+.pad-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(1rem,3vw,2rem);align-items:start}
+.pad-select-label,.pad-parameters label,.pad-adsr label{display:grid;gap:.35rem;font:300 .85rem/1.3 var(--instrument-type);color:var(--instrument-muted)}
+.pad-screen{aspect-ratio:1;max-width:34rem;margin:auto;background:radial-gradient(ellipse,#2d1b09,#090704 75%)}
+.pad-surface{position:absolute;inset:0;touch-action:none;outline-offset:-4px;cursor:crosshair}
+.pad-surface:focus-visible{outline:2px solid var(--instrument-amber)}
+.pad-grid{position:absolute;inset:0;background-image:linear-gradient(#f6aa352b 1px,transparent 1px),linear-gradient(90deg,#f6aa352b 1px,transparent 1px);background-size:calc(100% / 7) calc(100% / 7);pointer-events:none}
+.pad-crosshair{position:absolute;width:13px;height:13px;border:1px solid #ba7b27;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none;color:#a46522}
+.pad-crosshair::before,.pad-crosshair::after{content:"";position:absolute;background:currentColor;opacity:.7;left:50%;top:50%;transform:translate(-50%,-50%)}
+.pad-crosshair::before{width:100vw;height:1px}.pad-crosshair::after{height:100vw;width:1px}
+.kaoss-instrument[data-pad-active="true"] .pad-crosshair{color:#ffc24e;border-color:#ffdf9b;box-shadow:0 0 10px #ffa127,0 0 24px #e1841477}
+.kaoss-instrument[data-pad-playing="true"] .pad-crosshair{background:#ffe0a2;box-shadow:0 0 16px 4px #ffb936}
+.pad-axis{text-align:center;margin:.4rem 0;color:var(--instrument-amber);font:300 .82rem/1.3 var(--instrument-type)}
+.pad-axis-y{text-align:left}
+.pad-instruction{font-size:.86rem;line-height:1.4;color:var(--instrument-muted);margin:.6rem 0}
+.pad-readouts,.pad-parameters,.pad-adsr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.7rem;margin-bottom:.8rem}
+.pad-readouts output{font-size:clamp(.9rem,2vw,1.4rem);overflow-wrap:anywhere}
+.pad-parameters select{width:100%;min-width:0}
+.pad-parameters input,.pad-adsr input{width:100%;accent-color:var(--instrument-bright)}
+.pad-adsr{padding:.75rem;border:1px solid #685132;border-radius:.3rem;min-width:0}
+.pad-adsr legend{color:var(--instrument-amber);font:300 .95rem var(--instrument-type);padding:0 .3rem}
+.pad-recorder{border-top:1px solid #685132;margin-top:1rem;padding-top:.9rem}
+.pad-record-heading{display:flex;justify-content:space-between;gap:1rem;color:var(--instrument-amber);font:300 1rem var(--instrument-type);margin-bottom:.6rem}
+.pad-record-heading output{font-variant-numeric:tabular-nums}
+.pad-record-controls{display:flex;flex-wrap:wrap;gap:.5rem}
+.pad-consent{display:flex;align-items:center;gap:.5rem;color:var(--instrument-muted);margin:.65rem 0;font-size:.9rem}
+.pad-consent input{accent-color:var(--instrument-bright)}
+.kaoss-instrument[data-pad-mode="microphone"] .synth-only,.kaoss-instrument:not([data-pad-mode="microphone"]) .mic-only{display:none}
+@media(max-width:48rem){.pad-layout{grid-template-columns:1fr}.pad-screen{max-width:100%}}
+@media(max-width:26rem){.pad-readouts,.pad-parameters{grid-template-columns:1fr}.pad-adsr{grid-template-columns:1fr 1fr}}

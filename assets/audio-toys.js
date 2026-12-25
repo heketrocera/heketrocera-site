@@ -35,7 +35,7 @@
     refreshControls() {
       this.select.disabled = Boolean(this.clients.size || this.pending);
       this.help.textContent = this.select.disabled
-        ? "Stop all listening and monitoring before changing audio source."
+        ? "Stop listening, monitoring and microphone FX before changing audio source."
         : this.mode === "tab"
           ? "Start a visualiser or monitor, select a browser tab and enable sharing of its audio."
           : "Start a visualiser or monitor to allow microphone access.";
@@ -112,7 +112,7 @@
         source.connect(analyser);
         if (context.state === "suspended") await context.resume();
         if (!this.clients.size) throw new Error("Audio input request was cancelled.");
-        const session = { context, stream, source, analyser };
+        const session = { context, stream, source, analyser, mode: tab ? "tab" : "microphone" };
         this.session = session;
         // Ending the browser's share (video or audio) stops both instruments.
         stream.getTracks().forEach(track => track.addEventListener("ended", () => {
@@ -563,6 +563,29 @@
   }
 
   class ScopeInstrument extends Instrument {
+    showPad(session) {
+      if (!this.ctx) return;
+      if (this.running || this.pending) this.stop();
+      this.session = session;
+      this.padAnalyser = session.analyser;
+      this.timeData = new Float32Array(session.analyser.fftSize);
+      this.reset();
+      this.running = true;
+      this.button.textContent = "Stop Listening";
+      this.button.setAttribute("aria-pressed", "true");
+      this.setStatus("listening", "Pad output");
+      this.animation = requestAnimationFrame(time => this.tick(time));
+    }
+
+    clearPad(analyser) {
+      if (this.padAnalyser === analyser) this.finish("idle", "Input off");
+    }
+
+    finish(state, message) {
+      this.padAnalyser = null;
+      super.finish(state, message);
+    }
+
     constructor(root, input) {
       super(root, input);
       this.time = root.querySelector("[data-scope-time]");
@@ -659,11 +682,12 @@
   const keyRoot = document.querySelector("[data-key-instrument]");
   const scopeRoot = document.querySelector("[data-scope-instrument]");
   if (keyRoot) new KeyInstrument(keyRoot, input);
-  if (scopeRoot) new ScopeInstrument(scopeRoot, input);
+  const scope = scopeRoot ? new ScopeInstrument(scopeRoot, input) : null;
   const monitorRoot = document.querySelector("[data-audio-monitor]");
-  if (monitorRoot && window.AudioToysMonitor) {
-    new window.AudioToysMonitor.LiveMonitor(monitorRoot, input, window);
-  }
+  const monitor = monitorRoot && window.AudioToysMonitor
+    ? new window.AudioToysMonitor.LiveMonitor(monitorRoot, input, window) : null;
+  const padRoot = document.querySelector("[data-kaoss-pad]");
+  if (padRoot && window.AudioToysPad) new window.AudioToysPad.Pad(padRoot, input, window, monitor, scope);
   window.addEventListener("pagehide", () => input.dispose());
 })();
 
