@@ -11,11 +11,11 @@ function harness({reduced=false, blocked=false}={}){
   }
   const spread=(label,count=1)=>{
     const videos=Array.from({length:count},video);
-    return {...element({label}),videos,querySelectorAll:()=>videos};
+    return {...element({label}),videos,querySelectorAll:()=>videos,classList:{contains:n=>n==="songs-spread--single" && ["Front cover","Back cover"].includes(label)}};
   };
   const spreads=[spread("Front cover"),spread("Pages 1–2"),spread("Pages 3–4"),spread("Moth and moon",2),
     spread("Pages 6–7"),spread("Scribbles"),spread("Shrooms"),spread("Back cover")];
-  const fields=Object.fromEntries(["stage","controls","prev","next","label","count","motion","fullscreen","status"].map(n=>["[data-book-"+n+"]",element()]));
+  const fields=Object.fromEntries(["stage","controls","turners","prev","next","label","count","motion","fullscreen","status"].map(n=>["[data-book-"+n+"]",element()]));
   const root={...element(),querySelector:s=>fields[s],querySelectorAll:()=>spreads,classList:{add(){}}};
   const document={...element(),hidden:false};
   const env={...element(),document,matchMedia:()=>({...element(),matches:reduced})};
@@ -68,8 +68,24 @@ test("arrow keys and swipe navigate pages, respecting boundaries",()=>{
 test("reduced motion and rejected autoplay retain posters and a play control",async()=>{
   const reduced=harness({reduced:true});reduced.visible(true);await flush();
   assert.equal(reduced.spreads[0].videos[0].plays,0);
-  assert.equal(reduced.fields["[data-book-motion]"].textContent,"Play motion");
+  assert.equal(reduced.fields["[data-book-motion]"].attrs["aria-label"],"Play motion");
   const block=harness({blocked:true});block.visible(true);await flush();
-  assert.equal(block.fields["[data-book-motion]"].textContent,"Play motion");
+  assert.equal(block.fields["[data-book-motion]"].attrs["aria-label"],"Play motion");
   assert.equal(block.fields["[data-book-status]"].hidden,false);
+});
+
+
+test("corner turners follow the cover width and direction; boundary buttons are disabled",()=>{
+  const h=harness(), stage=h.fields["[data-book-stage]"], turners=h.fields["[data-book-turners]"];
+  assert.equal(turners.hidden,false);
+  assert.equal(stage.dataset.layout,"single");
+  h.fields["[data-book-next]"].events.click();
+  assert.equal(stage.dataset.layout,"spread");
+  assert.equal(stage.dataset.turn,"forward");
+  h.fields["[data-book-prev]"].events.click();
+  assert.equal(stage.dataset.layout,"single");
+  assert.equal(stage.dataset.turn,"backward");
+  assert.equal(h.fields["[data-book-prev]"].disabled,true);
+  h.book.show(7);
+  assert.equal(h.fields["[data-book-next]"].disabled,true);
 });

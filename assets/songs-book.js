@@ -12,6 +12,7 @@
       this.stage = get("[data-book-stage]");
       this.spreads = [...root.querySelectorAll("[data-book-spread]")];
       this.controls = get("[data-book-controls]");
+      this.turners = get("[data-book-turners]");
       this.previous = get("[data-book-prev]");
       this.next = get("[data-book-next]");
       this.label = get("[data-book-label]");
@@ -50,6 +51,7 @@
 
       this.bind();
       this.controls.hidden = false;
+      this.turners.hidden = false;
       this.root.classList.add("is-book-enhanced");
       this.show(0);
       if (env.IntersectionObserver) {
@@ -77,12 +79,17 @@
       this.next.disabled = this.index === this.spreads.length - 1;
       this.label.textContent = this.spreads[this.index].dataset.label || "Portfolio spread";
       this.count.textContent = (this.index + 1) + " / " + this.spreads.length;
-      this.motionButton.textContent = this.motion ? "Pause motion" : "Play motion";
+      const motionLabel = this.motion ? "Pause motion" : "Play motion";
+      this.motionButton.setAttribute("aria-label", motionLabel);
+      this.motionButton.setAttribute("title", motionLabel);
       this.motionButton.setAttribute("aria-pressed", String(this.motion));
     }
 
     show(index) {
       const next = Math.max(0, Math.min(this.spreads.length - 1, index));
+      const previous = this.index;
+      this.stage.dataset.turn = next === previous ? "" : next > previous ? "forward" : "backward";
+      this.stage.dataset.layout = this.spreads[next].classList.contains("songs-spread--single") ? "single" : "spread";
       // Stop every previous spread before showing the new one, so only
       // the active spread consumes decoding and playback resources.
       ++this.playGeneration;
@@ -98,6 +105,11 @@
       this.index = next;
       this.setStatus("");
       this.updateControls();
+      // Keep keyboard focus in the stage when a boundary turner disappears.
+      if ((this.previous.disabled && this.document.activeElement === this.previous) ||
+          (this.next.disabled && this.document.activeElement === this.next)) {
+        this.stage.focus({preventScroll: true});
+      }
       this.refreshPlayback();
     }
 
@@ -120,7 +132,7 @@
           videos.forEach(video => video.pause());
           this.motion = false;
           this.updateControls();
-          this.setStatus("Playback paused. Select Play motion to start the spread.");
+          this.setStatus("Playback paused. Use the play icon to start the spread.");
         } else this.setStatus("");
       });
     }
@@ -145,7 +157,7 @@
         }
       });
       this.stage.addEventListener("pointerdown", event => {
-        if (event.pointerType !== "touch") return;
+        if (event.pointerType !== "touch" || event.target?.closest?.("button")) return;
         this.swipe = { id:event.pointerId, x:event.clientX, y:event.clientY };
       });
       this.stage.addEventListener("pointerup", event => {
@@ -176,8 +188,9 @@
           } catch { this.setStatus("Full screen is unavailable in this browser."); }
         });
         this.document.addEventListener("fullscreenchange", () => {
-          this.fullscreenButton.textContent = this.document.fullscreenElement === this.root
-            ? "Exit full screen" : "Full screen";
+          const label = this.document.fullscreenElement === this.root ? "Exit full screen" : "Full screen";
+          this.fullscreenButton.setAttribute("aria-label", label);
+          this.fullscreenButton.setAttribute("title", label);
         });
       } else this.fullscreenButton.hidden = true;
     }
@@ -186,3 +199,4 @@
   if (typeof module === "object" && module.exports) module.exports = { SongsBook };
   else document.querySelectorAll("[data-songs-book]").forEach(root => new SongsBook(root));
 })();
+

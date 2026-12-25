@@ -36,31 +36,31 @@
     <div class="songs-book" data-songs-book role="region" aria-label="Portfolio book">
       <div class="songs-book-stage" data-book-stage tabindex="0" aria-label="Portfolio pages; use left and right arrow keys to turn pages">
         <figure class="songs-spread songs-spread--single" data-book-spread data-label="Front cover">
-          <video width="960" height="1080" poster="../assets/video/songs/01-moth-seraph.webp" muted loop playsinline preload="none" controls aria-label="Front cover — Moth Seraph">
-            <source src="../assets/video/songs/01-moth-seraph.webm" type="video/webm">
+          <video width="960" height="1080" poster="../assets/video/songs/01-front-cover.webp" muted loop playsinline preload="none" controls aria-label="Front cover — Moth Seraph">
+            <source src="../assets/video/songs/01-front-cover.webm" type="video/webm">
           </video>
         </figure>
         <figure class="songs-spread songs-spread--spread" data-book-spread data-label="Pages 1–2">
-          <video width="1920" height="1080" poster="../assets/video/songs/02-pages-1-2.webp" muted loop playsinline preload="none" controls aria-label="Portfolio pages 1–2">
-            <source src="../assets/video/songs/02-pages-1-2.webm" type="video/webm">
+          <video width="1920" height="1080" poster="../assets/video/songs/02-spread.webp" muted loop playsinline preload="none" controls aria-label="Portfolio pages 1–2">
+            <source src="../assets/video/songs/02-spread.webm" type="video/webm">
           </video>
         </figure>
         <figure class="songs-spread songs-spread--spread" data-book-spread data-label="Pages 3–4">
-          <video width="1920" height="1080" poster="../assets/video/songs/03-pages-3-4.webp" muted loop playsinline preload="none" controls aria-label="Portfolio pages 3–4">
-            <source src="../assets/video/songs/03-pages-3-4.webm" type="video/webm">
+          <video width="1920" height="1080" poster="../assets/video/songs/03-spread.webp" muted loop playsinline preload="none" controls aria-label="Portfolio pages 3–4">
+            <source src="../assets/video/songs/03-spread.webm" type="video/webm">
           </video>
         </figure>
         <figure class="songs-spread songs-spread--pair" data-book-spread data-label="Moth and moon spread">
-          <video width="960" height="1080" poster="../assets/video/songs/04a-moth-moon.webp" muted loop playsinline preload="none" controls aria-label="Moth and moon — left page">
-            <source src="../assets/video/songs/04a-moth-moon.webm" type="video/webm">
+          <video width="960" height="1080" poster="../assets/video/songs/04-left.webp" muted loop playsinline preload="none" controls aria-label="Moth and moon — left page">
+            <source src="../assets/video/songs/04-left.webm" type="video/webm">
           </video>
-          <video width="960" height="1080" poster="../assets/video/songs/04b-moth-moon.webp" muted loop playsinline preload="none" controls aria-label="Moth and moon — right page">
-            <source src="../assets/video/songs/04b-moth-moon.webm" type="video/webm">
+          <video width="960" height="1080" poster="../assets/video/songs/04-right.webp" muted loop playsinline preload="none" controls aria-label="Moth and moon — right page">
+            <source src="../assets/video/songs/04-right.webm" type="video/webm">
           </video>
         </figure>
         <figure class="songs-spread songs-spread--spread" data-book-spread data-label="Pages 6–7">
-          <video width="1920" height="1080" poster="../assets/video/songs/05-pages-6-7.webp" muted loop playsinline preload="none" controls aria-label="Portfolio pages 6–7">
-            <source src="../assets/video/songs/05-pages-6-7.webm" type="video/webm">
+          <video width="1920" height="1080" poster="../assets/video/songs/05-spread.webp" muted loop playsinline preload="none" controls aria-label="Portfolio pages 6–7">
+            <source src="../assets/video/songs/05-spread.webm" type="video/webm">
           </video>
         </figure>
         <figure class="songs-spread songs-spread--spread" data-book-spread data-label="Scribbles">
@@ -74,21 +74,23 @@
           </video>
         </figure>
         <figure class="songs-spread songs-spread--single" data-book-spread data-label="Back cover">
-          <video width="960" height="1080" poster="../assets/video/songs/08-page-0.webp" muted loop playsinline preload="none" controls aria-label="Back cover — Moth Seraph">
-            <source src="../assets/video/songs/08-page-0.webm" type="video/webm">
+          <video width="960" height="1080" poster="../assets/video/songs/08-back-cover.webp" muted loop playsinline preload="none" controls aria-label="Back cover — Moth Seraph">
+            <source src="../assets/video/songs/08-back-cover.webm" type="video/webm">
           </video>
         </figure>
+        <div class="songs-book-turners" data-book-turners hidden>
+          <button class="songs-book-turn songs-book-turn--previous" type="button" data-book-prev aria-label="Turn to previous spread" title="Previous page"></button>
+          <button class="songs-book-turn songs-book-turn--next" type="button" data-book-next aria-label="Turn to next spread" title="Next page"></button>
+        </div>
       </div>
       <div class="songs-book-controls" data-book-controls hidden>
-        <button type="button" data-book-prev aria-label="Previous spread">‹ Previous</button>
         <div class="songs-book-position" aria-live="polite">
-          <span data-book-label>Front cover</span>
+          <span class="songs-book-visually-hidden" data-book-label>Front cover</span>
           <span data-book-count>1 / 8</span>
         </div>
-        <button type="button" data-book-next aria-label="Next spread">Next ›</button>
         <div class="songs-book-actions">
-          <button type="button" data-book-motion aria-pressed="false">Pause motion</button>
-          <button type="button" data-book-fullscreen>Full screen</button>
+          <button class="songs-book-motion" type="button" data-book-motion aria-label="Pause motion" title="Pause motion" aria-pressed="true"></button>
+          <button class="songs-book-fullscreen" type="button" data-book-fullscreen aria-label="Full screen" title="Full screen"></button>
         </div>
       </div>
       <p class="songs-book-status" data-book-status role="status" hidden></p>
@@ -116,4 +118,5 @@
   </footer>
 </body>
 </html>
+
 
