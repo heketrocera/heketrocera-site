@@ -38,7 +38,8 @@
   function arpInterval(bpm,division){return 60/clamp(Number(bpm)||120,40,240)*4/clamp(Number(division)||8,4,16);}
   const mod=(n,d)=>((n%d)+d)%d;
   const tempoGrid=(bpm,division)=>60/clamp(Number(bpm)||120,40,240)*4/clamp(Number(division)||16,4,32);
-  const barLength=(bpm,bars)=>60/clamp(Number(bpm)||120,40,240)*4*clamp(Math.round(Number(bars)||1),1,8);
+  const MAX_GRID_BARS=128,MAX_TAKE_SECONDS=300;
+  const barLength=(bpm,bars)=>60/clamp(Number(bpm)||120,40,240)*4*clamp(Math.round(Number(bars)||1),1,MAX_GRID_BARS);
   const gridTime=(after,origin,step)=>{
     if(!Number.isFinite(after)||!Number.isFinite(origin)||!(step>0))return after;
     return origin+Math.ceil((after-origin)/step-1e-9)*step;
@@ -379,7 +380,7 @@
       const requested=options.startAt?options.startAt(earliest):earliest;
       const startFrame=scheduled?Math.ceil(Math.max(earliest,requested)*c.sampleRate-1e-7):0;
       const frameLimit=typeof options.frames==="function"?options.frames(startFrame/c.sampleRate):options.frames;
-      const maxFrames=Math.max(1,Math.min(Math.floor(c.sampleRate*300),frameLimit??Infinity));
+      const maxFrames=Math.max(1,Math.min(Math.floor(c.sampleRate*MAX_TAKE_SECONDS),frameLimit??Infinity));
       this.startFrame=startFrame;this.maxFrames=maxFrames;
       const node=this.node=new this.env.AudioWorkletNode(c,"heketrocera-pcm",{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[2],channelCount:2,channelCountMode:"explicit",processorOptions:{maxFrames,startFrame}});
       node.port.onmessage=e=>{
@@ -435,7 +436,7 @@
       this.loopReverse=get("loop-reverse");this.loopSeek=get("loop-seek");this.loopPositionValue=get("loop-position-value");
       this.recordPhase=get("record-phase");this.loopRestart=get("loop-restart");this.loopFit=get("loop-fit");this.loopTempoValue=get("loop-tempo-value");
       this.snapRecord=get("snap-record");this.recordBoundary=get("record-boundary");this.snapRecording=false;this.recordGrid=null;this.recordStopAt=null;
-      this.quantise=get("quantise");this.gridBpm=get("grid-bpm");this.gridDivision=get("grid-division");this.gridBars=get("grid-bars");this.alignOverdub=get("align-overdub");this.correctOverdub=get("overdub-quantise");
+      this.quantise=get("quantise");this.gridBpm=get("grid-bpm");this.gridDivision=get("grid-division");this.gridBars=get("grid-bars");this.gridDuration=get("grid-duration");this.alignOverdub=get("align-overdub");this.correctOverdub=get("overdub-quantise");
       this.loopOffset=0;this.loopPaused=false;this.loopReversed=false;this.gridOrigin=0;this.transportTimer=null;this.scrubbing=false;
       this.loopRate?.addEventListener("input",()=>this.changeLoopRate());
       this.loopReverse?.addEventListener("change",()=>this.changeLoopDirection());
@@ -507,7 +508,7 @@
     note(){return padNote(this.x,this.keyValue,+this.octave.value);}
     tempoSettings(){
       return {enabled:Boolean(this.quantise?.checked),bpm:clamp(Number(this.gridBpm?.value)||120,40,240),
-        division:clamp(Number(this.gridDivision?.value)||16,4,32),bars:clamp(Math.round(Number(this.gridBars?.value)||1),1,8),
+        division:clamp(Number(this.gridDivision?.value)||16,4,32),bars:clamp(Math.round(Number(this.gridBars?.value)||1),1,MAX_GRID_BARS),
         snap:Boolean(this.snapRecord?.checked),boundary:this.recordBoundary?.value||"grid",
         align:this.alignOverdub?this.alignOverdub.checked:true,correct:Boolean(this.correctOverdub?.checked)};
     }
@@ -667,7 +668,14 @@
       this.key.textContent=mic?"Microphone FX":this.following?(this.keyValue?.name||"Estimating key…"):(this.manualKey?.name||"C major · free play");
       const recording=Boolean(this.recorder)||this.recordPreparing;
       const permission=!(mic&&!this.consent.checked);
-      this.record.disabled=!this.active||recording||this.loopBusy||!permission;
+      const tempo=this.tempoSettings(),fixed=tempo.enabled&&!tempo.snap;
+      const plannedDuration=fixed?this.gridClock().bar*tempo.bars:0;
+      const tooLong=plannedDuration>MAX_TAKE_SECONDS+1e-8;
+      if(this.gridDuration){
+        this.gridDuration.hidden=!fixed;
+        this.gridDuration.textContent=fixed?"Take length: "+formatLoopTime(plannedDuration)+(tooLong?" · exceeds five-minute limit. Choose a shorter take.":""):"";
+      }
+      this.record.disabled=!this.active||recording||this.loopBusy||!permission||tooLong;
       this["record-stop"].disabled=!this.recorder||this.recordStopAt!==null;this["record-stop"].textContent=this.recordMode==="overdub"?"Cancel overdub":this.fixedRecording?"Cancel quantised take":"■ Stop recording";
       this.download.disabled=!this.blob||recording;
       this.consent.disabled=!mic||recording;
@@ -915,7 +923,7 @@
         // decodeAudioData normally resamples to the current context. Some
         // implementations/mock buffers expose duration, so support either.
         const cycle=buffer?(buffer.duration||buffer.length/(buffer.sampleRate||c.sampleRate))/rate:duration;
-        if(cycle>300)throw Error("This loop exceeds five minutes at the selected playback speed. Increase speed to overdub.");
+        if(cycle>MAX_TAKE_SECONDS+1e-8)throw Error(buffer?"This loop exceeds five minutes at the selected playback speed. Increase speed to overdub.":"The selected bar count exceeds the five-minute recording limit at this tempo. Choose a shorter take.");
         recorder=this.recorder=new Recorder(this.graph,this.env,new URL("../assets/kaoss-recorder-worklet.js",this.env.location.href));
         this.recordPreparing=false;this.updateUI();
         const autoAlign=Boolean(buffer&&settings.align&&this.loopPlaying&&this.graph.loopTransport?.buffer===buffer);
@@ -933,11 +941,11 @@
           lead:.03,
           startAt:earliest=>{
             plannedClock=this.recordClock();
-            if(plannedClock.step>300)throw Error("Choose a shorter recording boundary for the five-minute take limit.");
+            if(plannedClock.step>MAX_TAKE_SECONDS)throw Error("Choose a shorter recording boundary for the five-minute take limit.");
             return gridTime(earliest,plannedClock.origin,plannedClock.step);
           },
           // Keep the five-minute safety limit on a grid boundary too.
-          frames:()=>Math.floor(Math.floor(300/plannedClock.step)*plannedClock.step*c.sampleRate),
+          frames:()=>Math.floor(Math.floor(MAX_TAKE_SECONDS/plannedClock.step)*plannedClock.step*c.sampleRate),
           schedule:when=>{
             this.recordStart=when;
             this.recordGrid={origin:when,step:plannedClock.step,beat:plannedClock.beat};

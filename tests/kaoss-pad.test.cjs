@@ -85,7 +85,7 @@ test('pad UI enables synth without input permission; tab key-follow is input onl
   const h=harness();
   function el(value=''){return {value,checked:false,disabled:false,textContent:'',style:{},events:{},addEventListener(n,f){this.events[n]=f;},setAttribute(){},setPointerCapture(){},getBoundingClientRect(){return {left:0,top:0,width:100,height:100};}};}
   const values={'loop-rate':'1','loop-seek':'0','grid-bpm':'120','grid-bars':'1','grid-division':'16','record-boundary':'grid','crusher-bits':'8','crusher-rate':'4','crusher-mix':'100',mode:'synth','manual-key':'0:major',wave:'sine',filter:'lowpass',effect:'none',resonance:'.7',feedback:'25',wet:'45',volume:'30',attack:'.04',decay:'.18',sustain:'65',release:'.3',octave:'3','arp-bpm':'120','arp-division':'8','arp-direction':'up','arp-octaves':'2','arp-gate':'75','loop-volume':'100'};
-  const fields={};for(const name of ['loop-rate','loop-rate-value','loop-reverse','loop-seek','loop-position-value','loop-restart','loop-fit','loop-tempo-value','record-phase','snap-record','record-boundary','quantise','grid-bpm','grid-bars','grid-division','align-overdub','overdub-quantise','crusher-toggle','crusher-bits','crusher-rate','crusher-mix','crusher-bits-value','crusher-rate-value','crusher-mix-value','crusher-status','manual-key','mode','enable','stop','follow','surface','cursor','pitch','key','status','audio','record','record-stop','download','timer','wave','filter','effect','resonance','feedback','wet','volume','attack','decay','sustain','release','octave','consent','arp','arp-bpm','arp-division','arp-direction','arp-octaves','arp-gate','loop-play','loop-stop','loop-fx','loop-volume','loop-only','loop-status','overdub','undo','latch'])fields[name]=el(values[name]);
+  const fields={};for(const name of ['loop-rate','loop-rate-value','loop-reverse','loop-seek','loop-position-value','loop-restart','loop-fit','loop-tempo-value','record-phase','snap-record','record-boundary','quantise','grid-bpm','grid-bars','grid-duration','grid-division','align-overdub','overdub-quantise','crusher-toggle','crusher-bits','crusher-rate','crusher-mix','crusher-bits-value','crusher-rate-value','crusher-mix-value','crusher-status','manual-key','mode','enable','stop','follow','surface','cursor','pitch','key','status','audio','record','record-stop','download','timer','wave','filter','effect','resonance','feedback','wet','volume','attack','decay','sustain','release','octave','consent','arp','arp-bpm','arp-division','arp-direction','arp-octaves','arp-gate','loop-play','loop-stop','loop-fx','loop-volume','loop-only','loop-status','overdub','undo','latch'])fields[name]=el(values[name]);
   Object.assign(fields.audio,{play:async()=>{},pause(){},setSinkId:async()=>{}});
   fields["align-overdub"].checked=true;fields["overdub-quantise"].checked=true;
   const root={dataset:{},querySelector:s=>fields[s.slice(10,-1)]};
@@ -205,6 +205,18 @@ test('pad UI enables synth without input permission; tab key-follow is input onl
   armed.node.port.onmessage({data:{type:'done'}});
   await pad.recordingStop;
   assert.equal(pad.takeDuration,2);assert.equal(pad.fixedRecording,false);assert.equal(pad.previousBlob,firstTake);
+  // Long fixed takes use the selected number of bars, not the former 8-bar cap.
+  fields['grid-bars'].value='128';fields['grid-bars'].events.change();
+  assert.equal(pad.tempoSettings().bars,128);assert.equal(fields['grid-duration'].textContent,'Take length: 04:16');
+  await pad.startRecording();assert.equal(pad.recorder.maxFrames,256*48000);
+  await pad.stopRecording(false);assert.equal(pad.takeDuration,2);
+  // At slower tempi, reject over-limit takes without affecting the snap mode.
+  fields['grid-bpm'].value='40';fields['grid-bpm'].events.change();
+  assert.equal(fields.record.disabled,true);assert.match(fields['grid-duration'].textContent,/exceeds five-minute limit/);
+  await pad.startRecording();assert.equal(pad.recorder,null);assert.match(fields.status.textContent,/selected bar count exceeds/);
+  fields['snap-record'].checked=true;fields['snap-record'].events.change();
+  assert.equal(fields.record.disabled,false);assert.equal(fields['grid-duration'].hidden,true);
+  fields['snap-record'].checked=false;fields['grid-bpm'].value='120';fields['grid-bars'].value='1';fields['grid-bars'].events.change();
   // Snap start/stop overrides fixed bars, but leaves note quantisation intact.
   fields['snap-record'].checked=true;fields['snap-record'].events.change();
   assert.equal(fields['record-boundary'].disabled,false);
@@ -405,7 +417,7 @@ test('shutdown while the bitcrusher worklet loads does not reconnect disposed au
 
 test('audio-clock grid, playback position, and loop boundaries follow the exact loop rate and phase',()=>{
   const {tempoGrid,barLength,gridTime,loopPosition,loopBoundary}=require('../assets/kaoss-pad.js');
-  assert.equal(tempoGrid(120,16),.125);assert.equal(barLength(120,2),4);
+  assert.equal(tempoGrid(120,16),.125);assert.equal(barLength(120,2),4);assert.equal(barLength(120,32),64);assert.equal(barLength(120,128),256);assert.equal(barLength(40,48),288);
   assert.equal(gridTime(.13,0,.125),.25);
   const t={buffer:{duration:4},when:1,offset:1,rate:2};
   assert.equal(loopPosition(t,1.5),2);assert.equal(loopPosition(t,3),1);
