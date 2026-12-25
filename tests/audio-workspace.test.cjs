@@ -50,7 +50,7 @@ function harness(){
 test('controller moves original DOM nodes, preserves controls, persists and resets layout',()=>{
   const h=harness(),original=h.root.panels.find(p=>p.dataset.audioModule==='performance');
   original.audioState={held:true};
-  const w=new Workspace(h.root,{localStorage:h.localStorage});
+  const w=new Workspace(h.root,{HeketroceraCookies:{allows:()=>true},localStorage:h.localStorage});
   assert.equal(h.root.dataset.arranging,'false');
   w.setArranging(true);assert.equal(h.root.dataset.arranging,'true');
   w.relocate('performance','right','controls');
@@ -72,7 +72,7 @@ test('free positions recover valid windows and clamp movement or resizing within
   assert.deepEqual(freeBounds({x:.8,y:50,w:.12,z:2},1000),{left:780,top:50,width:220,z:2});
 });
 test('free drag moves existing panels, raises them, resizes and saves independent positions',()=>{
-  const h=harness(),env={localStorage:h.localStorage,innerWidth:1500},w=new Workspace(h.root,env);
+  const h=harness(),env={HeketroceraCookies:{allows:()=>true},localStorage:h.localStorage,innerWidth:1500},w=new Workspace(h.root,env);
   const original=w.panels.get('performance'),board=h.root.fields['[data-free-board]'];
   original.audioState={held:true};
   w.setArranging(true);w.setFree(true);
@@ -101,7 +101,7 @@ test('free drag moves existing panels, raises them, resizes and saves independen
   assert.equal(original.audioState.held,true);
   env.innerWidth=800;w.syncFreeMode();assert.equal(w.freeActive,false);assert.equal(w.preferredFree,true);assert.equal(board.hidden,true);
   env.innerWidth=1500;w.syncFreeMode();assert.equal(w.freeActive,true);assert.deepEqual(w.freePositions.performance,saved);
-  const h2=harness(),another=new Workspace(h2.root,{localStorage:h.localStorage,innerWidth:1500});
+  const h2=harness(),another=new Workspace(h2.root,{HeketroceraCookies:{allows:()=>true},localStorage:h.localStorage,innerWidth:1500});
   assert.equal(another.freeActive,true);assert.deepEqual(another.freePositions.performance,saved);
   w.resetLayout();assert.equal(w.freeActive,false);assert.equal(w.preferredFree,false);assert.deepEqual(w.freePositions,{});
   assert.deepEqual(w.layout,DEFAULT);assert.equal(original.parentElement.dataset.dockZone,'middle');
@@ -116,7 +116,7 @@ test('ultrawide boards retain narrow windows and let them reach the entire viewp
 test('free layout retains pixel sizes when the board changes width, including scrollbar changes',()=>{
   const h=harness(),board=h.root.fields['[data-free-board]'];
   let resize;
-  const env={localStorage:h.localStorage,innerWidth:1500,ResizeObserver:class{
+  const env={HeketroceraCookies:{allows:()=>true},localStorage:h.localStorage,innerWidth:1500,ResizeObserver:class{
     constructor(cb){resize=cb;}
     observe(){}
   }};
@@ -138,7 +138,7 @@ test('free layout retains pixel sizes when the board changes width, including sc
 
 test('old fractional windows migrate once to fixed pixels and the recorder stays portrait',()=>{
   const h=harness();h.cache.set(FREE_STORAGE,JSON.stringify({mode:'free',positions:{recorder:{x:.1,y:50,w:.8,z:1}}}));
-  const w=new Workspace(h.root,{localStorage:h.localStorage,innerWidth:1500});
+  const w=new Workspace(h.root,{HeketroceraCookies:{allows:()=>true},localStorage:h.localStorage,innerWidth:1500});
   const recorder=w.panels.get('recorder');
   assert.equal(recorder.style.width,'440px');
   assert.equal(w.freePositions.recorder.pixelWidth,440);
@@ -151,7 +151,7 @@ test('adding new modules to an existing free layout preserves old coordinates an
   for(const [index,id] of ['key','scope','performance','controls','recorder'].entries())
     positions[id]={x:0,y:index*500,w:.3,z:index+1,pixelWidth:360,pixelLeft:0};
   h.cache.set(FREE_STORAGE,JSON.stringify({mode:'free',positions}));
-  const w=new Workspace(h.root,{localStorage:h.localStorage,innerWidth:1500});
+  const w=new Workspace(h.root,{HeketroceraCookies:{allows:()=>true},localStorage:h.localStorage,innerWidth:1500});
   for(const id of Object.keys(positions))assert.deepEqual(w.freePositions[id],positions[id]);
   assert.equal(w.panels.get('spectrum').parentElement,h.root.fields['[data-free-board]']);
   assert.equal(w.freePositions.crusher.y,2220);
@@ -164,7 +164,21 @@ test('existing six-window arrangement inserts bitcrusher without moving saved wi
   for(const [index,id] of ['key','scope','performance','controls','recorder','spectrum'].entries())
     positions[id]={x:0,y:index*500,w:.3,z:index+1,pixelWidth:360,pixelLeft:0};
   h.cache.set(FREE_STORAGE,JSON.stringify({mode:'free',positions}));
-  const w=new Workspace(h.root,{localStorage:h.localStorage,innerWidth:1500});
+  const w=new Workspace(h.root,{HeketroceraCookies:{allows:()=>true},localStorage:h.localStorage,innerWidth:1500});
   for(const id of Object.keys(positions))assert.deepEqual(w.freePositions[id],positions[id]);
   assert.equal(w.freePositions.crusher.y,2720);
+});
+
+test('audio workspace layout storage is not read or written without optional permission',()=>{
+  const h=harness();
+  let permitted=false,reads=0,writes=0;
+  const storage={getItem(key){reads++;return h.localStorage.getItem(key);},setItem(key,value){writes++;h.localStorage.setItem(key,value);}};
+  const w=new Workspace(h.root,{localStorage:storage,HeketroceraCookies:{allows:key=>key==="workspace"&&permitted},innerWidth:1500});
+  assert.equal(reads,0);assert.equal(writes,0);
+  w.save();w.saveFree();
+  assert.equal(writes,0);
+  permitted=true;w.save();w.saveFree();
+  assert.equal(writes,2);
+  permitted=false;w.save();w.saveFree();
+  assert.equal(writes,2);
 });

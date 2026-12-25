@@ -49,3 +49,26 @@ corresponding HTTP status codes where the host supports custom error documents.
 Serving these HTML files directly is only a preview, not a way to set an HTTP
 status code. The under-construction page is a normal route. No catch-all
 redirects or server configuration are installed by this change.
+
+## Cookie preferences and privacy
+
+A shared floating phosphermoth notice appears until a visitor makes a
+choice. Essential consent storage lasts up to 90 days. YouTube embeds,
+Adobe InDesign embeds and saving the Audio Toys arrangement are separate
+optional choices and remain off until accepted. Declining does not block
+ordinary local content or the Audio Toys themselves. A visitor can change
+or withdraw choices through the footer or the privacy page.
+
+`assets/cookie-consent.js` must run before `assets/audio-workspace.js`.
+External embeds must use `data-cookie-src` with a corresponding
+`data-cookie-category`, not an eager `src`. The Musical Tele-Visions local
+script is deferred using `data-cookie-script`; its original player code
+is unchanged.
+
+The privacy page describes the storage and third-party integrations found
+in the static repository. Before making the migration public, confirm the
+production host's identity, access-log retention, processing countries
+and privacy terms, and audit third-party cookie behaviour on the deployed
+site (both before and after consent). The production host or CDN could
+add storage or tracking not present in this code. Update the notice if
+additional purposes or providers are introduced.

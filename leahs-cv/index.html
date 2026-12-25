@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Leah’s CV | Heketrocera</title>
   <link rel="stylesheet" href="../assets/site.css">
+  <link rel="stylesheet" href="../assets/cookie-consent.css">
+  <script src="../assets/cookie-consent.js" defer></script>
   <link rel="icon" type="image/png" href="../assets/images/HeketroceraFavicon.png">
 </head>
 <body>
@@ -32,7 +34,11 @@
   <main id="main">
     <h1>Leah’s CV</h1>
     <div class="cv-embed">
-      <iframe src="https://indd.adobe.com/view/1fe0d0c8-875a-4074-87bb-114ed3df9148" title="Leah Georgiades’s CV" loading="lazy" allowfullscreen></iframe>
+      <div class="cookie-embed-notice" data-cookie-gate="adobe">
+        <p>The CV is hosted by Adobe. Allow Adobe embeds in your cookie preferences to view it here.</p>
+        <button type="button" class="button" data-cookie-settings hidden>Cookie preferences</button>
+      </div>
+      <iframe data-cookie-src="https://indd.adobe.com/view/1fe0d0c8-875a-4074-87bb-114ed3df9148" data-cookie-category="adobe" hidden title="Leah Georgiades’s CV" loading="lazy" allowfullscreen></iframe>
       <p class="embed-actions"><a class="button" href="https://indd.adobe.com/view/1fe0d0c8-875a-4074-87bb-114ed3df9148" target="_blank" rel="noopener">Open CV in full window <span aria-hidden="true">↗</span></a></p>
     </div>
   </main>
@@ -53,6 +59,10 @@
         <li><a href="https://www.linkedin.com/in/leaheketrocera" aria-label="LinkedIn">L</a></li>
       </ul>
       <a class="footer-email" href="mailto:heketrocera@gmail.com">heketrocera@gmail.com</a>
+      <div class="footer-privacy-links">
+        <a href="../privacy-policy/">Privacy policy</a>
+        <button type="button" data-cookie-settings hidden>Cookie preferences</button>
+      </div>
       <small>© 2026 Leah Georgiades</small>
     </div>
   </footer>

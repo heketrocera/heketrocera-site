@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Zines | Heketrocera</title>
   <link rel="stylesheet" href="../assets/site.css">
+  <link rel="stylesheet" href="../assets/cookie-consent.css">
+  <script src="../assets/cookie-consent.js" defer></script>
   <link rel="icon" type="image/png" href="../assets/images/HeketroceraFavicon.png">
 </head>
 <body>
@@ -33,7 +35,11 @@
     <h1>Zines</h1>
     <section aria-labelledby="cosmetics">
       <h2 id="cosmetics">A Defense of Cosmetics</h2>
-      <iframe src="https://indd.adobe.com/view/a834d4d6-48fc-4477-b3f2-7948aff9611a" title="A Defense of Cosmetics zine" loading="lazy" allowfullscreen></iframe>
+      <div class="cookie-embed-notice" data-cookie-gate="adobe">
+        <p>The zine is hosted by Adobe. Allow Adobe embeds in your cookie preferences to view it here.</p>
+        <button type="button" class="button" data-cookie-settings hidden>Cookie preferences</button>
+      </div>
+      <iframe data-cookie-src="https://indd.adobe.com/view/a834d4d6-48fc-4477-b3f2-7948aff9611a" data-cookie-category="adobe" hidden title="A Defense of Cosmetics zine" loading="lazy" allowfullscreen></iframe>
       <p class="embed-actions"><a class="button" href="https://indd.adobe.com/view/a834d4d6-48fc-4477-b3f2-7948aff9611a" target="_blank" rel="noopener">Open zine in full window <span aria-hidden="true">↗</span></a></p>
     </section>
   </main>
@@ -54,6 +60,10 @@
         <li><a href="https://www.linkedin.com/in/leaheketrocera" aria-label="LinkedIn">L</a></li>
       </ul>
       <a class="footer-email" href="mailto:heketrocera@gmail.com">heketrocera@gmail.com</a>
+      <div class="footer-privacy-links">
+        <a href="../privacy-policy/">Privacy policy</a>
+        <button type="button" data-cookie-settings hidden>Cookie preferences</button>
+      </div>
       <small>© 2026 Leah Georgiades</small>
     </div>
   </footer>

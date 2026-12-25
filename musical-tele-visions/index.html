@@ -5,8 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Musical Tele-Visions | Heketrocera</title>
   <link rel="stylesheet" href="../assets/site.css">
+  <link rel="stylesheet" href="../assets/cookie-consent.css">
+  <script src="../assets/cookie-consent.js" defer></script>
   <link rel="stylesheet" href="../assets/television.css">
-  <script src="../assets/television.js" defer></script>
   <link rel="icon" type="image/png" href="../assets/images/HeketroceraFavicon.png">
 </head>
 <body>
@@ -33,13 +34,13 @@
   </header>
   <main id="main">
     <h1>Musical Tele-Visions</h1>
-    <section class="television" data-television data-state="empty" aria-label="Musical television player">
+    <section class="television" data-television data-cookie-script="../assets/television.js" data-cookie-category="youtube" data-state="empty" aria-label="Musical television player">
       <div class="television-cabinet">
         <div class="television-screen-housing">
           <div class="television-screen">
             <div class="television-player" data-tv-player></div>
             <div class="television-screen-status" data-tv-overlay>
-              <p data-tv-message>No signal</p>
+              <p data-tv-message>External media paused</p>
             </div>
           </div>
         </div>
@@ -67,6 +68,10 @@
         </div>
       </div>
       <p class="television-status" data-tv-status role="status"></p>
+      <div class="cookie-embed-notice" data-cookie-gate="youtube">
+        <p>The television uses YouTube. Allow YouTube embeds in your cookie preferences to tune in.</p>
+        <button type="button" class="button" data-cookie-settings hidden>Cookie preferences</button>
+      </div>
       <noscript><p class="television-status">JavaScript is required for the television controls.</p></noscript>
     </section>
   </main>
@@ -87,6 +92,10 @@
         <li><a href="https://www.linkedin.com/in/leaheketrocera" aria-label="LinkedIn">L</a></li>
       </ul>
       <a class="footer-email" href="mailto:heketrocera@gmail.com">heketrocera@gmail.com</a>
+      <div class="footer-privacy-links">
+        <a href="../privacy-policy/">Privacy policy</a>
+        <button type="button" data-cookie-settings hidden>Cookie preferences</button>
+      </div>
       <small>© 2026 Leah Georgiades</small>
     </div>
   </footer>

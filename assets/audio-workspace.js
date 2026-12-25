@@ -146,8 +146,9 @@
       panel.addEventListener("pointerdown",()=>{if(this.freeActive)this.bringFront(id);});
       this.widgets.set(id,{tools,select,up,down,grip,resize,name});
     }
-    load(){try{return normaliseLayout(JSON.parse(this.env.localStorage.getItem(STORAGE)));}catch{return normaliseLayout(DEFAULT);}}
-    save(){try{this.env.localStorage.setItem(STORAGE,JSON.stringify(this.layout));}catch{/* Private browsing can prohibit persistence. */}}
+    storageAllowed(){return this.env.HeketroceraCookies?.allows("workspace")===true;}
+    load(){if(!this.storageAllowed())return normaliseLayout(DEFAULT);try{return normaliseLayout(JSON.parse(this.env.localStorage.getItem(STORAGE)));}catch{return normaliseLayout(DEFAULT);}}
+    save(){if(!this.storageAllowed())return;try{this.env.localStorage.setItem(STORAGE,JSON.stringify(this.layout));}catch{/* Private browsing can prohibit persistence. */}}
     setArranging(enabled){
       this.arranging=enabled;this.root.dataset.arranging=String(enabled);
       this.arrange.textContent=enabled?"Done arranging":"Arrange windows";
@@ -158,11 +159,13 @@
     }
     canFree(){return Boolean(this.board)&&(this.env.innerWidth??0)>=1024;}
     loadFree(){
+      if(!this.storageAllowed()){this.preferredFree=false;this.freePositions={};return;}
       try{const saved=JSON.parse(this.env.localStorage.getItem(FREE_STORAGE));
         this.preferredFree=saved?.mode==="free";this.freePositions=normaliseFreeLayout(saved?.positions);
       }catch{this.preferredFree=false;this.freePositions={};}
     }
     saveFree(){
+      if(!this.storageAllowed())return;
       try{this.env.localStorage.setItem(FREE_STORAGE,JSON.stringify({mode:this.preferredFree?"free":"docked",positions:this.freePositions}));}catch{}
     }
     resetLayout(){
