@@ -652,16 +652,21 @@
   text-wrap: balance;
 }
 
-/* Anchor the labels around the upper third of the image. The absolute
-   grid item keeps its existing column placement on either side of the figure. */
+/* Align each label's vertical centre with the portrait's eye line. The
+   absolute grid item preserves its existing opposite-side column placement. */
 .adventure-continuation--musil > span,
 .adventure-continuation--brod > span,
 .adventure-continuation--felice > span {
   position: absolute;
   inset-inline: 0;
-  top: 31%;
+  top: var(--portrait-eye-line);
   transform: translateY(-50%);
 }
+
+/* Eye positions measured in the original 1200 × 800 banner artwork. */
+.adventure-continuation--musil { --portrait-eye-line: 20.5%; }
+.adventure-continuation--brod { --portrait-eye-line: 21.5%; }
+.adventure-continuation--felice { --portrait-eye-line: 22%; }
 
 /* Musil and Brod are pictured on the left. Felice is on the right. */
 .adventure-continuation--musil > span,
