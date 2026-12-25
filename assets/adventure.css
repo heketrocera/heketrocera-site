@@ -651,6 +651,14 @@
   text-wrap: balance;
 }
 
+/* Lift the overlaid labels towards the upper half of the illustrations,
+   in proportion to the responsive type size, without shifting the artwork. */
+.adventure-continuation--musil > span,
+.adventure-continuation--brod > span,
+.adventure-continuation--felice > span {
+  transform: translateY(-.8em);
+}
+
 /* Musil and Brod are pictured on the left. Felice is on the right. */
 .adventure-continuation--musil > span,
 .adventure-continuation--brod > span {
