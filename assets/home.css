@@ -48,7 +48,7 @@
   grid-column: 2;
   grid-row: 1;
   margin: 0;
-  font: clamp(1.2rem, 2.3vw, 1.75rem)/1 var(--display-type);
+  font: clamp(1.2rem, 2.3vw, 1.75rem)/1 var(--heading-secondary);
   letter-spacing: .13em;
   writing-mode: vertical-rl;
   text-orientation: upright;
@@ -72,6 +72,7 @@
 
 .home-about blockquote {
   margin: 1rem 0 0;
+  color: var(--hover-gold);
 }
 
 .home-about blockquote p,
@@ -189,4 +190,5 @@
     width: 100%;
   }
 }
+
 

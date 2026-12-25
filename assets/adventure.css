@@ -550,85 +550,76 @@
   height: auto;
 }
 
-/* Layer the biography over the artwork's empty left side, keeping the
-   portrait on the right untouched. The row grows naturally with the text. */
+/* The original 1200 × 800 artwork has an empty left field and a
+   portrait in its far-right quarter. Keep that quarter free of text at
+   every viewport size; let the remaining biography fill the width once
+   it has passed below the artwork. */
 .adventure-extra-copy--portrait-overlay {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 70fr) minmax(0, 30fr);
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
   isolation: isolate;
   container-type: inline-size;
   width: 100%;
+  max-width: 100%;
   background: #000;
   font-size: clamp(1.05rem, 1.55vw, 1.15rem);
-  line-height: 1.45;
+  line-height: 1.5;
 }
 
-/* The artwork's native aspect ratio sets the minimum height. Text can make
-   the grid taller; the photograph is anchored to the right without distortion. */
 .adventure-extra-copy--portrait-overlay::before {
   content: "";
-  grid-area: 1 / 1 / 2 / -1;
+  grid-area: 1 / 1;
   width: 100%;
   aspect-ratio: 3 / 2;
 }
 
 .adventure-extra-copy--portrait-overlay .adventure-extra-portrait {
   position: absolute;
-  inset: 0;
+  inset: 0 auto auto 0;
   width: 100%;
-  height: 100%;
-  max-height: 82cqw;
-  object-fit: cover;
-  object-position: right top;
+  height: auto;
+  max-height: none;
 }
 
 .adventure-extra-overlay-text {
-  grid-area: 1 / 1 / 2 / 2;
+  --portrait-text-padding: clamp(.65rem, 2.1cqw, 1.75rem);
+  grid-area: 1 / 1;
   z-index: 1;
+  display: flow-root;
   box-sizing: border-box;
   min-width: 0;
-  padding: clamp(1rem, 2.6vw, 2rem);
+  padding: var(--portrait-text-padding);
+  color: #fff;
   text-shadow: 0 1px 3px #000, 0 0 6px #000;
-  background: linear-gradient(90deg, #0008, #0004 80%, transparent);
+  background: linear-gradient(90deg, #0008 0%, #0004 58%, transparent 74%);
+  overflow-wrap: anywhere;
 }
 
-.adventure-extra-overlay-text p:last-child {
-  margin-bottom: 0;
+/* The float excludes the portrait for the whole height of the image.
+   Unlike a fixed grid column it releases the remaining text below it. */
+.adventure-extra-overlay-text::before {
+  content: "";
+  float: right;
+  width: 27%;
+  height: calc(66.6667cqw - var(--portrait-text-padding));
+  margin-left: clamp(.45rem, 1cqw, .85rem);
+  pointer-events: none;
 }
 
-@media (max-width: 66rem) {
+.adventure-extra-overlay-text h2 { margin-top: 0; }
+.adventure-extra-overlay-text p:last-child { margin-bottom: 0; }
+
+@media (max-width: 43rem) {
   .adventure-extra-copy--portrait-overlay {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 1rem;
-    max-width: 48rem;
     line-height: 1.6;
-  }
-
-  .adventure-extra-copy--portrait-overlay::before {
-    display: none;
-  }
-
-  .adventure-extra-copy--portrait-overlay .adventure-extra-portrait {
-    position: static;
-    grid-area: 1 / 1 / 2 / 2;
-    height: auto;
-    max-height: none;
-    object-fit: initial;
-  }
-
-  .adventure-extra-overlay-text {
-    grid-area: 2 / 1 / 3 / 2;
-    padding: 0;
-    background: none;
-    text-shadow: none;
   }
 }
 
 .adventure-continuation {
   display: grid;
-  grid-template-columns: repeat(10, minmax(0, 1fr));
+  grid-template-columns: repeat(20, minmax(0, 1fr));
   align-items: center;
   margin-block: var(--adventure-gap);
   background: #080604;
@@ -643,16 +634,29 @@
 
 .adventure-continuation span {
   z-index: 1;
-  grid-area: 1 / 4 / 2 / 10;
+  grid-area: 1 / 8 / 2 / 20;
   margin: 0;
-  text-align: center;
+  min-width: 0;
+  font-size: clamp(1.1rem, 4.5vw, 3.7rem);
+  line-height: 1.15;
+  text-align: right;
   text-decoration: underline;
   text-decoration-thickness: .05em;
-  text-shadow: 0 .08em .3em #000;
+  text-shadow: 0 .08em .3em #000, 0 0 .3em #000;
+  overflow-wrap: normal;
+  text-wrap: balance;
+}
+
+/* Musil and Brod are pictured on the left. Felice is on the right. */
+.adventure-continuation--musil span,
+.adventure-continuation--brod span {
+  grid-column: 8 / 20;
+  text-align: right;
 }
 
 .adventure-continuation--felice span {
-  grid-column: 2 / 7;
+  grid-column: 2 / 14;
+  text-align: left;
 }
 
 .adventure-continuation--restart {
@@ -664,6 +668,7 @@
   grid-area: 2 / 1 / 3 / -1;
   padding: .5em;
   font-size: clamp(1.3rem, 3vw, 2rem);
+  text-align: center;
 }
 
 .adventure-continuation:hover span {
@@ -751,9 +756,8 @@
     margin: 0 0 1rem;
   }
 
-  .adventure-continuation span {
-    grid-area: 2 / 1 / 3 / -1;
-    padding: .6em .35em;
-    font-size: clamp(1.4rem, 7vw, 2.25rem);
+  .adventure-continuation:not(.adventure-continuation--restart) span {
+    font-size: clamp(1.1rem, 5vw, 2.25rem);
   }
 }
+
