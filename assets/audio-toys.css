@@ -215,3 +215,99 @@
 @media (max-width: 30rem) {
   .instrument-source { grid-template-columns: minmax(0, 1fr); }
 }
+
+
+/* Shared input and output rack. Monitoring is separate from visualisation. */
+.instrument-source {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: .75rem 1.2rem;
+}
+.instrument-io-field {
+  display: grid;
+  gap: .35rem;
+  min-width: 0;
+}
+.instrument-output-select {
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+  flex-wrap: wrap;
+}
+.instrument-output-select select {
+  flex: 1 1 11rem;
+  min-width: 0;
+}
+.instrument-output-select button,
+.live-monitor-controls button {
+  min-height: 2.75rem;
+  padding: .45rem .75rem;
+  border: 1px solid #6e5939;
+  border-radius: .22rem;
+  background: linear-gradient(#2c2418, #14100c);
+  color: var(--instrument-amber);
+  font: 300 .95rem/1.25 var(--instrument-type);
+  cursor: pointer;
+}
+.instrument-output-select button[hidden] { display: none; }
+.instrument-output-select button:disabled,
+.live-monitor-controls button:disabled { opacity: .5; cursor: default; }
+.instrument-output-select button:focus-visible,
+.live-monitor-controls button:focus-visible,
+.live-monitor-controls input:focus-visible {
+  outline: 2px solid var(--instrument-amber);
+  outline-offset: 2px;
+}
+.live-monitor-controls {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: auto minmax(9rem, 1fr);
+  align-items: center;
+  gap: .5rem 1rem;
+  padding: .65rem;
+  background: #0e0a07;
+  border: 1px solid #5b4b35;
+  border-radius: .3rem;
+}
+.live-monitor-transport {
+  display: flex;
+  gap: .4rem;
+  flex-wrap: wrap;
+}
+.live-monitor-controls label {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: .2rem;
+}
+.live-monitor-controls output {
+  color: var(--instrument-amber);
+  font-variant-numeric: tabular-nums;
+}
+.live-monitor-controls input[type="range"] {
+  grid-column: 1 / -1;
+  width: 100%;
+  margin: 0;
+  accent-color: var(--instrument-bright);
+}
+.instrument-source [data-monitor-status] {
+  font-family: var(--instrument-type);
+  font-size: .9rem;
+  color: var(--instrument-muted);
+}
+.instrument-source[data-monitor-state="playing"] [data-monitor-status] {
+  color: var(--instrument-amber);
+  text-shadow: 0 0 .45rem #ffb32670;
+}
+.instrument-source[data-monitor-state="error"] [data-monitor-status] { color: #ffb59d; }
+.instrument-source[data-monitor-state="playing"] [data-monitor-start] {
+  opacity: 1;
+  border-color: #af7e35;
+  color: #ffdfa1;
+  background: #34200a;
+}
+.instrument-source .monitor-advice { font-size: .88rem; }
+@media (max-width: 40rem) {
+  .instrument-source,
+  .live-monitor-controls { grid-template-columns: minmax(0, 1fr); }
+}

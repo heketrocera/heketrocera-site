@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="../assets/site.css">
   <link rel="stylesheet" href="../assets/audio-toys.css">
   <script src="../assets/audio-toys-analysis.js" defer></script>
+  <script src="../assets/audio-monitor.js" defer></script>
   <script src="../assets/audio-toys.js" defer></script>
   <link rel="icon" type="image/png" href="../assets/images/HeketroceraFavicon.png">
 </head>
@@ -34,14 +35,39 @@
   </header>
   <main id="main" class="audio-toys">
     <h1>Audio Toys</h1>
-    <div class="instrument-source">
-      <label for="audio-input">Audio source</label>
-      <select id="audio-input" data-audio-input aria-describedby="audio-input-help">
-        <option value="microphone">Microphone</option>
-        <option value="tab">Browser tab</option>
-      </select>
+    <section class="instrument-source" data-audio-monitor aria-label="Audio input and output" data-monitor-state="idle">
+      <div class="instrument-io-field">
+        <label for="audio-input">Audio source</label>
+        <select id="audio-input" data-audio-input aria-describedby="audio-input-help">
+          <option value="microphone">Microphone</option>
+          <option value="tab">Browser tab</option>
+        </select>
+      </div>
+      <div class="instrument-io-field">
+        <label for="audio-output">Audio output</label>
+        <div class="instrument-output-select">
+          <select id="audio-output" data-audio-output aria-describedby="audio-output-help">
+            <option value="">System default</option>
+          </select>
+          <button type="button" data-output-choose hidden>Choose device</button>
+        </div>
+        <p id="audio-output-help" data-output-help>Use the system default output or select an available device.</p>
+      </div>
       <p id="audio-input-help" data-audio-input-help>Select a microphone, or choose Browser tab if your computer has no microphone.</p>
-    </div>
+      <div class="live-monitor-controls">
+        <div class="live-monitor-transport" role="group" aria-label="Live audio monitor">
+          <button type="button" data-monitor-start>Start monitor</button>
+          <button type="button" data-monitor-stop disabled>Stop</button>
+        </div>
+        <label for="monitor-volume">Monitor volume
+          <output data-monitor-volume-value for="monitor-volume">15%</output>
+          <input id="monitor-volume" type="range" min="0" max="100" step="1" value="15" data-monitor-volume>
+        </label>
+        <p class="instrument-status" data-monitor-status role="status">Monitor off</p>
+        <audio data-monitor-audio playsinline hidden></audio>
+      </div>
+      <p class="monitor-advice">Use headphones when monitoring a microphone to avoid feedback. A shared browser tab may continue playing through its original output.</p>
+    </section>
     <section class="audio-instrument" data-key-instrument data-state="idle" aria-labelledby="key-title">
       <h2 id="key-title">Chromatic Key Visualiser</h2>
       <div class="instrument-frame">
@@ -109,7 +135,7 @@
         <p class="instrument-status" data-instrument-status role="status">Input off</p>
       </div>
     </section>
-    <p class="audio-privacy">Audio is analysed locally in your browser; it is not recorded, replayed or uploaded. When sharing a tab, only its audio is analysed; the video stream is not displayed or processed.</p>
+    <p class="audio-privacy">Audio is analysed locally in your browser and, when the monitor is enabled, played live through your selected output. It is not recorded or uploaded. When sharing a tab, only its audio is used; the video stream is not displayed or processed.</p>
     <noscript><p>Enable JavaScript to use the audio instruments.</p></noscript>
   </main>
   <footer class="site-footer">
@@ -134,4 +160,5 @@
   </footer>
 </body>
 </html>
+
 

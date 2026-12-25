@@ -6,8 +6,9 @@
   const { NOTES, COLOURS, CAMELOT, clamp, rms, dbfs, estimatePitch,
     spectrumChroma, estimateKey, selectCamelotTones, scopeWindow } = A;
 
-  // Both instruments share one explicitly selected audio input. The analyser
-  // is never connected to the destination, and no video frames are read.
+  // Both visualisers and the opt-in live monitor share one explicitly
+  // selected audio input. Nothing is played unless the monitor is enabled;
+  // no video frames are read.
   class AudioInput {
     constructor(select, help) {
       this.clients = new Set();
@@ -34,10 +35,10 @@
     refreshControls() {
       this.select.disabled = Boolean(this.clients.size || this.pending);
       this.help.textContent = this.select.disabled
-        ? "Stop both instruments before changing audio source."
+        ? "Stop all listening and monitoring before changing audio source."
         : this.mode === "tab"
-          ? "Start either instrument, select a browser tab and enable sharing of its audio."
-          : "Start either instrument to allow microphone access.";
+          ? "Start a visualiser or monitor, select a browser tab and enable sharing of its audio."
+          : "Start a visualiser or monitor to allow microphone access.";
     }
 
     async acquire(client) {
@@ -659,5 +660,10 @@
   const scopeRoot = document.querySelector("[data-scope-instrument]");
   if (keyRoot) new KeyInstrument(keyRoot, input);
   if (scopeRoot) new ScopeInstrument(scopeRoot, input);
+  const monitorRoot = document.querySelector("[data-audio-monitor]");
+  if (monitorRoot && window.AudioToysMonitor) {
+    new window.AudioToysMonitor.LiveMonitor(monitorRoot, input, window);
+  }
   window.addEventListener("pagehide", () => input.dispose());
 })();
+
