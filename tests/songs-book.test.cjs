@@ -89,3 +89,95 @@ test("corner turners follow the cover width and direction; boundary buttons are 
   h.book.show(7);
   assert.equal(h.fields["[data-book-next]"].disabled,true);
 });
+
+
+test("animated navigation pauses the outgoing frame, ignores overlapping turns and resumes visited pages",async()=>{
+  const h=harness();h.visible(true);h.book.show(1);await flush();
+  const outgoing=h.spreads[1].videos[0];
+  outgoing.currentTime=12.4;
+  let finish;
+  h.book.canAnimate=true;
+  h.book.animateTurn=(from,to)=>{
+    assert.equal(from,1);assert.equal(to,2);
+    assert.equal(outgoing.playing,false);
+    assert.equal(outgoing.currentTime,12.4);
+    return new Promise(resolve=>{finish=resolve;});
+  };
+  const turn=h.book.show(2);
+  await flush();
+  assert.equal(h.book.turning,true);
+  assert.equal(h.book.index,1);
+  assert.equal(h.spreads[2].videos[0].plays,0);
+  assert.equal(h.book.show(3),turn);
+  finish();await turn;await flush();
+  assert.equal(h.book.index,2);
+  assert.equal(h.book.turning,false);
+  assert.equal(h.spreads[2].videos[0].playing,true);
+  assert.equal(outgoing.currentTime,12.4);
+  h.book.canAnimate=false;
+  h.book.show(1);await flush();
+  assert.equal(outgoing.currentTime,12.4);
+  assert.equal(outgoing.playing,true);
+});
+
+test("reduced motion and failed transitions navigate without leaving a hidden spread",async()=>{
+  const reduced=harness({reduced:true});reduced.book.canAnimate=true;
+  reduced.visible(true);
+  reduced.book.animateTurn=()=>{throw Error("should not animate");};
+  reduced.book.show(1);
+  assert.equal(reduced.book.index,1);
+  const h=harness();h.visible(true);await flush();
+  h.book.canAnimate=true;
+  h.book.animateTurn=async()=>{h.spreads[0].hidden=true;throw Error("decode failed");};
+  await h.book.show(1);await flush();
+  assert.equal(h.book.index,1);
+  assert.equal(h.spreads.filter(s=>!s.hidden).length,1);
+  assert.equal(h.book.turning,false);
+});
+
+test("a video's poster is retained until a frame from the active playback generation is presented",()=>{
+  const h=harness();const v=h.spreads[0].videos[0], wrapper={dataset:{}};
+  h.book.media.set(v,{ready:false,wrapper});
+  let presented;
+  v.requestVideoFrameCallback=callback=>{presented=callback;};
+  h.env.setTimeout=()=>1;
+  v.paused=false;
+  h.book.presentFrame(v,h.book.playGeneration);
+  assert.equal(wrapper.dataset.ready,undefined);
+  presented();
+  assert.equal(wrapper.dataset.ready,"true");
+  h.book.media.get(v).ready=false;wrapper.dataset.ready="false";
+  h.book.presentFrame(v,h.book.playGeneration);
+  ++h.book.playGeneration;
+  presented();
+  assert.equal(wrapper.dataset.ready,"false");
+});
+
+test("a spread turn uses two stationary pages and exactly one leaf with front and back faces",async()=>{
+  const h=harness();
+  function node(){
+    const el={children:[],classes:new Set(),events:{},className:"",
+      append(...items){this.children.push(...items);},
+      querySelectorAll(){return [];},setAttribute(){},
+      addEventListener(n,f){this.events[n]=f;},removeEventListener(n){delete this.events[n];}};
+    el.classList={add(...names){names.forEach(n=>el.classes.add(n));}};
+    return el;
+  }
+  h.document.createElement=node;
+  h.book.stage.append=(overlay)=>{h.book.testOverlay=overlay;};
+  h.env.setTimeout=setTimeout;h.env.clearTimeout=clearTimeout;
+  h.book.snapshotPage=(index,side)=>Object.assign(node(),{index,side});
+  for(const [from,to,forward] of [[1,2,true],[2,1,false]]){
+    const promise=h.book.animateTurn(from,to);
+    const overlay=h.book.testOverlay;
+    const [left,right,leaf]=overlay.children;
+    assert.deepEqual([left.index,left.side],[forward?from:to,"left"]);
+    assert.deepEqual([right.index,right.side],[forward?to:from,"right"]);
+    assert.equal(leaf.className,"songs-turn-leaf songs-turn-leaf--"+(forward?"forward":"backward"));
+    const [front,back]=leaf.children;
+    assert.deepEqual([front.index,front.side],[from,forward?"right":"left"]);
+    assert.deepEqual([back.index,back.side],[to,forward?"left":"right"]);
+    leaf.events.animationend({target:leaf});
+    await promise;
+  }
+});

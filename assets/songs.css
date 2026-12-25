@@ -215,25 +215,137 @@
   aspect-ratio: 16 / 9;
 }
 .songs-book:fullscreen .songs-book-controls { width: min(100%, 67.5rem); }
-@media (prefers-reduced-motion: no-preference) {
-  .songs-book.is-book-enhanced .songs-book-stage[data-turn="forward"] .songs-spread:not([hidden]) {
-    transform-origin: left center;
-    animation: songs-turn-forward .52s cubic-bezier(.18,.7,.24,1) both;
-  }
-  .songs-book.is-book-enhanced .songs-book-stage[data-turn="backward"] .songs-spread:not([hidden]) {
-    transform-origin: right center;
-    animation: songs-turn-backward .52s cubic-bezier(.18,.7,.24,1) both;
-  }
-  @keyframes songs-turn-forward {
-    from { transform: rotateY(-15deg); filter: brightness(.67); opacity: .65; }
-    to { transform: rotateY(0); filter: brightness(1); opacity: 1; }
-  }
-  @keyframes songs-turn-backward {
-    from { transform: rotateY(15deg); filter: brightness(.67); opacity: .65; }
-    to { transform: rotateY(0); filter: brightness(1); opacity: 1; }
-  }
+/* Posters cover unpresented video frames without altering the artwork's
+   multiply blend. Each video wrapper has exactly the video's own aspect. */
+.songs-page-media {
+  position: relative;
+  display: grid;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
 }
+.songs-page-media video { opacity: 0; }
+.songs-page-media[data-ready="true"] video { opacity: 1; }
+.songs-page-poster {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  mix-blend-mode: multiply;
+  pointer-events: none;
+}
+.songs-page-media[data-ready="true"] .songs-page-poster { visibility: hidden; }
+
+/* A physical leaf turns about the fixed central spine. Only static, opaque
+   paper faces are animated; the underlying live spread remains untransformed. */
+.songs-turn-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  perspective: 1500px;
+  isolation: isolate;
+}
+.songs-turn-page {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  isolation: isolate;
+  overflow: hidden;
+  background-color: #f8f0df;
+  background-image: var(--book-paper-wash), url("newspapers/newsprint-grain.webp");
+  background-size: 100% 100%, 100% auto;
+  background-position: center, left top;
+  background-repeat: no-repeat;
+}
+.songs-turn-page--right { background-position: center, right bottom; }
+.songs-turn-page--cover { background-position: center, center; }
+.songs-turn-page canvas, .songs-turn-page img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  mix-blend-mode: multiply;
+}
+.songs-turn-page img.songs-turn-crop { width: 200%; }
+.songs-turn-page img.songs-turn-crop--right { left: auto; right: 0; }
+.songs-turn-static {
+  position: absolute;
+  top: 0;
+  width: 50%;
+}
+.songs-turn-static--left { left: 0; }
+.songs-turn-static--right { right: 0; }
+.songs-turn-leaf {
+  position: absolute;
+  top: 0;
+  width: 50%;
+  height: 100%;
+  z-index: 1;
+  transform-style: preserve-3d;
+}
+.songs-turn-leaf--forward { left: 50%; transform-origin: left center; }
+.songs-turn-leaf--backward { right: 50%; transform-origin: right center; }
+.songs-turn-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.songs-turn-face--front { transform: rotateY(0deg); }
+.songs-turn-face--back { transform: rotateY(180deg); }
+.songs-turn-face::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(90deg, #34221425, transparent 14%, transparent 86%, #fff9e50c);
+}
+.songs-turn-leaf--backward .songs-turn-face::after { transform: scaleX(-1); }
+.songs-turn-overlay.is-turning .songs-turn-leaf--forward {
+  animation: songs-leaf-forward .74s cubic-bezier(.44,.04,.24,1) both;
+}
+.songs-turn-overlay.is-turning .songs-turn-leaf--backward {
+  animation: songs-leaf-backward .74s cubic-bezier(.44,.04,.24,1) both;
+}
+@keyframes songs-leaf-forward {
+  from { transform: rotateY(0deg); }
+  to { transform: rotateY(-180deg); }
+}
+@keyframes songs-leaf-backward {
+  from { transform: rotateY(0deg); }
+  to { transform: rotateY(180deg); }
+}
+/* A centred cover has no stationary opposite page, so keep its layout
+   and use a quiet dissolve for opening/closing rather than rotating it. */
+.songs-turn-frame {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.songs-turn-frame--single {
+  inset: 0 25%;
+  grid-template-columns: minmax(0, 1fr);
+}
+.songs-turn-frame--in { opacity: 0; }
+.songs-turn-overlay.is-turning .songs-turn-frame--out { animation: songs-cover-out .42s ease both; }
+.songs-turn-overlay.is-turning .songs-turn-frame--in { animation: songs-cover-in .42s ease both; }
+@keyframes songs-cover-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes songs-cover-in { from { opacity: 0; } to { opacity: 1; } }
+.songs-book-stage[data-turning="true"] .songs-book-turners { opacity: 0; }
+.songs-book-stage[data-turning="true"] .songs-book-turn { pointer-events: none; }
+
 @media (prefers-reduced-motion: reduce) {
   .songs-book-turn::before { transition: none; }
+  .songs-turn-overlay.is-turning .songs-turn-leaf,
+  .songs-turn-overlay.is-turning .songs-turn-frame { animation-duration: 1ms; }
 }
+
 
