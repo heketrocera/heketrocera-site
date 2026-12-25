@@ -20,3 +20,32 @@ This first commit establishes the routes and includes five silent VP9 WebMs unde
 Move the Musical Tele-Visions HTML and its local dependencies into a dedicated embed folder. Keep the newspaper PNGs for the initial build and migrate them to HTML once the InDesign sources are available. Restore the word-by-word reveal with CSS and JavaScript while keeping the adventure text accessible without animation.
 
 When choosing the production host, map `/aboutkafkatron/` to `/kafkatron/about/` and each old scene URL such as `/hound/` to its new path under `/kafkatron/`. Keep the WordPress export and original media backed up separately.
+
+
+## Error and holding pages
+
+The status pages use the shared Heketrocera fonts, the four original
+phosphermoth illustrations, and a shared, accessible eight-second message
+cycle (manual navigation pauses it; reduced-motion preferences disable
+autoplay). The first message and homepage link work without JavaScript.
+
+| Preview path | Intended use |
+| --- | --- |
+| `/404.html` | Missing page |
+| `/403.html` | Forbidden |
+| `/410.html` | Permanently removed page |
+| `/500.html` | Unexpected server error |
+| `/503.html` | Temporary outage or maintenance |
+| `/under-construction/` | Unfinished content, linked intentionally |
+
+All paths and assets are relative to the site's document root, so a missing
+nested URL can display the same 404 page without breaking the art or
+stylesheet. Preview from the root folder in Live Server.
+
+Deploy `404.html` as the host's not-found document. Some static hosts recognise
+the root file automatically; otherwise configure the host's custom error
+document setting. The other numbered pages are templates to map to their
+corresponding HTTP status codes where the host supports custom error documents.
+Serving these HTML files directly is only a preview, not a way to set an HTTP
+status code. The under-construction page is a normal route. No catch-all
+redirects or server configuration are installed by this change.
