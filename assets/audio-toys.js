@@ -565,7 +565,24 @@
   class ScopeInstrument extends Instrument {
     showPad(session) {
       if (!this.ctx) return;
-      if (this.running || this.pending) this.stop();
+      const isNew = this.padSession?.analyser !== session.analyser;
+      this.padSession = session;
+      if (this.signal?.options[1]) this.signal.options[1].disabled = false;
+      // Follow a newly enabled pad by default. A retry of its audio output
+      // must not override the user's choice to view the shared input.
+      if (!isNew || this.pending) return;
+      if (this.signal) this.signal.value = "pad";
+      this.startPad();
+    }
+
+    startPad() {
+      const session = this.padSession;
+      if (!session || session.context.state === "closed") {
+        this.setStatus("idle", "Enable the pad to view its output.");
+        return;
+      }
+      if (this.running && this.padAnalyser === session.analyser) return;
+      if (this.running) this.stop();
       this.session = session;
       this.padAnalyser = session.analyser;
       this.timeData = new Float32Array(session.analyser.fftSize);
@@ -577,8 +594,40 @@
       this.animation = requestAnimationFrame(time => this.tick(time));
     }
 
+    async start() {
+      if (this.signal?.value === "pad") {
+        this.startPad();
+        return;
+      }
+      if (this.signal) this.signal.disabled = true;
+      try { await super.start(); }
+      finally { if (this.signal) this.signal.disabled = false; }
+    }
+
+    stop() {
+      if (this.padAnalyser) this.finish("idle", "Pad display off");
+      else super.stop();
+    }
+
+    selectSignal() {
+      if (this.pending) return;
+      const wasRunning = this.running;
+      if (wasRunning) this.stop();
+      if (this.signal.value === "pad") {
+        if (wasRunning) this.startPad();
+        else this.setStatus("idle", "Pad output selected. Begin listening to view it.");
+      } else if (wasRunning) return this.start();
+      else this.setStatus("idle", "Shared input selected. Begin listening to view it.");
+    }
+
     clearPad(analyser) {
-      if (this.padAnalyser === analyser) this.finish("idle", "Input off");
+      if (this.padSession?.analyser !== analyser) return;
+      this.padSession = null;
+      if (this.padAnalyser === analyser) this.finish("idle", "Pad off. Shared input available.");
+      if (this.signal) {
+        if (this.signal.options[1]) this.signal.options[1].disabled = true;
+        if (this.signal.value === "pad") this.signal.value = "input";
+      }
     }
 
     finish(state, message) {
@@ -588,6 +637,9 @@
 
     constructor(root, input) {
       super(root, input);
+      this.signal = root.querySelector("[data-scope-source]");
+      this.padSession = null;
+      this.signal?.addEventListener("change", () => this.selectSignal());
       this.time = root.querySelector("[data-scope-time]");
       this.gain = root.querySelector("[data-scope-gain]");
       this.peak = root.querySelector("[data-scope-peak]");

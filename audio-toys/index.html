@@ -102,6 +102,12 @@
         <div class="instrument-toolbar">
           <button type="button" class="instrument-listen" data-listen aria-pressed="false">Begin Listening</button>
           <div class="scope-controls">
+            <label>Signal
+              <select data-scope-source aria-label="Oscilloscope signal">
+                <option value="input">Browser / microphone</option>
+                <option value="pad" disabled>Pad output</option>
+              </select>
+            </label>
             <label>Time window
               <select data-scope-time>
                 <option value="5">5 ms</option>

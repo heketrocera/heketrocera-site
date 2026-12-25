@@ -381,3 +381,8 @@
   .audio-workbench .pad-layout{grid-template-columns:minmax(0,1fr)}
   .audio-workbench .pad-screen{max-width:28rem}
 }
+
+/* The input/output selector belongs to the scope, not the audio routing. */
+.scope-controls [data-scope-source]{min-width:10rem}
+@media(max-width:48rem){.scope-controls [data-scope-source]{min-width:0}}
+@media(min-width:75rem){.audio-workbench .scope-controls label:has([data-scope-source]){flex-basis:100%}.audio-workbench .scope-controls [data-scope-source]{min-width:0}}

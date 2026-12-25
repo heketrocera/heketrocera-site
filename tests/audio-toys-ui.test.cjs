@@ -27,7 +27,8 @@ function harness({ denied = false, tabAudio = true, surface = "browser", missing
     return { ...element(), els, buttons, querySelector: selector => els[selector], querySelectorAll: () => buttons };
   }
   const key = instrument({'[data-key-value]':element(), '[data-key-detail]':element(), '[data-key-note]':element()});
-  const scope = instrument({'[data-scope-time]':element({},'25'), '[data-scope-gain]':element({},'1'),
+  const signal=Object.assign(element({},'input'),{options:[{disabled:false},{disabled:true}]});
+  const scope = instrument({'[data-scope-source]':signal,'[data-scope-time]':element({},'25'), '[data-scope-gain]':element({},'1'),
     '[data-scope-peak]':element(), '[data-scope-rate]':element()});
   let requests = 0, stopped = 0, closed = 0, next = 0;
   const callbacks = new Map(), events = {};
@@ -57,7 +58,8 @@ function harness({ denied = false, tabAudio = true, surface = "browser", missing
     createAnalyser() { return analyser; }
     async close() { this.state = 'closed'; closed++; }
   }
-  const window = { AudioToysAnalysis:analysis, AudioContext, isSecureContext:true, addEventListener:(n,f)=>{events[n]=f;} };
+  let scopeController;
+  const window = { AudioToysAnalysis:analysis, AudioContext, isSecureContext:true, AudioToysPad:{Pad:class{constructor(root,input,env,monitor,scope){scopeController=scope;}}}, addEventListener:(n,f)=>{events[n]=f;} };
   const navigator = { mediaDevices:{ async getUserMedia() { requests++;
     if (denied) throw Object.assign(new Error('denied'), {name:'NotAllowedError'});
     if (missingMic) throw Object.assign(new Error('missing'), {name:'NotFoundError'});
@@ -72,14 +74,15 @@ function harness({ denied = false, tabAudio = true, surface = "browser", missing
     };
   } } };
   vm.runInNewContext(script, {window,navigator,document:{querySelector:s=>({
-      '[data-key-instrument]':key, '[data-scope-instrument]':scope,
+      '[data-key-instrument]':key, '[data-scope-instrument]':scope,'[data-kaoss-pad]':{},
       '[data-audio-input]':select, '[data-audio-input-help]':help
     }[s])},
     requestAnimationFrame:fn=>{callbacks.set(++next,fn);return next;},
     cancelAnimationFrame:id=>callbacks.delete(id)});
   const click = root => root.els['[data-listen]'].events.click();
   const frame = time => { const pending = [...callbacks.values()];callbacks.clear();pending.forEach(fn=>fn(time)); };
-  return { key, scope, click, frame, events, select, help, videoTrack, fills, strokes,
+  return { key, scope, signal, scopeController, click, frame, events, select, help, videoTrack, fills, strokes,
+    async setScopeSignal(value){signal.value=value;await signal.events.change();},
     setTestFrequency(frequency, amplitude = 0.12) { testFrequency = frequency; testAmplitude = amplitude; spectralPeaks = null; },
     setSpectralPeaks(peaks) { spectralPeaks = peaks; },
     setSource(value) { select.value=value; select.events.change(); },
@@ -242,4 +245,35 @@ test('dense spectral input lights at most six Camelot tonic segments while chrom
   for (let t = 200; t < 320; t += 16) h.frame(t);
   assert.ok(new Set(h.strokes.filter(stroke => analysis.COLOURS.includes(stroke.colour)).map(stroke => stroke.colour)).size > 3);
   h.events.pagehide();
+});
+
+
+test('scope can switch between tab input and pad output without controlling the pad or recapturing an active source', async()=>{
+  const h=harness();h.setSource('tab');h.setTestFrequency(440);
+  await h.click(h.key);
+  await h.click(h.scope);assert.equal(h.tabRequests(),1);
+  const padSession={context:{state:'running',sampleRate:44100},analyser:{
+    fftSize:8192,getFloatTimeDomainData(a){a.fill(.1);}
+  }};
+  h.scopeController.showPad(padSession);
+  assert.equal(h.signal.value,'pad');assert.equal(h.signal.options[1].disabled,false);
+  h.frame(3000);assert.equal(h.scope.els['[data-scope-rate]'].textContent,'44.1 kHz');
+  await h.setScopeSignal('input');h.frame(4000);
+  assert.equal(h.scope.els['[data-scope-rate]'].textContent,'48.0 kHz');
+  assert.equal(h.tabRequests(),1);assert.equal(h.key.dataset.state,'listening');
+  h.scopeController.showPad(padSession);assert.equal(h.signal.value,'input');
+  h.scopeController.clearPad(padSession.analyser);
+  assert.equal(h.scope.dataset.state,'listening');assert.equal(h.signal.options[1].disabled,true);
+});
+test('pad scope can stop and resume without any microphone capture; closing pad resets selection',async()=>{
+  const h=harness();
+  const session={context:{state:'running',sampleRate:44100},analyser:{
+    fftSize:8192,getFloatTimeDomainData(a){a.fill(.02);}
+  }};
+  h.scopeController.showPad(session);assert.equal(h.scope.dataset.state,'listening');
+  await h.click(h.scope);assert.equal(h.scope.dataset.state,'idle');
+  await h.click(h.scope);h.frame(2000);assert.equal(h.scope.els['[data-scope-rate]'].textContent,'44.1 kHz');
+  assert.equal(h.counts().requests,0);
+  h.scopeController.clearPad(session.analyser);assert.equal(h.signal.value,'input');
+  assert.equal(h.scope.dataset.state,'idle');assert.equal(h.signal.options[1].disabled,true);
 });
