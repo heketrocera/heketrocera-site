@@ -4,13 +4,13 @@ const {normaliseLayout,movePanel,shiftPanel,DEFAULT,Workspace,STORAGE,FREE_STORA
 test('empty, corrupt and stale layouts recover all windows in valid docks exactly once',()=>{
   assert.deepEqual(normaliseLayout(null),DEFAULT);
   const current=normaliseLayout({top:['controls','controls','unknown'],right:['key'],left:'bad'});
-  assert.deepEqual(current.top,['controls']);assert.deepEqual(current.right,['key','recorder']);
+  assert.deepEqual(current.top,['controls']);assert.deepEqual(current.right,['key','crusher','recorder']);
   assert.deepEqual(current.left,['scope']);assert.deepEqual(current.middle,['performance']);
-  assert.equal(Object.values(current).flat().length,6);
+  assert.equal(Object.values(current).flat().length,7);
 });
 test('moving panes between docks, full-width dock and reordering preserve all modules',()=>{
   let layout=movePanel(DEFAULT,'controls','bottom');
-  assert.deepEqual(layout.bottom,['spectrum','controls']);assert.deepEqual(layout.right,['recorder']);
+  assert.deepEqual(layout.bottom,['spectrum','controls']);assert.deepEqual(layout.right,['crusher','recorder']);
   layout=movePanel(layout,'scope','bottom','controls');
   assert.deepEqual(layout.bottom,['spectrum','scope','controls']);
   layout=shiftPanel(layout,'controls',-1);
@@ -55,10 +55,10 @@ test('controller moves original DOM nodes, preserves controls, persists and rese
   w.setArranging(true);assert.equal(h.root.dataset.arranging,'true');
   w.relocate('performance','right','controls');
   assert.equal(original.parentElement.dataset.dockZone,'right');assert.equal(original.audioState.held,true);
-  assert.deepEqual(w.layout.right,['performance','controls','recorder']);
+  assert.deepEqual(w.layout.right,['performance','controls','crusher','recorder']);
   assert.deepEqual(JSON.parse(h.cache.get(STORAGE)),w.layout);
   w.widgets.get('performance').down.events.click();
-  assert.deepEqual(w.layout.right,['controls','performance','recorder']);
+  assert.deepEqual(w.layout.right,['controls','performance','crusher','recorder']);
   w.setArranging(false);assert.equal(w.widgets.get('performance').tools.hidden,true);
   assert.equal(h.root.dataset.dockColumns,'2');
   h.root.fields['[data-workspace-reset]'].events.click();
@@ -84,7 +84,7 @@ test('free drag moves existing panels, raises them, resizes and saves independen
   grip.events.pointerdown(event(310,230));
   grip.events.pointermove(event(110,510));
   grip.events.pointerup(event(110,510));
-  assert.equal(original.style.left,'100px');assert.equal(original.style.top,'500px');assert.equal(original.style.zIndex,'6');
+  assert.equal(original.style.left,'100px');assert.equal(original.style.top,'500px');assert.equal(original.style.zIndex,'7');
   assert.equal(original.audioState.held,true);assert.equal(board.style.height,'720px');
   resize.events.pointerdown(event(380,510));
   resize.events.pointermove(event(620,510));
@@ -146,7 +146,7 @@ test('old fractional windows migrate once to fixed pixels and the recorder stays
   assert.equal(saved.positions.recorder.pixelWidth,440);
 });
 
-test('adding the spectrum to an existing free layout preserves old coordinates and appends a new window below them',()=>{
+test('adding new modules to an existing free layout preserves old coordinates and appends them below',()=>{
   const h=harness(),positions={};
   for(const [index,id] of ['key','scope','performance','controls','recorder'].entries())
     positions[id]={x:0,y:index*500,w:.3,z:index+1,pixelWidth:360,pixelLeft:0};
@@ -154,6 +154,17 @@ test('adding the spectrum to an existing free layout preserves old coordinates a
   const w=new Workspace(h.root,{localStorage:h.localStorage,innerWidth:1500});
   for(const id of Object.keys(positions))assert.deepEqual(w.freePositions[id],positions[id]);
   assert.equal(w.panels.get('spectrum').parentElement,h.root.fields['[data-free-board]']);
-  assert.equal(w.freePositions.spectrum.y,2220);
+  assert.equal(w.freePositions.crusher.y,2220);
+  assert.equal(w.freePositions.spectrum.y,2440);
   assert.ok(parseInt(w.board.style.height,10)>2220);
+});
+
+test('existing six-window arrangement inserts bitcrusher without moving saved windows',()=>{
+  const h=harness(),positions={};
+  for(const [index,id] of ['key','scope','performance','controls','recorder','spectrum'].entries())
+    positions[id]={x:0,y:index*500,w:.3,z:index+1,pixelWidth:360,pixelLeft:0};
+  h.cache.set(FREE_STORAGE,JSON.stringify({mode:'free',positions}));
+  const w=new Workspace(h.root,{localStorage:h.localStorage,innerWidth:1500});
+  for(const id of Object.keys(positions))assert.deepEqual(w.freePositions[id],positions[id]);
+  assert.equal(w.freePositions.crusher.y,2720);
 });

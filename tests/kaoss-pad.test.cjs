@@ -21,7 +21,7 @@ test('synth graph never creates a capture source, even if tab session is acciden
   graph.settings(settings,.4,.6);graph.press(note,settings);graph.release(settings);
   assert.deepEqual(h.captured,[]);
   assert.equal(h.edges.some(([a,b])=>a===graph.analyser&&b===graph.destination),true);
-  assert.equal(h.edges.some(([a,b])=>a===graph.master&&b===graph.limiter),true);
+  assert.equal(h.edges.some(([a,b])=>a===graph.master&&b===graph.outputBus),true);
   graph.dispose();
 });
 test('microphone mode rejects a tab session before constructing any audio nodes',()=>{
@@ -84,8 +84,8 @@ test('pad UI enables synth without input permission; tab key-follow is input onl
   const {Pad}=require('../assets/kaoss-pad.js');
   const h=harness();
   function el(value=''){return {value,checked:false,disabled:false,textContent:'',style:{},events:{},addEventListener(n,f){this.events[n]=f;},setAttribute(){},setPointerCapture(){},getBoundingClientRect(){return {left:0,top:0,width:100,height:100};}};}
-  const values={mode:'synth','manual-key':'0:major',wave:'sine',filter:'lowpass',effect:'none',resonance:'.7',feedback:'25',wet:'45',volume:'30',attack:'.04',decay:'.18',sustain:'65',release:'.3',octave:'3','arp-bpm':'120','arp-division':'8','arp-direction':'up','arp-octaves':'2','arp-gate':'75','loop-volume':'100'};
-  const fields={};for(const name of ['manual-key','mode','enable','stop','follow','surface','cursor','pitch','key','status','audio','record','record-stop','download','timer','wave','filter','effect','resonance','feedback','wet','volume','attack','decay','sustain','release','octave','consent','arp','arp-bpm','arp-division','arp-direction','arp-octaves','arp-gate','loop-play','loop-stop','loop-fx','loop-volume','loop-only','loop-status','overdub','undo','latch'])fields[name]=el(values[name]);
+  const values={'crusher-bits':'8','crusher-rate':'4','crusher-mix':'100',mode:'synth','manual-key':'0:major',wave:'sine',filter:'lowpass',effect:'none',resonance:'.7',feedback:'25',wet:'45',volume:'30',attack:'.04',decay:'.18',sustain:'65',release:'.3',octave:'3','arp-bpm':'120','arp-division':'8','arp-direction':'up','arp-octaves':'2','arp-gate':'75','loop-volume':'100'};
+  const fields={};for(const name of ['crusher-toggle','crusher-bits','crusher-rate','crusher-mix','crusher-bits-value','crusher-rate-value','crusher-mix-value','crusher-status','manual-key','mode','enable','stop','follow','surface','cursor','pitch','key','status','audio','record','record-stop','download','timer','wave','filter','effect','resonance','feedback','wet','volume','attack','decay','sustain','release','octave','consent','arp','arp-bpm','arp-division','arp-direction','arp-octaves','arp-gate','loop-play','loop-stop','loop-fx','loop-volume','loop-only','loop-status','overdub','undo','latch'])fields[name]=el(values[name]);
   Object.assign(fields.audio,{play:async()=>{},pause(){},setSinkId:async()=>{}});
   const root={dataset:{},querySelector:s=>fields[s.slice(10,-1)]};
   let acquisitions=0,releases=0,shown;
@@ -93,7 +93,7 @@ test('pad UI enables synth without input permission; tab key-follow is input onl
   const input={mode:'tab',async acquire(){acquisitions++;return {mode:'tab',stream:{},analyser:sourceAnalyser,context:{sampleRate:48000}};},release(){releases++;}};
   function Context(){return Object.assign(h.context,{async close(){this.state='closed';},audioWorklet:{async addModule(){}},async decodeAudioData(){return {length:48000,duration:1};}});}
   class Worklet{
-    constructor(c,n,o){this.options=o;this.port={postMessage:()=>this.port.onmessage({data:{type:'done'}}),close(){}};}
+    constructor(c,n,o){this.name=n;this.options=o;this.port={postMessage:()=>this.port.onmessage({data:{type:'done'}}),close(){}};this.parameters=new Map(['bits','reduction'].map(k=>[k,{value:0,setValueAtTime(v){this.value=v;}}]));}
     connect(){}disconnect(){}
   }
   const env={AudioContext:Context,AudioWorkletNode:Worklet,location:{href:'http://localhost/audio-toys/'},setTimeout,clearTimeout,setInterval,clearInterval,AudioToysAnalysis:require('../assets/audio-toys-analysis.js'),performance:{now:()=>0},requestAnimationFrame:()=>1,cancelAnimationFrame(){},addEventListener(){}};
@@ -101,6 +101,15 @@ test('pad UI enables synth without input permission; tab key-follow is input onl
   await pad.start();
   assert.equal(acquisitions,0);assert.equal(pad.active,true);assert.equal(root.dataset.padActive,'true');
   assert.equal(shown.analyser,pad.graph.analyser);
+  assert.equal(fields['crusher-toggle'].disabled,false);
+  await fields['crusher-toggle'].events.click();
+  assert.equal(root.dataset.crusherActive,'true');assert.equal(pad.graph.crusherWet.gain.value,1);
+  fields['crusher-mix'].value='25';fields['crusher-mix'].events.input();
+  assert.equal(pad.graph.crusherWet.gain.value,.25);assert.equal(pad.graph.crusherDry.gain.value,.75);
+  fields['crusher-bits'].value='4';fields['crusher-bits'].events.input();
+  assert.equal(pad.graph.crusherNode.parameters.get('bits').value,4);
+  await fields['crusher-toggle'].events.click();
+  assert.equal(root.dataset.crusherActive,'false');assert.equal(pad.graph.crusherDry.gain.value,1);
   pad.trigger();assert.equal(root.dataset.padPlaying,'true');assert.ok(pad.graph.voice);
   pad.releaseNote();assert.equal(root.dataset.padPlaying,'false');
   // The first click is momentary; the second click latches before release.
@@ -186,7 +195,7 @@ test('loop buffer is internal, repeats and can bypass pad volume or route throug
   const first=g.loopSource;assert.equal(first.buffer,buf);assert.equal(first.loop,true);
   assert.ok(h.edges.some(([a,b])=>a===first&&b===g.loopRack.input));
   assert.ok(h.edges.some(([a,b])=>a===g.loopRack.input&&b===g.loopRack.output));
-  assert.ok(h.edges.some(([a,b])=>a===g.loopRack.output&&b===g.limiter));
+  assert.ok(h.edges.some(([a,b])=>a===g.loopRack.output&&b===g.outputBus));
   g.setLoopControls(true,.75);
   assert.ok(h.edges.some(([a,b])=>a===g.loopRack.input&&b===g.loopRack.filter));
   assert.equal(g.loopRack.fxReturn.gain.value,1);assert.equal(g.loopRack.input.gain.value,.75);
@@ -238,4 +247,58 @@ test('all 24 manual keys are valid and malformed choices are ignored',()=>{
   const {manualKey}=require('../assets/kaoss-pad.js');
   for(const mode of ['major','minor'])for(let tonic=0;tonic<12;tonic++)assert.deepEqual([manualKey(tonic+':'+mode).tonic,manualKey(tonic+':'+mode).mode],[tonic,mode]);
   assert.equal(manualKey('12:major'),null);
+});
+
+test('bitcrusher graph is fail-open, processes both pad and loops before limiter, and blends wet/dry',async()=>{
+  const h=harness(),g=new PadGraph(h.context,'synth');
+  const edge=(a,b)=>h.edges.some(([from,to])=>from===a&&to===b);
+  assert.ok(edge(g.master,g.outputBus)&&edge(g.loopRack.output,g.outputBus));
+  assert.ok(edge(g.outputBus,g.crusherDry)&&edge(g.crusherDry,g.limiter));
+  assert.equal(g.crusherDry.gain.value,1);assert.equal(g.crusherWet.gain.value,0);
+  await assert.rejects(g.prepareCrusher({},'bitcrusher-worklet.js'),/AudioWorklet/);
+  assert.equal(g.crusherDry.gain.value,1);
+  let loads=0,errors=0;
+  h.context.audioWorklet={async addModule(url){loads++;assert.equal(url,'bitcrusher-worklet.js');}};
+  class Crusher{
+    constructor(context,name,options){assert.equal(name,'heketrocera-bitcrusher');assert.deepEqual(options.outputChannelCount,[2]);
+      this.parameters=new Map(['bits','reduction'].map(k=>[k,{value:0,setValueAtTime(v){this.value=v;}}]));
+      this.port={close(){}};}
+    connect(to){h.edges.push([this,to]);}disconnect(){}
+  }
+  const node=await g.prepareCrusher({AudioWorkletNode:Crusher},'bitcrusher-worklet.js',()=>errors++);
+  assert.equal(loads,1);assert.ok(edge(g.outputBus,node)&&edge(node,g.crusherWet)&&edge(g.crusherWet,g.limiter));
+  assert.equal(g.crusherDry.gain.value,1);
+  g.setCrusher(true,{bits:3,reduction:8,mix:.6});
+  assert.equal(node.parameters.get('bits').value,3);assert.equal(node.parameters.get('reduction').value,8);
+  assert.equal(g.crusherWet.gain.value,.6);assert.equal(g.crusherDry.gain.value,.4);
+  assert.ok(edge(g.limiter,g.analyser)&&edge(g.analyser,g.destination));
+  node.onprocessorerror();assert.equal(errors,1);assert.equal(g.crusherNode,null);
+  assert.equal(g.crusherWet.gain.value,0);assert.equal(g.crusherDry.gain.value,1);
+  g.dispose();assert.deepEqual(h.captured,[]);
+});
+test('bitcrusher sample-hold preserves stereo, quantises and handles silence in the worklet',()=>{
+  let Processor;
+  vm.runInNewContext(fs.readFileSync(require.resolve('../assets/bitcrusher-worklet.js'),'utf8'),{
+    AudioWorkletProcessor:class{},registerProcessor(n,p){assert.equal(n,'heketrocera-bitcrusher');Processor=p;},Float32Array,Math
+  });
+  const p=new Processor(),out=Array.from({length:2},()=>new Float32Array(4));
+  const parameters={bits:Float32Array.of(3),reduction:Float32Array.of(2)};
+  assert.equal(p.process([[Float32Array.of(.28,.8,-.62,0),Float32Array.of(-.28,-.8,.62,0)]],[out],parameters),true);
+  assert.deepEqual(Array.from(out[0]),[.25,.25,-.5,-.5]);assert.deepEqual(Array.from(out[1]),[-.25,-.25,.5,.5]);
+  p.process([[]],[out],parameters);assert.deepEqual(Array.from(out[0]),[0,0,0,0]);assert.deepEqual(Array.from(out[1]),[0,0,0,0]);
+  // Hold crosses render-quantum boundaries, and a rate change resets it.
+  parameters.reduction=Float32Array.of(3);
+  p.process([[Float32Array.of(.4,0,0,-.4),Float32Array.of(-.4,0,0,.4)]],[out],parameters);
+  assert.deepEqual(Array.from(out[0]),[.5,.5,.5,-.5]);
+  p.process([[Float32Array.of(.4,.4,.4,.4),Float32Array.of(-.4,-.4,-.4,-.4)]],[out],parameters);
+  assert.deepEqual(Array.from(out[0]),[-.5,-.5,.5,.5]);
+  parameters.reduction=Float32Array.of(1);
+  p.process([[Float32Array.of(.3,-.3,0,.7),Float32Array.of(-.3,.3,0,-.7)]],[out],parameters);
+  assert.deepEqual(Array.from(out[0]),[.25,-.25,0,.75]);
+});
+test('shutdown while the bitcrusher worklet loads does not reconnect disposed audio',async()=>{
+  const h=harness(),g=new PadGraph(h.context,'synth');let unlock,constructed=0;
+  h.context.audioWorklet={addModule(){return new Promise(resolve=>unlock=resolve);}};
+  const pending=g.prepareCrusher({AudioWorkletNode:class{constructor(){constructed++;}}},'worklet.js');
+  g.dispose();unlock();assert.equal(await pending,null);assert.equal(constructed,0);
 });

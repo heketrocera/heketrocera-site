@@ -12,7 +12,7 @@
   "use strict";
   const ZONES=["top","left","middle","right","bottom"];
   const LABELS={top:"Top · full width",left:"Left",middle:"Middle",right:"Right · wide",bottom:"Bottom · full width"};
-  const DEFAULT={top:["key"],left:["scope"],middle:["performance"],right:["controls","recorder"],bottom:["spectrum"]};
+  const DEFAULT={top:["key"],left:["scope"],middle:["performance"],right:["controls","crusher","recorder"],bottom:["spectrum"]};
   const IDS=ZONES.flatMap(zone=>DEFAULT[zone]);
   const STORAGE="heketrocera.audio-workspace.layout.v1";
   const FREE_STORAGE="heketrocera.audio-workspace.free.v1";

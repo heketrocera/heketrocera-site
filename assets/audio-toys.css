@@ -650,3 +650,40 @@
   .spectrum-toolbar .key-signal-label{flex-basis:100%}
   .spectrum-toolbar select{width:100%}
 }
+
+/* The readout must not push adjacent panels down when a pitch name,
+   frequency, cents measurement or Camelot estimate changes. */
+[data-key-instrument] .instrument-side .instrument-readout{
+  box-sizing:border-box;block-size:11rem;display:flex;flex-direction:column;
+  min-block-size:11rem;max-block-size:11rem;
+}
+[data-key-instrument] .instrument-readout [data-key-value]{
+  flex:0 0 3rem;font-size:2.3rem;line-height:1.15;white-space:nowrap
+}
+[data-key-instrument] .instrument-readout [data-key-detail]{
+  flex:1 1 auto;min-height:0;overflow:auto;overflow-wrap:anywhere;
+  margin-top:.35rem;scrollbar-width:thin;
+}
+
+/* Separate amber bitcrusher rack, feeding the Stridulator's master output. */
+.crusher-module{width:100%;max-width:27.5rem;align-self:start}
+.crusher-toolbar{justify-content:flex-start}
+.crusher-controls{display:grid;gap:.55rem}
+.crusher-controls .instrument-readout{
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;
+  gap:.3rem .5rem
+}
+.crusher-controls output{
+  margin:0;color:var(--instrument-amber);font:300 1rem/1.2 var(--instrument-type);
+  white-space:nowrap;text-align:right
+}
+.crusher-controls input[type="range"]{
+  grid-column:1/-1;box-sizing:border-box;width:100%;min-width:0;
+  accent-color:var(--instrument-bright);margin:.15rem 0
+}
+.kaoss-instrument[data-crusher-active="true"] [data-pad-crusher-toggle]{
+  color:#ffdfa1;border-color:#ffc456;background:#3b250c;text-shadow:0 0 .45rem #ff9d36
+}
+.kaoss-instrument[data-crusher-active="true"] [data-pad-crusher-status]::before{
+  background:#ffc05a;box-shadow:0 0 .4rem #ff9d36a0
+}

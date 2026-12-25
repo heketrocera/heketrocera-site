@@ -287,6 +287,32 @@
               </div>
             </div>
           </section>
+          <section class="audio-instrument audio-module crusher-module" data-audio-module="crusher" aria-labelledby="crusher-title">
+            <h2 id="crusher-title">Bitcrusher</h2>
+            <div class="instrument-frame">
+              <div class="instrument-toolbar crusher-toolbar">
+                <button type="button" data-pad-crusher-toggle aria-pressed="false" disabled>Enable crusher</button>
+              </div>
+              <div class="crusher-controls">
+                <label class="instrument-readout">
+                  <span class="instrument-label">Bit depth</span>
+                  <output data-pad-crusher-bits-value>8 bit</output>
+                  <input type="range" data-pad-crusher-bits min="2" max="16" step="1" value="8" aria-label="Bit depth">
+                </label>
+                <label class="instrument-readout">
+                  <span class="instrument-label">Sample rate reduction</span>
+                  <output data-pad-crusher-rate-value>÷4</output>
+                  <input type="range" data-pad-crusher-rate min="1" max="64" step="1" value="4" aria-label="Sample rate reduction factor">
+                </label>
+                <label class="instrument-readout">
+                  <span class="instrument-label">Wet / dry mix</span>
+                  <output data-pad-crusher-mix-value>100%</output>
+                  <input type="range" data-pad-crusher-mix min="0" max="100" value="100" aria-label="Bitcrusher wet mix">
+                </label>
+              </div>
+              <p class="instrument-status" data-pad-crusher-status role="status">Enable the Stridulator first.</p>
+            </div>
+          </section>
           <section class="audio-instrument audio-module kaoss-recorder-module" data-audio-module="recorder" aria-labelledby="kaoss-recorder-title">
             <h2 id="kaoss-recorder-title">Session &amp; loops</h2>
             <div class="instrument-frame">

@@ -63,7 +63,7 @@
     else {param.cancelScheduledValues(now);param.setValueAtTime(param.value,now);}
     param.linearRampToValueAtTime(v,now+Math.max(.005,seconds));
   }
-  function makeLoopRack(make,context,limiter,lfo){
+  function makeLoopRack(make,context,outputBus,lfo){
     const rack={filter:make("createBiquadFilter"),dry:make("createGain"),wet:make("createGain"),
       delay:make("createDelay",2),feedback:make("createGain"),depth:make("createGain"),mix:make("createGain")};
     rack.input=make("createGain");rack.output=make("createGain");rack.fxReturn=make("createGain");
@@ -75,7 +75,7 @@
     rack.filter.connect(rack.delay);rack.delay.connect(rack.wet);rack.wet.connect(rack.mix);
     rack.delay.connect(rack.feedback);rack.feedback.connect(rack.delay);
     lfo.connect(rack.depth);rack.depth.connect(rack.delay.delayTime);
-    rack.mix.connect(rack.fxReturn);rack.fxReturn.connect(rack.output);rack.input.connect(rack.output);rack.output.connect(limiter);
+    rack.mix.connect(rack.fxReturn);rack.fxReturn.connect(rack.output);rack.input.connect(rack.output);rack.output.connect(outputBus);
     rack.process=false;return rack;
   }
   function setRack(rack,s,frequency,amount,c){
@@ -102,6 +102,11 @@
       this.delay=make("createDelay",2);this.feedback=make("createGain");
       this.lfo=make("createOscillator");this.depth=make("createGain");
       this.mix=make("createGain");this.master=make("createGain");
+      this.outputBus=make("createGain");
+      this.crusherDry=make("createGain");this.crusherWet=make("createGain");
+      this.crusherDry.gain.value=1;this.crusherWet.gain.value=0;
+      this.crusherNode=null;this.crusherLoading=null;this.disposed=false;
+      this.outputBus.connect(this.crusherDry);
       this.limiter=make("createDynamicsCompressor");
       this.analyser=make("createAnalyser");this.analyser.fftSize=Math.min(32768,Math.max(8192,2**Math.ceil(Math.log2(context.sampleRate*.15))));
       this.destination=make("createMediaStreamDestination");
@@ -110,7 +115,8 @@
       this.filter.connect(this.delay);this.delay.connect(this.wet);this.wet.connect(this.mix);
       this.delay.connect(this.feedback);this.feedback.connect(this.delay);
       this.lfo.connect(this.depth);this.depth.connect(this.delay.delayTime);
-      this.mix.connect(this.master);this.master.connect(this.limiter);
+      this.mix.connect(this.master);this.master.connect(this.outputBus);
+      this.crusherDry.connect(this.limiter);this.crusherWet.connect(this.limiter);
       this.limiter.connect(this.analyser);this.analyser.connect(this.destination);
       this.master.gain.value=0;this.wet.gain.value=0;this.feedback.gain.value=0;
       this.depth.gain.value=0;this.dry.gain.value=1;this.delay.delayTime.value=.18;
@@ -125,7 +131,7 @@
         this.mic.connect(this.micGate);this.micGate.connect(this.bus);
       }
       this.voice=null;this.voices=new Set();this.arpVoices=new Set();
-      this.loopRack=makeLoopRack(make,context,this.limiter,this.lfo);this.loopSource=null;
+      this.loopRack=makeLoopRack(make,context,this.outputBus,this.lfo);this.loopSource=null;
     }
     settings(s,x,y,loopOnly=false){
       const c=this.context;
@@ -134,6 +140,51 @@
       setRack(this.loopRack,s,loopOnly?cutoff(y):frequency,loopOnly?x:amount,c);
       smooth(this.lfo.frequency,rate,c);smooth(this.master.gain,clamp(s.volume,0,.6),c);
 
+    }
+    async prepareCrusher(env,url,onError){
+      if(this.crusherNode)return this.crusherNode;
+      if(this.disposed)return null;
+      if(!this.context.audioWorklet||!env.AudioWorkletNode)
+        throw Error("Bitcrusher requires AudioWorklet on HTTPS or localhost.");
+      if(this.crusherLoading)return this.crusherLoading;
+      // Leave the dry path connected while the processor loads. A failure
+      // must not interrupt the synth, recorder, or loop playback.
+      this.crusherLoading=(async()=>{
+        await this.context.audioWorklet.addModule(url);
+        if(this.disposed)return null;
+        const node=new env.AudioWorkletNode(this.context,"heketrocera-bitcrusher",{
+          numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[2],
+          channelCount:2,channelCountMode:"explicit"
+        });
+        this.crusherNode=node;
+        this.outputBus.connect(node);node.connect(this.crusherWet);
+        this.nodes.push(node);
+        node.onprocessorerror=()=>{
+          if(this.disposed)return;
+          this.setCrusher(false,{});
+          try{this.outputBus.disconnect(node);node.disconnect();node.port.close();}catch{}
+          this.crusherNode=null;
+          this.nodes=this.nodes.filter(n=>n!==node);
+          onError?.();
+        };
+        return node;
+      })();
+      try{return await this.crusherLoading;}finally{this.crusherLoading=null;}
+    }
+    setCrusher(enabled,{bits=8,reduction=4,mix=1}={}){
+      const c=this.context;
+      if(this.disposed||c.state==="closed")return;
+      const node=this.crusherNode,wet=enabled&&node?clamp(mix,0,1):0;
+      const params={node,wet,bits:clamp(Math.round(bits),2,16),reduction:clamp(Math.round(reduction),1,64)};
+      const previous=this.crusherParams;
+      if(previous&&Object.keys(params).every(k=>previous[k]===params[k]))return;
+      this.crusherParams=params;
+      if(node){
+        node.parameters.get("bits")?.setValueAtTime(params.bits,c.currentTime);
+        node.parameters.get("reduction")?.setValueAtTime(params.reduction,c.currentTime);
+      }
+      // Linear wet/dry blend keeps levels predictable; ramp transitions.
+      smooth(this.crusherDry.gain,1-wet,c,.012);smooth(this.crusherWet.gain,wet,c,.012);
     }
     setLoopControls(process,volume){
       const rack=this.loopRack;
@@ -232,6 +283,8 @@
       const r=Math.max(.02,s.release);ramp(v.env.gain,0,c,r);v.osc.stop(c.currentTime+r+.02);
     }
     dispose(){
+      this.disposed=true;
+      if(this.crusherNode){this.crusherNode.onprocessorerror=null;try{this.crusherNode.port.close();}catch{}}
       this.stopArp();this.stopLoop();
       for(const v of this.voices){try{v.osc.stop();}catch{}try{v.osc.disconnect();v.env.disconnect();}catch{}}
       try{this.lfo.stop();}catch{}
@@ -287,6 +340,12 @@
       const get=name=>root.querySelector("[data-pad-"+name+"]");
       for(const name of ["mode","enable","stop","follow","surface","cursor","pitch","key","status","audio","record","record-stop","download","timer","wave","filter","effect","resonance","feedback","wet","volume","attack","decay","sustain","release","octave","consent","arp","arp-bpm","arp-division","arp-direction","arp-octaves","arp-gate","loop-play","loop-stop","loop-fx","loop-volume","loop-only","loop-status","overdub","undo","latch"])this[name]=get(name);
       this.graph=null;this.context=null;this.followSession=null;this.following=false;this.micHeld=false;
+      this.crusherToggle=get("crusher-toggle");
+      this.crusherBits=get("crusher-bits");this.crusherRate=get("crusher-rate");this.crusherMix=get("crusher-mix");
+      this.crusherBitsValue=get("crusher-bits-value");this.crusherRateValue=get("crusher-rate-value");this.crusherMixValue=get("crusher-mix-value");
+      this.crusherStatus=get("crusher-status");this.crusherEnabled=false;this.crusherPending=false;this.crusherError="";
+      this.crusherToggle?.addEventListener("click",()=>this.toggleCrusher());
+      for(const control of [this.crusherBits,this.crusherRate,this.crusherMix])control?.addEventListener("input",()=>this.updateCrusher());
       this.manualKeySelect=get("manual-key");this.manualKey=manualKey(this.manualKeySelect?.value);
       this.keyValue=this.manualKey;this.history=[];this.candidate=null;this.matches=0;this.keyTime=0;
       this.x=.5;this.y=.55;this.active=false;this.pointer=null;this.generation=0;this.followToken=0;this.blob=null;this.previousBlob=null;this.takeDuration=0;this.previousDuration=0;this.stopping=false;this.loopPlaying=false;this.loopBusy=false;this.recordPreparing=false;this.held=false;this.latched=false;this.lastTap=null;this.gesture=null;this.lastDoubleAt=-Infinity;
@@ -424,6 +483,45 @@
       this.held=false;this.latched=false;this.arpeggiator?.stop();this.graph?.release(this.settings());
       this.root.dataset.padPlaying="false";this.updateLatch();
     }
+    crusherSettings(){
+      return {bits:clamp(Number(this.crusherBits?.value)||8,2,16),
+        reduction:clamp(Number(this.crusherRate?.value)||4,1,64),
+        mix:clamp(Number(this.crusherMix?.value??100)/100,0,1)};
+    }
+    updateCrusher(){
+      if(!this.crusherToggle)return;
+      const s=this.crusherSettings(),ready=this.active&&!this.stopping&&Boolean(this.graph);
+      this.crusherBitsValue.textContent=s.bits+" bit";
+      const hz=this.context?.sampleRate;
+      this.crusherRateValue.textContent="÷"+s.reduction+(hz?" · "+(hz/s.reduction/1000).toFixed(2)+" kHz":"");
+      this.crusherMixValue.textContent=Math.round(s.mix*100)+"%";
+      this.crusherToggle.disabled=!ready||this.crusherPending;
+      this.crusherToggle.setAttribute("aria-pressed",String(this.crusherEnabled));
+      this.crusherToggle.textContent=this.crusherPending?"Loading…":this.crusherEnabled?"Bypass":"Enable crusher";
+      this.root.dataset.crusherActive=String(this.crusherEnabled&&ready);
+      this.crusherStatus.textContent=this.crusherError||(!ready?"Enable the Stridulator first.":this.crusherPending?"Preparing processor…":this.crusherEnabled?"Crushing pad and loop output.":"Bypassed");
+      if(this.graph&&!this.crusherPending)this.graph.setCrusher(this.crusherEnabled&&ready,s);
+    }
+    async toggleCrusher(){
+      if(!this.active||!this.graph||this.stopping||this.crusherPending)return;
+      if(this.crusherEnabled){this.crusherEnabled=false;this.updateCrusher();return;}
+      const graph=this.graph,token=this.generation;
+      this.crusherPending=true;this.crusherError="";this.updateCrusher();
+      try{
+        const url=new URL("../assets/bitcrusher-worklet.js",this.env.location.href).href;
+        const node=await graph.prepareCrusher(this.env,url,()=>{
+          if(this.graph!==graph)return;
+          this.crusherEnabled=false;this.crusherError="Processor error · dry output restored.";
+          this.updateCrusher();
+        });
+        if(token!==this.generation||graph!==this.graph||!node)return;
+        this.crusherEnabled=true;
+      }catch(error){
+        if(token===this.generation){this.crusherEnabled=false;this.crusherError=error.message||"Bitcrusher unavailable · dry output restored.";}
+      }finally{
+        if(token===this.generation){this.crusherPending=false;this.updateCrusher();}
+      }
+    }
     updateUI(){
       const mic=this.mode.value==="microphone",busy=Boolean(this.context)||this.starting||this.stopping;
       this.root.dataset.padMode=mic?"microphone":"synth";this.root.dataset.padActive=String(this.active);
@@ -446,7 +544,7 @@
       this["loop-status"].textContent=this.blob?(this.loopPlaying?"Loop playing · ":"Saved take · ")+formatTime(this.takeDuration):"No recorded take";
       this.root.dataset.loopPlaying=String(this.loopPlaying);
       for(const name of ["arp-bpm","arp-division","arp-direction","arp-octaves","arp-gate"])this[name].disabled=mic||!this.arp.checked;
-      this.arp.disabled=mic;this.updateLatch();
+      this.arp.disabled=mic;this.updateLatch();this.updateCrusher();
     }
     async start(){
       if(this.starting||this.active||this.stopping)return;
@@ -490,7 +588,7 @@
         if(id===null)throw Error("Output disconnected");
         await this.audio.setSinkId(id);
         if(token===this.generation&&this.active)this.audio.muted=false;
-      }catch{if(token===this.generation){this.active=false;this.releaseNote();this.status.textContent="Output unavailable. Choose an output, then enable sound.";this.updateUI();}}
+      }catch{if(token===this.generation){this.active=false;this.crusherEnabled=false;this.releaseNote();this.status.textContent="Output unavailable. Choose an output, then enable sound.";this.updateUI();}}
     }
     async startFollow(){
       if(this.following||this.mode.value!=="synth"||this.stopping)return;
@@ -619,7 +717,7 @@
     }
     async shutdown(release=true){
       if(this.stopping)return;
-      this.stopping=true;++this.generation;this.active=false;this.starting=false;this.audio.muted=true;this.releaseNote();this.updateUI();
+      this.stopping=true;++this.generation;this.active=false;this.starting=false;this.crusherEnabled=false;this.crusherPending=false;this.crusherError="";this.audio.muted=true;this.releaseNote();this.updateUI();
       this.stopFollow(release&&!this.micHeld);if(release)this.input.release(this);this.micHeld=false;
       await this.stopRecording(this.recordMode!=="overdub");
       this.recordPreparing=false;this.recordMode=null;this.loopBusy=false;this.stopLoop();this.loopBuffer=null;this.arpeggiator=null;
