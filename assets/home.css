@@ -171,15 +171,28 @@
   }
 
   .home-about-intro {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+    column-gap: .65rem;
+  }
+
+  .home-about-intro h1 {
+    grid-column: 1;
+    grid-row: 2;
+    align-self: start;
   }
 
   .home-about-intro p {
-    grid-column: 1 / -1;
+    grid-column: 2;
+    grid-row: 2;
+    min-width: 0;
   }
 
   .home-portrait {
+    grid-column: 1 / -1;
+    grid-row: 1;
     max-width: 8rem;
+    justify-self: start;
   }
 
   .home-about-moth {
