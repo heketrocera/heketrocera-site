@@ -666,6 +666,7 @@
 .adventure-continuation--restart {
   max-width: 34rem;
   margin-inline: auto;
+  padding-bottom: clamp(1.5rem, 4vw, 3rem);
   background: transparent;
 }
 
