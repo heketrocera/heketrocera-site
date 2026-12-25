@@ -125,6 +125,11 @@
   text-shadow: 0 0 .35rem #ffb32655, 0 0 .9rem #ff861b44;
   overflow-wrap: anywhere;
 }
+/* Use the decorative instrument face for the large note/key value only. */
+[data-key-instrument] .instrument-readout output {
+  font-family: "WF Fafner", Georgia, serif;
+  font-weight: 400;
+}
 .instrument-readout p, .instrument-description {
   color: var(--instrument-muted);
   font: 1rem/1.5 var(--instrument-copy);

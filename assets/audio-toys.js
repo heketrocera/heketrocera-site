@@ -195,9 +195,10 @@
       }
       this.resize();
       if (document.fonts?.load) {
-        document.fonts.load('300 16px "Copperplate Light"')
-          .then(() => { if (!this.running) this.render(); })
-          .catch(() => { /* The serif fallback remains legible. */ });
+        Promise.allSettled([
+          document.fonts.load('300 16px "Copperplate Light"'),
+          document.fonts.load('400 16px "WF Fafner"')
+        ]).then(() => { if (!this.running) this.render(); });
       }
     }
 
@@ -283,10 +284,10 @@
     }
   }
 
-  function text(ctx, textValue, x, y, size, colour = "#ffd563", weight = "300") {
+  function text(ctx, textValue, x, y, size, colour = "#ffd563", weight = "300", family = '"Copperplate Light", Copperplate, Georgia, serif') {
     ctx.save();
     ctx.fillStyle = colour;
-    ctx.font = `${weight} ${size}px "Copperplate Light", Copperplate, Georgia, serif`;
+    ctx.font = `${weight} ${size}px ${family}`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText(textValue, x, y);
@@ -552,7 +553,9 @@
         }
       }
       const centre = active?.code || tone?.label || "—";
-      text(ctx, centre, x, y - size * 0.015, Math.max(20, size * 0.084), active ? "#ffe3a0" : tone ? COLOURS[tone.pitchClass] : "#8d7343");
+      text(ctx, centre, x, y - size * 0.015, Math.max(20, size * 0.084),
+        active ? "#ffe3a0" : tone ? COLOURS[tone.pitchClass] : "#8d7343",
+        "400", '"WF Fafner", Georgia, serif');
       text(ctx, active?.name || (tone ? "PROMINENT TONE" : "KEY ESTIMATE"), x, y + size * 0.069,
         Math.max(8, size * 0.026), "#c8aa6a");
     }
