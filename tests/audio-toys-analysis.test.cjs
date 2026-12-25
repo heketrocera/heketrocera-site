@@ -97,3 +97,19 @@ test('maximum oscilloscope history supports 1,000,000 milliseconds without raw a
   assert.equal(c.elapsedMs,1000000);
   assert.equal(c.minimum[500],Infinity);
 });
+
+test('log spectrum spans 20 Hz to 20 kHz, excludes DC and reports a peak bin',()=>{
+  const {spectrumBands}=require('../assets/audio-toys-analysis.js');
+  const data=new Float32Array(4096).fill(-Infinity),rate=48000,size=8192;
+  data[0]=0;
+  const bass=Math.round(80*size/rate),mid=Math.round(1000*size/rate),treble=Math.round(12000*size/rate);
+  data[bass]=-23;data[mid]=-9;data[treble]=-30;
+  const result=spectrumBands(data,rate,size,96);
+  assert.equal(result.levels.length,96);assert.equal(result.minHz,20);assert.equal(result.maxHz,20000);
+  assert.ok(Math.abs(result.peak.frequency-1000)<rate/size);assert.equal(result.peak.level,-9);
+  assert.ok(result.levels.some(v=>v===-23));assert.ok(result.levels.some(v=>v===-30));
+  assert.ok(result.levels.indexOf(-23)<result.levels.indexOf(-9));
+  assert.ok(result.levels.indexOf(-9)<result.levels.indexOf(-30));
+  assert.equal(spectrumBands(new Float32Array(4096).fill(-Infinity),rate,size).peak,null);
+  assert.equal(spectrumBands(data,32000,size).maxHz,16000);
+});

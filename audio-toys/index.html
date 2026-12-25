@@ -321,7 +321,46 @@
           </section>
         </div>
       </div>
-      <div class="audio-dock dock-wide" data-dock-zone="bottom" aria-label="Bottom full-width dock"></div>
+      <div class="audio-dock dock-wide" data-dock-zone="bottom" aria-label="Bottom full-width dock">
+        <section class="audio-instrument audio-module spectrum-module" data-audio-module="spectrum" data-spectrum-instrument data-state="idle" aria-labelledby="spectrum-title">
+          <h2 id="spectrum-title">Spectral Gain Visualiser</h2>
+          <div class="instrument-frame">
+            <div class="instrument-toolbar spectrum-toolbar">
+              <button type="button" class="instrument-listen" data-listen aria-pressed="false">Begin Listening</button>
+              <label class="key-signal-label">Signal
+                <select data-spectrum-source aria-label="Spectral visualiser signal">
+                  <option value="input">Browser / microphone</option>
+                  <option value="pad" disabled>Stridulator output</option>
+                  <option value="monitor" disabled>Live monitor output</option>
+                </select>
+              </label>
+              <label class="key-signal-label">Level range
+                <select data-spectrum-range aria-label="Spectrum display level range">
+                  <option value="60">−60 to 0 dBFS</option>
+                  <option value="100" selected>−100 to 0 dBFS</option>
+                  <option value="120">−120 to 0 dBFS</option>
+                </select>
+              </label>
+              <div class="spectrum-peak-tools">
+                <button type="button" data-spectrum-hold aria-pressed="false" title="Hold the highest observed level in each frequency band">Peak hold off</button>
+                <button type="button" data-spectrum-clear disabled title="Clear held peaks">Clear peaks</button>
+              </div>
+            </div>
+            <div class="instrument-screen spectrum-screen">
+              <canvas width="1200" height="480" role="img" aria-label="Live frequency spectrum in dBFS on a logarithmic frequency scale">Live spectrum from low to high frequencies.</canvas>
+            </div>
+            <div class="spectrum-readouts">
+              <div class="instrument-readout">
+                <span class="instrument-label">Strongest frequency</span><output data-spectrum-frequency>—</output>
+              </div>
+              <div class="instrument-readout">
+                <span class="instrument-label">Peak spectral level</span><output data-spectrum-level>—</output>
+              </div>
+            </div>
+            <p class="instrument-status" data-instrument-status role="status">Input off</p>
+          </div>
+        </section>
+      </div>
       <div class="audio-free-board" data-free-board aria-label="Free-position instrument workspace" hidden></div>
       <audio data-pad-audio playsinline hidden></audio>
     </div>

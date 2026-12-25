@@ -12,7 +12,7 @@
   "use strict";
   const ZONES=["top","left","middle","right","bottom"];
   const LABELS={top:"Top · full width",left:"Left",middle:"Middle",right:"Right · wide",bottom:"Bottom · full width"};
-  const DEFAULT={top:["key"],left:["scope"],middle:["performance"],right:["controls","recorder"],bottom:[]};
+  const DEFAULT={top:["key"],left:["scope"],middle:["performance"],right:["controls","recorder"],bottom:["spectrum"]};
   const IDS=ZONES.flatMap(zone=>DEFAULT[zone]);
   const STORAGE="heketrocera.audio-workspace.layout.v1";
   const FREE_STORAGE="heketrocera.audio-workspace.free.v1";
@@ -213,7 +213,8 @@
     }
     enterFree(){
       if(!this.board)return;
-      if(IDS.some(id=>!this.freePositions[id]))this.freePositions={...this.measureDocked(),...this.freePositions};
+      const existing=Object.keys(this.freePositions),missing=IDS.filter(id=>!this.freePositions[id]);
+      if(missing.length)this.freePositions={...this.measureDocked(),...this.freePositions};
       this.clearDrag();this.freeActive=true;this.root.dataset.layoutMode="free";this.board.hidden=false;
       // Migrate old fractional coordinates using the current board, once.
       for(const id of IDS){
@@ -223,9 +224,21 @@
           this.freePositions[id]=fixedPlace(p,this.boardWidth(),b.left,b.top,b.width,id);
         }
       }
-      this.saveFree();
       for(const panel of this.panels.values())this.moveNode(this.board,panel);
       this.applyFree();
+      // Adding an instrument to an existing saved workspace should never
+      // cover a user's arranged windows. Start new modules below them.
+      if(existing.length&&missing.length){
+        let bottom=Math.max(...existing.map(id=>this.freePositions[id].y+(this.panels.get(id)?.offsetHeight||0)))+20;
+        for(const id of missing){
+          const p=this.freePositions[id],b=freeBounds(p,this.boardWidth());
+          this.freePositions[id]=fixedPlace(p,this.boardWidth(),b.left,bottom,b.width,id);
+          this.applyFreePanel(id);
+          bottom=this.freePositions[id].y+(this.panels.get(id)?.offsetHeight||0)+20;
+        }
+        this.updateBoardHeight();
+      }
+      this.saveFree();
     }
     exitFree(){
       this.finishFreeGesture();this.freeActive=false;this.root.dataset.layoutMode="docked";

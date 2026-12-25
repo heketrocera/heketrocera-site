@@ -6,18 +6,18 @@ test('empty, corrupt and stale layouts recover all windows in valid docks exactl
   const current=normaliseLayout({top:['controls','controls','unknown'],right:['key'],left:'bad'});
   assert.deepEqual(current.top,['controls']);assert.deepEqual(current.right,['key','recorder']);
   assert.deepEqual(current.left,['scope']);assert.deepEqual(current.middle,['performance']);
-  assert.equal(Object.values(current).flat().length,5);
+  assert.equal(Object.values(current).flat().length,6);
 });
 test('moving panes between docks, full-width dock and reordering preserve all modules',()=>{
   let layout=movePanel(DEFAULT,'controls','bottom');
-  assert.deepEqual(layout.bottom,['controls']);assert.deepEqual(layout.right,['recorder']);
+  assert.deepEqual(layout.bottom,['spectrum','controls']);assert.deepEqual(layout.right,['recorder']);
   layout=movePanel(layout,'scope','bottom','controls');
-  assert.deepEqual(layout.bottom,['scope','controls']);
+  assert.deepEqual(layout.bottom,['spectrum','scope','controls']);
   layout=shiftPanel(layout,'controls',-1);
-  assert.deepEqual(layout.bottom,['controls','scope']);
-  assert.deepEqual(shiftPanel(layout,'controls',-1),layout);
+  assert.deepEqual(layout.bottom,['spectrum','controls','scope']);
+  assert.deepEqual(shiftPanel(layout,'spectrum',-1),layout);
   assert.deepEqual(movePanel(layout,'scope','bogus'),layout);
-  assert.deepEqual(DEFAULT.bottom,[]);
+  assert.deepEqual(DEFAULT.bottom,['spectrum']);
 });
 function harness(){
   // Minimal DOM model exercising the actual controller without a browser.
@@ -84,7 +84,7 @@ test('free drag moves existing panels, raises them, resizes and saves independen
   grip.events.pointerdown(event(310,230));
   grip.events.pointermove(event(110,510));
   grip.events.pointerup(event(110,510));
-  assert.equal(original.style.left,'100px');assert.equal(original.style.top,'500px');assert.equal(original.style.zIndex,'5');
+  assert.equal(original.style.left,'100px');assert.equal(original.style.top,'500px');assert.equal(original.style.zIndex,'6');
   assert.equal(original.audioState.held,true);assert.equal(board.style.height,'720px');
   resize.events.pointerdown(event(380,510));
   resize.events.pointermove(event(620,510));
@@ -144,4 +144,16 @@ test('old fractional windows migrate once to fixed pixels and the recorder stays
   assert.equal(w.freePositions.recorder.pixelWidth,440);
   const saved=JSON.parse(h.cache.get(FREE_STORAGE));
   assert.equal(saved.positions.recorder.pixelWidth,440);
+});
+
+test('adding the spectrum to an existing free layout preserves old coordinates and appends a new window below them',()=>{
+  const h=harness(),positions={};
+  for(const [index,id] of ['key','scope','performance','controls','recorder'].entries())
+    positions[id]={x:0,y:index*500,w:.3,z:index+1,pixelWidth:360,pixelLeft:0};
+  h.cache.set(FREE_STORAGE,JSON.stringify({mode:'free',positions}));
+  const w=new Workspace(h.root,{localStorage:h.localStorage,innerWidth:1500});
+  for(const id of Object.keys(positions))assert.deepEqual(w.freePositions[id],positions[id]);
+  assert.equal(w.panels.get('spectrum').parentElement,h.root.fields['[data-free-board]']);
+  assert.equal(w.freePositions.spectrum.y,2220);
+  assert.ok(parseInt(w.board.style.height,10)>2220);
 });

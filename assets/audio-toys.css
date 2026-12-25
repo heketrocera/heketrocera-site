@@ -626,3 +626,27 @@
 .kaoss-performance .instrument-toolbar [data-pad-latch]{
   min-height:1.65rem;padding:.2rem .42rem;font-size:.72rem;line-height:1.15
 }
+
+/* Spectral instrument: frequency columns, adjustable dB range and peak hold. */
+.dock-wide [data-audio-module="spectrum"]{max-width:68rem;width:100%;margin-inline:auto}
+.spectrum-screen{aspect-ratio:2.5/1;min-height:12rem}
+.spectrum-toolbar{align-items:end;justify-content:flex-start}
+.spectrum-toolbar .key-signal-label{flex:0 1 auto}
+.spectrum-peak-tools{display:flex;flex-wrap:wrap;gap:.35rem;max-width:100%}
+.spectrum-peak-tools button[aria-pressed="true"]{border-color:#af7e35;color:#ffdfa1;background:#34200a;text-shadow:0 0 .4rem #ffb32688}
+.spectrum-readouts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;margin-top:.7rem}
+.spectrum-readouts output{font:300 1.3rem/1.2 var(--instrument-type)}
+.dock-column .spectrum-screen{aspect-ratio:1.55/1}
+@container (max-width:32rem){
+  .audio-free-board .spectrum-screen{aspect-ratio:1.55/1}
+  .audio-free-board .spectrum-toolbar .key-signal-label{flex-basis:100%}
+  .audio-free-board .spectrum-toolbar select{width:100%}
+}
+@container (max-width:18rem){
+  .audio-free-board .spectrum-readouts{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:34rem){
+  .spectrum-screen{aspect-ratio:1.5/1}
+  .spectrum-toolbar .key-signal-label{flex-basis:100%}
+  .spectrum-toolbar select{width:100%}
+}

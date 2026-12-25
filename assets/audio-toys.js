@@ -4,7 +4,7 @@
   const A = window.AudioToysAnalysis;
   if (!A) return;
   const { NOTES, COLOURS, CAMELOT, clamp, rms, dbfs, estimatePitch,
-    spectrumChroma, estimateKey, selectCamelotTones, scopeWindow, ScopeHistory } = A;
+    spectrumChroma, estimateKey, selectCamelotTones, scopeWindow, ScopeHistory, spectrumBands } = A;
 
   // Both visualisers and the opt-in live monitor share one explicitly
   // selected audio input. Nothing is played unless the monitor is enabled;
@@ -304,21 +304,12 @@
     ctx.shadowBlur = 0;
   }
 
-  class KeyInstrument extends Instrument {
-    constructor(root, input) {
+  class SelectableInstrument extends Instrument {
+    constructor(root, input, selector) {
       super(root, input);
-      this.signal = root.querySelector("[data-key-source]");
+      this.signal = root.querySelector(selector);
       this.externalSources = {};
       this.signal?.addEventListener("change", () => this.selectSignal());
-      this.mode = "chromatic";
-      this.modeButtons = [...root.querySelectorAll("[data-key-mode]")];
-      this.value = root.querySelector("[data-key-value]");
-      this.detail = root.querySelector("[data-key-detail]");
-      this.modeNote = root.querySelector("[data-key-note]");
-      this.modeButtons.forEach(button => button.addEventListener("click", () => this.selectMode(button.dataset.keyMode)));
-      this.reset();
-      this.selectMode("chromatic");
-      this.initialize();
     }
 
     // Local analyser selection does not request capture or create audio routes.
@@ -382,6 +373,22 @@
     finish(state, message) {
       this.externalName = null;
       super.finish(state, message);
+    }
+
+  }
+
+  class KeyInstrument extends SelectableInstrument {
+    constructor(root, input) {
+      super(root, input, "[data-key-source]");
+      this.mode = "chromatic";
+      this.modeButtons = [...root.querySelectorAll("[data-key-mode]")];
+      this.value = root.querySelector("[data-key-value]");
+      this.detail = root.querySelector("[data-key-detail]");
+      this.modeNote = root.querySelector("[data-key-note]");
+      this.modeButtons.forEach(button => button.addEventListener("click", () => this.selectMode(button.dataset.keyMode)));
+      this.reset();
+      this.selectMode("chromatic");
+      this.initialize();
     }
 
     reset() {
@@ -628,6 +635,115 @@
     }
   }
 
+  class SpectrumInstrument extends SelectableInstrument {
+    constructor(root,input) {
+      super(root,input,"[data-spectrum-source]");
+      this.range=root.querySelector("[data-spectrum-range]");
+      this.hold=root.querySelector("[data-spectrum-hold]");
+      this.clear=root.querySelector("[data-spectrum-clear]");
+      this.frequency=root.querySelector("[data-spectrum-frequency]");
+      this.level=root.querySelector("[data-spectrum-level]");
+      this.holding=false;
+      this.range.addEventListener("change",()=>this.render());
+      this.hold.addEventListener("click",()=>{
+        this.holding=!this.holding;
+        this.hold.setAttribute("aria-pressed",String(this.holding));
+        this.hold.textContent=this.holding?"Peak hold on":"Peak hold off";
+        this.clear.disabled=!this.holding;
+        this.held.fill(-Infinity);this.render();
+      });
+      this.clear.addEventListener("click",()=>{this.held.fill(-Infinity);this.render();});
+      this.clear.disabled=true;
+      this.reset();this.initialize();
+    }
+
+    reset() {
+      this.bands=new Float32Array(96).fill(-Infinity);
+      this.held=new Float32Array(96).fill(-Infinity);
+      this.minHz=20;this.maxHz=20000;
+      this.lastAnalysis=-Infinity;this.lastReadout=-Infinity;
+      this.frequency.textContent="—";this.level.textContent="—";
+    }
+
+    analyse(time) {
+      if(time-this.lastAnalysis<40)return;
+      this.lastAnalysis=time;
+      const {analyser,context}=this.session;
+      analyser.getFloatFrequencyData(this.frequencyData);
+      const frame=spectrumBands(this.frequencyData,context.sampleRate,analyser.fftSize,this.bands.length);
+      this.bands=frame.levels;this.minHz=frame.minHz;this.maxHz=frame.maxHz;
+      if(this.holding)for(let i=0;i<this.held.length;i++)this.held[i]=Math.max(this.held[i],this.bands[i]);
+      if(time-this.lastReadout>=180){
+        this.lastReadout=time;
+        const peak=frame.peak;
+        this.frequency.textContent=peak&&peak.level>-120?this.formatHz(peak.frequency,true):"—";
+        this.level.textContent=peak&&peak.level>-120?Math.min(0,peak.level).toFixed(1)+" dBFS":"—";
+      }
+    }
+
+    formatHz(frequency,withUnit=false){
+      if(frequency>=1000)return Number((frequency/1000).toFixed(withUnit?2:1))+(withUnit?" kHz":"k");
+      return Math.round(frequency)+(withUnit?" Hz":"");
+    }
+
+    render() {
+      const {ctx,width:w,height:h}=this;
+      if(!ctx||w<60||h<50)return;
+      const left=w<300?34:46,right=12,top=15,bottom=26;
+      const width=w-left-right,height=h-top-bottom;
+      if(width<30||height<20)return;
+      const floor=-(Number(this.range.value)||100);
+      const maxHz=Math.max(this.minHz*1.01,this.maxHz);
+      const x=hz=>left+Math.log(hz/this.minHz)/Math.log(maxHz/this.minHz)*width;
+      const y=db=>top+clamp(-db/-floor,0,1)*height;
+      ctx.clearRect(0,0,w,h);
+      const background=ctx.createRadialGradient(w/2,h/2,0,w/2,h/2,w/2);
+      background.addColorStop(0,"#1d160a");background.addColorStop(1,"#030302");
+      ctx.fillStyle=background;ctx.fillRect(0,0,w,h);
+      ctx.lineWidth=1;ctx.font="10px Copperplate, Georgia, serif";ctx.textBaseline="middle";
+      const step=floor===-60?15:20;
+      for(let db=0;db>=floor;db-=step){
+        const at=y(db);
+        ctx.beginPath();ctx.moveTo(left,at);ctx.lineTo(left+width,at);
+        glowStroke(ctx,db===0?"#876a39":"#352b19",1,0);
+        ctx.textAlign="right";ctx.fillStyle="#bea56e";ctx.fillText(String(db),left-5,at);
+      }
+      const ticks=[20,50,100,200,500,1000,2000,5000,10000,20000].filter(hz=>hz>=this.minHz&&hz<=maxHz);
+      const labelled=w<310?[20,200,2000,20000]:w<540?[20,100,1000,10000,20000]:ticks;
+      for(const hz of ticks){
+        const at=x(hz);
+        ctx.beginPath();ctx.moveTo(at,top);ctx.lineTo(at,top+height);
+        glowStroke(ctx,hz===1000?"#68522a":"#302716",1,0);
+        if(labelled.includes(hz)){
+          ctx.textAlign=hz===this.minHz?"left":hz===maxHz?"right":"center";
+          ctx.fillStyle="#bd9c60";ctx.fillText(this.formatHz(hz),at,top+height+12);
+        }
+      }
+      ctx.save();ctx.beginPath();ctx.rect(left,top,width,height);ctx.clip();
+      const barWidth=width/this.bands.length;
+      ctx.fillStyle="#e9ad40";ctx.shadowColor="#ffb33d";ctx.shadowBlur=6;
+      for(let i=0;i<this.bands.length;i++){
+        const db=this.bands[i];if(!Number.isFinite(db)||db<=floor)continue;
+        const at=y(db);
+        const barHeight=top+height-at;
+        ctx.globalAlpha=.45+.5*clamp((db-floor)/-floor,0,1);
+        ctx.fillRect(left+i*barWidth,at,Math.max(.8,barWidth-1),barHeight);
+      }
+      ctx.shadowBlur=0;ctx.globalAlpha=1;
+      if(this.holding){
+        ctx.fillStyle="#ffdf9b";
+        for(let i=0;i<this.held.length;i++){
+          const db=this.held[i];if(!Number.isFinite(db)||db<=floor)continue;
+          ctx.fillRect(left+i*barWidth,y(db),Math.max(.8,barWidth-1),2);
+        }
+      }
+      ctx.restore();
+      ctx.strokeStyle="#6b542d";ctx.lineWidth=1;ctx.strokeRect(left,top,width,height);
+      ctx.fillStyle="#bea56e";ctx.textAlign="left";ctx.font="9px Copperplate, Georgia, serif";
+      ctx.fillText("dBFS",3,7);
+    }
+  }
+
   class ScopeInstrument extends Instrument {
     showPad(session) {
       if (!this.ctx) return;
@@ -838,23 +954,26 @@
     document.querySelector("[data-audio-input-help]"));
   const keyRoot = document.querySelector("[data-key-instrument]");
   const scopeRoot = document.querySelector("[data-scope-instrument]");
+  const spectrumRoot = document.querySelector("[data-spectrum-instrument]");
   const key = keyRoot ? new KeyInstrument(keyRoot, input) : null;
   const scope = scopeRoot ? new ScopeInstrument(scopeRoot, input) : null;
+  const spectrum = spectrumRoot ? new SpectrumInstrument(spectrumRoot,input) : null;
+  const outputVisualisers = [key,spectrum].filter(Boolean);
   const monitorRoot = document.querySelector("[data-audio-monitor]");
   const monitor = monitorRoot && window.AudioToysMonitor
     ? new window.AudioToysMonitor.LiveMonitor(monitorRoot, input, window) : null;
   const padRoot = document.querySelector("[data-kaoss-pad]");
-  monitor?.subscribeSignal?.(session => key?.setExternalSource("monitor", session));
+  monitor?.subscribeSignal?.(session => outputVisualisers.forEach(visualiser => visualiser.setExternalSource("monitor",session)));
   const padSignals = {
-    showPad(session) { scope?.showPad(session); key?.setExternalSource("pad", session); },
+    showPad(session) { scope?.showPad(session); outputVisualisers.forEach(visualiser => visualiser.setExternalSource("pad",session)); },
     clearPad(analyser) {
       scope?.clearPad(analyser);
-      if (key?.externalSources.pad?.analyser === analyser) key.setExternalSource("pad", null);
+      for(const visualiser of outputVisualisers)if(visualiser.externalSources.pad?.analyser===analyser)visualiser.setExternalSource("pad",null);
     }
   };
   if (padRoot && window.AudioToysPad) new window.AudioToysPad.Pad(padRoot, input, window, monitor, padSignals);
   window.addEventListener("pagehide", () => {
-    if (key?.externalName) key.stop();
+    for(const visualiser of outputVisualisers)if(visualiser.externalName)visualiser.stop();
     input.dispose();
   });
 })();

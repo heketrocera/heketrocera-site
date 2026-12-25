@@ -300,7 +300,35 @@
     }
   }
 
-  const api = { NOTES, COLOURS, CAMELOT, clamp, rms, dbfs, frequencyToNote, estimatePitch, spectrumChroma, toCamelot, estimateKey, selectCamelotTones, scopeWindow, ScopeHistory };
+  // Logarithmic frequency bands with the strongest FFT bin in each band.
+  // Levels are spectral magnitudes in dBFS, not an equaliser gain curve.
+  function spectrumBands(data, sampleRate, fftSize, count=96, low=20, high=20000) {
+    count=Math.max(1,Math.min(256,Math.round(count)||96));
+    const levels=new Float32Array(count).fill(-Infinity);
+    const binHz=sampleRate/fftSize;
+    const maxHz=Math.min(high,sampleRate/2);
+    const minHz=low;
+    if(!data?.length||!(binHz>0)||!(maxHz>minHz))return {levels,minHz,maxHz,peak:null};
+    const first=Math.max(1,Math.ceil(minHz/binHz));
+    const last=Math.min(data.length-1,Math.floor(maxHz/binHz));
+    if(first>last)return {levels,minHz,maxHz,peak:null};
+    const ratio=maxHz/minHz;
+    let peak=null;
+    for(let i=first;i<=last;i++){
+      const level=data[i];
+      if(Number.isFinite(level)&&(!peak||level>peak.level))peak={frequency:i*binHz,level};
+    }
+    for(let i=0;i<count;i++){
+      const a=minHz*ratio**(i/count),b=minHz*ratio**((i+1)/count);
+      let from=Math.max(first,Math.ceil(a/binHz)),to=Math.min(last,Math.ceil(b/binHz)-1);
+      if(i===count-1)to=last;
+      if(to<from){from=to=clamp(Math.round(Math.sqrt(a*b)/binHz),first,last);}
+      for(let bin=from;bin<=to;bin++)if(Number.isFinite(data[bin]))levels[i]=Math.max(levels[i],data[bin]);
+    }
+    return {levels,minHz,maxHz,peak};
+  }
+
+  const api = { NOTES, COLOURS, CAMELOT, clamp, rms, dbfs, frequencyToNote, estimatePitch, spectrumChroma, toCamelot, estimateKey, selectCamelotTones, scopeWindow, ScopeHistory, spectrumBands };
   if (typeof module === "object" && module.exports) module.exports = api;
   else window.AudioToysAnalysis = Object.freeze(api);
 })();
