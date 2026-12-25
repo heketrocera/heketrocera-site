@@ -622,6 +622,7 @@
 }
 
 .adventure-continuation {
+  position: relative;
   display: grid;
   grid-template-columns: repeat(20, minmax(0, 1fr));
   align-items: center;
@@ -651,12 +652,15 @@
   text-wrap: balance;
 }
 
-/* Lift the overlaid labels towards the upper half of the illustrations,
-   in proportion to the responsive type size, without shifting the artwork. */
+/* Anchor the labels around the upper third of the image. The absolute
+   grid item keeps its existing column placement on either side of the figure. */
 .adventure-continuation--musil > span,
 .adventure-continuation--brod > span,
 .adventure-continuation--felice > span {
-  transform: translateY(-.8em);
+  position: absolute;
+  inset-inline: 0;
+  top: 31%;
+  transform: translateY(-50%);
 }
 
 /* Musil and Brod are pictured on the left. Felice is on the right. */
