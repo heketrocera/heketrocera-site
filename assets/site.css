@@ -101,23 +101,44 @@ a:focus-visible {
   list-style: none;
 }
 
+/* Use the same available span as the masthead, with evenly growing
+   inter-link spacing rather than a small centred cluster of links. */
+.site-nav {
+  width: 100%;
+  container-type: inline-size;
+}
+
 .site-nav ul {
-  justify-content: center;
-  gap: .25rem .7rem;
+  justify-content: space-between;
+  gap: .15rem 0;
   font-family: var(--display-type);
+  font-size: clamp(1.05rem, 1.8vw, 1.5rem);
+  font-size: clamp(1.05rem, 1.95cqw, 1.5rem);
+  line-height: 1.35;
 }
 
 .site-nav li {
   display: flex;
   align-items: center;
+  flex: 1 0 auto;
+  min-width: max-content;
+}
+
+.site-nav li:first-child {
+  flex: 0 0 auto;
+}
+
+.site-nav li + li {
+  padding-left: .35rem;
+  gap: .35rem;
 }
 
 .site-nav li + li::before {
   content: "";
   flex: none;
-  width: .25rem;
-  height: .25rem;
-  margin-right: .7rem;
+  width: .3rem;
+  height: .3rem;
+  margin-inline: auto;
   border-radius: 50%;
   background: currentColor;
 }
@@ -129,6 +150,8 @@ a:focus-visible {
 
 .site-nav a {
   color: var(--foreground);
+  white-space: nowrap;
+  min-height: 3rem;
 }
 
 .site-footer a {
@@ -139,6 +162,9 @@ a:focus-visible {
 .footer-links a {
   display: inline-flex;
   align-items: center;
+}
+
+.footer-links a {
   min-height: 2.5rem;
 }
 
@@ -221,9 +247,32 @@ video {
   height: auto;
 }
 
+/* Wrap into balanced rows once the longer navigation labels can no
+   longer fit comfortably across the banner on smaller screens. */
+@media (max-width: 60rem) {
+  .site-nav ul {
+    justify-content: center;
+    gap: .15rem .65rem;
+    font-size: clamp(1.05rem, 2.2vw, 1.25rem);
+  }
+
+  .site-nav li {
+    flex: 0 0 auto;
+  }
+
+  .site-nav li + li {
+    padding-left: 0;
+    gap: 0;
+  }
+
+  .site-nav li + li::before {
+    margin-inline: 0 .65rem;
+  }
+}
+
 @media (max-width: 36rem) {
-  .site-nav {
-    font-size: .95rem;
+  .site-nav a {
+    min-height: 2.75rem;
   }
 
   .footer-banner {

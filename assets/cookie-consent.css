@@ -15,10 +15,10 @@ iframe[data-cookie-src][hidden],button[data-cookie-settings][hidden]{display:non
   border:1px solid #d3a34f;border-radius:.85rem;
   box-shadow:0 .45rem 1.35rem #000c,inset 0 0 .7rem #0006
 }
-/* The existing side-profile moth faces left: this small point aligns
-   with its mouth, rather than the tip of the antenna or its wing. */
+/* Point toward the mirrored fourth moth’s mouth, slightly below its
+   vertical centre, rather than toward the antennae. */
 .cookie-moth-bubble::after{
-  content:"";position:absolute;z-index:-1;right:-.48rem;top:calc(50% - .4rem);
+  content:"";position:absolute;z-index:-1;right:-.48rem;top:calc(50% + .4rem);
   width:.85rem;height:.85rem;background:#171108;transform:rotate(45deg);
   border-top:1px solid #d3a34f;border-right:1px solid #d3a34f;
   box-shadow:.2rem -.2rem .4rem #0003
@@ -30,7 +30,7 @@ iframe[data-cookie-src][hidden],button[data-cookie-settings][hidden]{display:non
 .cookie-moth p{margin:0 0 .6rem;font:normal .95rem/1.35 var(--display-type,Georgia,serif)}
 .cookie-moth-art{
   display:block;width:100%;height:auto;max-height:9rem;object-fit:contain;
-  filter:drop-shadow(0 .15rem .3rem #000);
+  filter:drop-shadow(0 .15rem .3rem #000);transform:scaleX(-1);
 }
 .cookie-choice-buttons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.45rem}
 .cookie-moth .cookie-choice-buttons button,.cookie-moth [data-cookie-save]{
@@ -86,7 +86,7 @@ iframe[data-cookie-src][hidden],button[data-cookie-settings][hidden]{display:non
 .privacy-storage-table code{font-size:.85em}
 @media(prefers-reduced-motion:no-preference){
   .cookie-moth-art{animation:cookie-moth-hover 3.5s ease-in-out infinite}
-  @keyframes cookie-moth-hover{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+  @keyframes cookie-moth-hover{0%,100%{transform:translateY(0) scaleX(-1)}50%{transform:translateY(-3px) scaleX(-1)}}
 }
 @media(max-width:420px){
   .cookie-moth{right:.5rem;bottom:max(.5rem,env(safe-area-inset-bottom,0px));width:calc(100vw - 1rem);grid-template-columns:minmax(0,1fr) 3.1rem;gap:.35rem}

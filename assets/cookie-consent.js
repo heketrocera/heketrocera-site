@@ -128,10 +128,10 @@
           <button type="button" data-cookie-save>Save preferences</button>
         </div>
       </div>
-      <img class="cookie-moth-art" data-cookie-art alt="" width="274" height="442">
+      <img class="cookie-moth-art" data-cookie-art alt="" width="188" height="448">
     `;
     const get=name=>floater.querySelector("[data-cookie-"+name+"]");
-    get("art").src=assetURL("images/PhospherMothBat2.svg");
+    get("art").src=assetURL("images/PhospherMothBat4.svg");
     get("policy").href=assetURL("../privacy-policy/");
     const options=get("options"),toggle=get("toggle");
     const boxes=Array.from(floater.querySelectorAll("[data-cookie-category-choice]"));
