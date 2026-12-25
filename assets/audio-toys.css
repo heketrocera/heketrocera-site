@@ -361,28 +361,86 @@
 .kaoss-instrument[data-loop-playing="true"] [data-pad-loop-status]{color:#ffdfa1;text-shadow:0 0 .4rem #ffad29}
 @media(max-width:45rem){.pad-loop-controls{grid-template-columns:1fr}.pad-record-heading{flex-wrap:wrap}}
 
-/* Keep the scope visible alongside the playable instrument on desktops,
-   without changing the original single-column arrangement on small screens. */
+/* A dedicated audio workbench, with the playable surface and scope pinned
+   in their own columns while the control banks remain in normal flow. */
 .audio-workbench{display:grid;grid-template-columns:minmax(0,1fr);gap:0}
 .audio-workbench > .audio-instrument{min-width:0}
-@media(min-width:75rem){
-  main.audio-toys{max-width:100rem}
-  .audio-toys > h1,.audio-toys > .instrument-source,.audio-toys > [data-key-instrument],.audio-toys > .audio-privacy{max-width:68rem;margin-inline:auto;width:100%;box-sizing:border-box}
-  .audio-workbench{grid-template-columns:minmax(0, .83fr) minmax(0,1.65fr);gap:clamp(1rem,2vw,2rem);align-items:start}
-  .audio-workbench > [data-scope-instrument]{position:sticky;top:1rem;align-self:start}
-  .audio-workbench .scope-screen{aspect-ratio:1.65 / 1}
-  .audio-workbench .pad-layout{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(.7rem,1.3vw,1.3rem)}
-  .audio-workbench .scope-readouts output{font-size:clamp(1rem,1.65vw,1.5rem)}
-  .audio-workbench .scope-controls{width:100%;gap:.5rem}
-  .audio-workbench .scope-controls label{flex:1 1 6rem;min-width:0}
-  .audio-workbench .scope-controls select{width:100%;min-width:0}
-}
-@media(min-width:75rem) and (max-width:87.5rem){
-  .audio-workbench .pad-layout{grid-template-columns:minmax(0,1fr)}
-  .audio-workbench .pad-screen{max-width:28rem}
-}
-
-/* The input/output selector belongs to the scope, not the audio routing. */
 .scope-controls [data-scope-source]{min-width:10rem}
-@media(max-width:48rem){.scope-controls [data-scope-source]{min-width:0}}
-@media(min-width:75rem){.audio-workbench .scope-controls label:has([data-scope-source]){flex-basis:100%}.audio-workbench .scope-controls [data-scope-source]{min-width:0}}
+.pad-surface-column,.pad-controls,.pad-control-bank,.pad-extra-bank{min-width:0}
+.pad-control-bank,.pad-extra-bank{display:grid;gap:.65rem;align-content:start}
+.pad-controls{display:grid;gap:.65rem;align-content:start}
+.pad-control-group{box-sizing:border-box;min-width:0;padding:.65rem;margin:0;border:1px solid #685132;border-radius:.3rem}
+.pad-control-group legend{color:var(--instrument-amber);font:300 .95rem var(--instrument-type);padding:0 .3rem}
+.pad-parameters,.pad-adsr,.pad-arpeggiator{gap:.5rem .65rem;margin:0}
+.pad-control-group label{min-width:0;gap:.2rem}
+.pad-control-group input[type=range]{margin:0;min-height:1.35rem}
+.pad-control-group select,.pad-arpeggiator input[type=number]{box-sizing:border-box;min-height:2.4rem;padding:.3rem .45rem;font-size:.92rem}
+.pad-play-help{text-align:center;margin:.15rem 0 .5rem;font-size:.8rem}
+.pad-surface-column .pad-readouts{margin:.45rem 0}
+.pad-surface-column .instrument-readout{padding:.5rem .65rem}
+.pad-surface-column .pad-readouts output{font-size:clamp(.95rem,1.4vw,1.25rem)}
+.pad-surface-column [data-pad-status]{min-height:2.3em;margin:.4rem 0 0;line-height:1.3;overflow-wrap:anywhere}
+.pad-recorder{box-sizing:border-box;min-width:0;padding:.7rem;margin:0;border:1px solid #685132;border-radius:.3rem;background:#110e09}
+.pad-record-heading{gap:.4rem .6rem;font-size:.9rem;margin-bottom:.4rem;flex-wrap:wrap}
+.pad-record-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.35rem}
+.pad-record-controls button{min-width:0;min-height:2.35rem;padding:.35rem .45rem;font-size:.88rem;white-space:normal;overflow-wrap:anywhere}
+.pad-record-controls [data-pad-download]{grid-column:1/-1}
+.pad-loop-panel{border:0;border-top:1px solid #685132;padding:.65rem 0 0;margin:.65rem 0 0;background:none}
+.pad-loop-controls{grid-template-columns:repeat(2,minmax(0,1fr));gap:.4rem .55rem;margin:.55rem 0}
+.pad-loop-controls .pad-loop-check{align-items:flex-start;font-size:.78rem;line-height:1.35}
+.pad-loop-controls .pad-loop-check input{flex:none;margin:.18rem 0 0}
+.pad-loop-controls label:last-child{grid-column:1/-1}
+.pad-recorder .pad-instruction{margin:.45rem 0 0;font-size:.78rem;line-height:1.4}
+@media(max-width:48rem){
+  .scope-controls [data-scope-source]{min-width:0}
+  .pad-layout{grid-template-columns:minmax(0,1fr)}
+  .pad-surface-column .pad-screen{max-width:min(100%,34rem)}
+}
+@media(min-width:48.0625rem){
+  .pad-surface-column{
+    position:sticky;
+    top:.85rem;
+    align-self:start;
+    z-index:1;
+  }
+  /* The whole square, note readout and transport status remain in view
+     even on a fairly short laptop display. */
+  .pad-surface-column .pad-screen{max-width:min(100%,max(9rem,calc(100vh - 11rem)))}
+  @supports(height:100svh){.pad-surface-column .pad-screen{max-width:min(100%,max(9rem,calc(100svh - 11rem)))}}
+}
+@media(min-width:75rem){
+  /* site.css limits body to 77rem. Only this page uses the full workspace;
+     the original site header, footer and standalone analyser stay centred. */
+  body.audio-toys-page{max-width:none;padding-inline:clamp(1rem,1.6vw,1.75rem)}
+  .audio-toys-page > .site-header,.audio-toys-page > .site-footer{box-sizing:border-box;width:100%;max-width:73rem;margin-inline:auto}
+  main.audio-toys{max-width:116rem}
+  .audio-toys > h1,.audio-toys > .instrument-source,.audio-toys > [data-key-instrument],.audio-toys > .audio-privacy{max-width:68rem;margin-inline:auto;width:100%;box-sizing:border-box}
+  .audio-workbench{grid-template-columns:minmax(13rem,.65fr) minmax(0,3fr);gap:clamp(.8rem,1.3vw,1.5rem);align-items:start}
+  .audio-workbench > [data-scope-instrument]{position:sticky;top:.85rem;align-self:start}
+  .audio-workbench .scope-screen{aspect-ratio:1.65 / 1}
+  .audio-workbench .scope-readouts{gap:.4rem}
+  .audio-workbench .scope-readouts .instrument-readout{padding:.5rem .45rem}
+  .audio-workbench .scope-readouts output{font-size:clamp(.95rem,1.45vw,1.35rem);overflow-wrap:anywhere}
+  .audio-workbench .scope-controls{width:100%;gap:.45rem}
+  .audio-workbench .scope-controls label{flex:1 1 5rem;min-width:0}
+  .audio-workbench .scope-controls select{width:100%;min-width:0;font-size:.87rem;padding:.35rem .4rem}
+  .audio-workbench .scope-controls label:has([data-scope-source]){flex-basis:100%}
+  .audio-workbench .instrument-frame{padding:clamp(.7rem,1vw,1.1rem)}
+  .audio-workbench .pad-layout{grid-template-columns:minmax(13rem,.8fr) minmax(0,2fr);gap:clamp(.65rem,1.2vw,1.2rem)}
+  .audio-workbench .pad-controls{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr)}
+  .audio-workbench .pad-parameters label,.audio-workbench .pad-adsr label,.audio-workbench .pad-arpeggiator label{font-size:.8rem}
+  .audio-workbench .instrument-toolbar{gap:.45rem .65rem;margin-bottom:.5rem}
+}
+@media(min-width:105rem){
+  /* On large desktops, distribute all three control banks across the rack
+     so the arpeggiator and record/loop deck no longer stack vertically. */
+  .audio-workbench .pad-controls{grid-template-columns:minmax(0,1fr) minmax(0,.85fr) minmax(0,1.15fr);gap:.6rem}
+  .audio-workbench .pad-extra-bank{display:contents}
+  .audio-workbench .pad-control-group{padding:.65rem}
+  .audio-workbench .pad-record-heading{font-size:.95rem}
+}
+@media(max-height:30rem) and (min-width:48.0625rem){
+  /* A very short window can still reach all controls by normal scrolling. */
+  .audio-workbench > [data-scope-instrument]{position:static}
+  .pad-surface-column .pad-play-help{display:none}
+}

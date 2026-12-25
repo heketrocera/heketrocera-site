@@ -12,7 +12,7 @@
   <script src="../assets/audio-toys.js" defer></script>
   <link rel="icon" type="image/png" href="../assets/images/HeketroceraFavicon.png">
 </head>
-<body>
+<body class="audio-toys-page">
   <a class="skip-link" href="#main">Skip to content</a>
   <header class="site-header">
     <a class="site-banner" href="../" aria-label="Heketrocera home">
@@ -169,69 +169,73 @@
               </div>
             </div>
             <div class="pad-axis"><span class="pad-normal-axis synth-only">Pitch / octave</span><span class="pad-normal-axis mic-only">Filter cutoff</span><span class="pad-loop-axis">Effect intensity</span></div>
-            <p class="pad-instruction">Press and drag, or use arrow keys to position and Space to play.</p>
-          </div>
-          <div class="pad-controls">
+            <p class="pad-instruction pad-play-help">Drag to play, or use arrows and Space.</p>
             <div class="pad-readouts">
               <div class="instrument-readout"><span class="instrument-label">Key</span><output data-pad-key>C major · free play</output></div>
               <div class="instrument-readout"><span class="instrument-label">Pad position</span><output data-pad-pitch>—</output></div>
             </div>
-            <div class="pad-parameters">
-              <label class="synth-only">Waveform<select data-pad-wave><option value="sine">Sine</option><option value="triangle">Triangle</option><option value="square">Square</option><option value="sawtooth">Sawtooth</option></select></label>
-              <label class="synth-only">Base octave<select data-pad-octave><option value="2">2</option><option value="3" selected>3</option><option value="4">4</option><option value="5">5</option></select></label>
-              <label>Filter<select data-pad-filter><option value="lowpass">Low-pass</option><option value="highpass">High-pass</option></select></label>
-              <label>Effect<select data-pad-effect><option value="none">None</option><option value="chorus">Chorus</option><option value="flanger">Flanger</option><option value="delay">Delay</option></select></label>
-              <label>Resonance<input data-pad-resonance type="range" min=".1" max="9" step=".1" value=".7"></label>
-              <label>Feedback<input data-pad-feedback type="range" min="0" max="65" value="25"></label>
-              <label class="synth-only">Wet level<input data-pad-wet type="range" min="0" max="85" value="45"></label>
-              <label>Pad volume<input data-pad-volume type="range" min="0" max="60" value="30"></label>
+            <p class="instrument-status" data-pad-status role="status">Pad off</p>
+          </div>
+          <div class="pad-controls">
+            <div class="pad-control-bank">
+              <fieldset class="pad-parameters pad-control-group">
+                <legend>Sound &amp; effects</legend>
+                <label class="synth-only">Waveform<select data-pad-wave><option value="sine">Sine</option><option value="triangle">Triangle</option><option value="square">Square</option><option value="sawtooth">Sawtooth</option></select></label>
+                <label class="synth-only">Base octave<select data-pad-octave><option value="2">2</option><option value="3" selected>3</option><option value="4">4</option><option value="5">5</option></select></label>
+                <label>Filter<select data-pad-filter><option value="lowpass">Low-pass</option><option value="highpass">High-pass</option></select></label>
+                <label>Effect<select data-pad-effect><option value="none">None</option><option value="chorus">Chorus</option><option value="flanger">Flanger</option><option value="delay">Delay</option></select></label>
+                <label>Resonance<input data-pad-resonance type="range" min=".1" max="9" step=".1" value=".7"></label>
+                <label>Feedback<input data-pad-feedback type="range" min="0" max="65" value="25"></label>
+                <label class="synth-only">Wet level<input data-pad-wet type="range" min="0" max="85" value="45"></label>
+                <label>Pad volume<input data-pad-volume type="range" min="0" max="60" value="30"></label>
+              </fieldset>
+              <fieldset class="pad-adsr synth-only pad-control-group">
+                <legend>Envelope · ADSR</legend>
+                <label>Attack (s)<input data-pad-attack type="range" min=".005" max="1" step=".005" value=".04"></label>
+                <label>Decay (s)<input data-pad-decay type="range" min=".005" max="1" step=".005" value=".18"></label>
+                <label>Sustain<input data-pad-sustain type="range" min="0" max="100" value="65"></label>
+                <label>Release (s)<input data-pad-release type="range" min=".02" max="2" step=".02" value=".3"></label>
+              </fieldset>
             </div>
-            <fieldset class="pad-adsr synth-only">
-              <legend>Envelope · ADSR</legend>
-              <label>Attack (s)<input data-pad-attack type="range" min=".005" max="1" step=".005" value=".04"></label>
-              <label>Decay (s)<input data-pad-decay type="range" min=".005" max="1" step=".005" value=".18"></label>
-              <label>Sustain<input data-pad-sustain type="range" min="0" max="100" value="65"></label>
-              <label>Release (s)<input data-pad-release type="range" min=".02" max="2" step=".02" value=".3"></label>
-            </fieldset>
-            <fieldset class="pad-arpeggiator synth-only">
-              <legend>Arpeggiator</legend>
-              <label class="pad-arp-enable"><input type="checkbox" data-pad-arp> Arpeggiate held notes</label>
-              <label>Tempo (BPM)<input data-pad-arp-bpm type="number" min="40" max="240" step="1" value="120" inputmode="numeric"></label>
-              <label>Rate<select data-pad-arp-division><option value="4">1/4</option><option value="8" selected>1/8</option><option value="16">1/16</option></select></label>
-              <label>Direction<select data-pad-arp-direction><option value="up">Up</option><option value="down">Down</option><option value="updown">Up / down</option></select></label>
-              <label>Octave range<select data-pad-arp-octaves><option value="1">1</option><option value="2" selected>2</option><option value="3">3</option></select></label>
-              <label class="pad-arp-gate">Gate<input data-pad-arp-gate type="range" min="15" max="95" value="75"></label>
-            </fieldset>
+            <div class="pad-extra-bank">
+              <fieldset class="pad-arpeggiator synth-only pad-control-group">
+                <legend>Arpeggiator</legend>
+                <label class="pad-arp-enable"><input type="checkbox" data-pad-arp> Arpeggiate held notes</label>
+                <label>Tempo (BPM)<input data-pad-arp-bpm type="number" min="40" max="240" step="1" value="120" inputmode="numeric"></label>
+                <label>Rate<select data-pad-arp-division><option value="4">1/4</option><option value="8" selected>1/8</option><option value="16">1/16</option></select></label>
+                <label>Direction<select data-pad-arp-direction><option value="up">Up</option><option value="down">Down</option><option value="updown">Up / down</option></select></label>
+                <label>Octave range<select data-pad-arp-octaves><option value="1">1</option><option value="2" selected>2</option><option value="3">3</option></select></label>
+                <label class="pad-arp-gate">Gate<input data-pad-arp-gate type="range" min="15" max="95" value="75"></label>
+              </fieldset>
+              <div class="pad-recorder">
+                <div class="pad-record-heading"><span>Session recorder</span><output data-pad-timer>00:00</output></div>
+                <label class="mic-only pad-consent"><input type="checkbox" data-pad-consent> I have permission to record and process this microphone audio.</label>
+                <div class="pad-record-controls">
+                  <button type="button" data-pad-record disabled>● Record</button>
+                  <button type="button" data-pad-record-stop disabled>■ Stop recording</button>
+                  <button type="button" data-pad-download disabled>Download session audio (WAV)</button>
+                </div>
+                <div class="pad-loop-panel">
+                  <div class="pad-record-heading"><span>Loop deck</span><output data-pad-loop-status>No recorded take</output></div>
+                  <div class="pad-record-controls">
+                    <button type="button" data-pad-loop-play disabled>▶ Play loop</button>
+                    <button type="button" data-pad-loop-stop disabled>■ Stop loop</button>
+                    <button type="button" data-pad-overdub disabled>Overdub one loop</button>
+                    <button type="button" data-pad-undo disabled>Undo last take</button>
+                  </div>
+                  <div class="pad-loop-controls">
+                    <label class="pad-loop-check"><input type="checkbox" data-pad-loop-fx> Process loop through effects</label>
+                    <label class="pad-loop-check"><input type="checkbox" data-pad-loop-only disabled> Pad controls loop effects only</label>
+                    <label>Loop level<input type="range" data-pad-loop-volume min="0" max="100" value="100"></label>
+                  </div>
+                  <p class="pad-instruction">Overdub records one loop; Undo restores the previous take.</p>
+                </div>
+                <p class="pad-instruction">WAV · up to five minutes per take. Pad output only. Download before closing the page.</p>
+              </div>
+            </div>
           </div>
         </div>
-        <p class="pad-instruction synth-only">Enable the pad to play original tones. Follow input key to constrain notes to the estimated key, without playing the browser tab through the pad.</p>
-        <p class="pad-instruction mic-only">Select Microphone as the shared audio source. Use headphones to prevent feedback. Only press the pad when ready to process the live microphone.</p>
-        <div class="pad-recorder">
-          <div class="pad-record-heading"><span>Session recorder</span><output data-pad-timer>00:00</output></div>
-          <label class="mic-only pad-consent"><input type="checkbox" data-pad-consent> I have permission to record and process this microphone audio.</label>
-          <div class="pad-record-controls">
-            <button type="button" data-pad-record disabled>● Record</button>
-            <button type="button" data-pad-record-stop disabled>■ Stop recording</button>
-            <button type="button" data-pad-download disabled>Download session audio (WAV)</button>
-          </div>
-          <div class="pad-loop-panel">
-            <div class="pad-record-heading"><span>Loop deck</span><output data-pad-loop-status>No recorded take</output></div>
-            <div class="pad-record-controls">
-              <button type="button" data-pad-loop-play disabled>▶ Play loop</button>
-              <button type="button" data-pad-loop-stop disabled>■ Stop loop</button>
-              <button type="button" data-pad-overdub disabled>Overdub one loop</button>
-              <button type="button" data-pad-undo disabled>Undo last take</button>
-            </div>
-            <div class="pad-loop-controls">
-              <label class="pad-loop-check"><input type="checkbox" data-pad-loop-fx> Process loop through effects</label>
-              <label class="pad-loop-check"><input type="checkbox" data-pad-loop-only disabled> Pad controls loop effects only</label>
-              <label>Loop level<input type="range" data-pad-loop-volume min="0" max="100" value="100"></label>
-            </div>
-            <p class="pad-instruction">Play a saved take, layer new notes or effects, then record one full loop as a new take. Undo restores the preceding take. A normal recording can capture several repetitions.</p>
-          </div>
-          <p class="pad-instruction">Records the pad output only, up to five minutes per take. Direct tab audio and the direct monitor are never recorded. Takes stay in this page until downloaded.</p>
-        </div>
-        <p class="instrument-status" data-pad-status role="status">Pad off</p>
+        <p class="pad-instruction mic-only">Select Microphone as the shared source and use headphones to prevent feedback.</p>
         <audio data-pad-audio playsinline hidden></audio>
       </div>
     </section>
