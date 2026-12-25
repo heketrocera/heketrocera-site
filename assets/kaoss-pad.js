@@ -44,6 +44,16 @@
     if(!Number.isFinite(after)||!Number.isFinite(origin)||!(step>0))return after;
     return origin+Math.ceil((after-origin)/step-1e-9)*step;
   };
+  // Derive the visible subdivision from the same absolute audio clock as
+  // quantised note onsets. No independent visual metronome or drift.
+  function gridPosition(now,clock,division){
+    const elapsed=now-clock.origin,step=clock.bar/division;
+    if(!Number.isFinite(elapsed)||!(step>0))return null;
+    const index=Math.floor(elapsed/step+1e-7);
+    const subdivision=mod(index,division);
+    return {step:subdivision,beat:Math.floor(subdivision/(division/4)),
+      bar:Math.floor(index/division),phase:mod(elapsed,clock.bar)/clock.bar};
+  }
   function loopPosition(transport,now){
     const duration=transport?.buffer?.duration;
     if(!(duration>0))return 0;
@@ -437,6 +447,11 @@
       this.recordPhase=get("record-phase");this.loopRestart=get("loop-restart");this.loopFit=get("loop-fit");this.loopTempoValue=get("loop-tempo-value");
       this.snapRecord=get("snap-record");this.recordBoundary=get("record-boundary");this.snapRecording=false;this.recordGrid=null;this.recordStopAt=null;
       this.quantise=get("quantise");this.gridBpm=get("grid-bpm");this.gridDivision=get("grid-division");this.gridBars=get("grid-bars");this.gridDuration=get("grid-duration");this.alignOverdub=get("align-overdub");this.correctOverdub=get("overdub-quantise");
+      this.noteGrid=get("note-grid");this.gridSource=get("grid-source");this.gridPositionValue=get("grid-position");
+      this.gridBarValue=get("grid-bar");this.gridTargetValue=get("grid-target");
+      this.gridProgress=get("grid-progress");this.gridFill=get("grid-fill");
+      this.gridCells=Array.from(this.noteGrid?.querySelectorAll("[data-grid-step]")||[]);
+      this.noteGridFrame=null;this.gridPaintedDivision=0;this.gridActiveCell=-1;this.gridTargetCell=-1;
       this.loopOffset=0;this.loopPaused=false;this.loopReversed=false;this.gridOrigin=0;this.transportTimer=null;this.scrubbing=false;
       this.loopRate?.addEventListener("input",()=>this.changeLoopRate());
       this.loopReverse?.addEventListener("change",()=>this.changeLoopDirection());
@@ -695,7 +710,7 @@
       this.root.dataset.loopPlaying=String(this.loopPlaying);
       for(const name of ["arp-bpm","arp-division","arp-direction","arp-octaves","arp-gate"])this[name].disabled=mic||!this.arp.checked;
       if(this.snapNotes())this["arp-bpm"].disabled=true;
-      this.arp.disabled=mic;this.updateLatch();this.updateCrusher();this.updateTransport();
+      this.arp.disabled=mic;this.updateLatch();this.updateCrusher();this.updateTransport();this.syncGridAnimation();
     }
     async start(){
       if(this.starting||this.active||this.stopping)return;
@@ -800,6 +815,87 @@
       return this.loopBuffer.reversed;
     }
     transportRate(){return clamp(Number(this.loopRate?.value)||1,.5,2);}
+    updateNoteGrid(){
+      if(!this.noteGrid)return;
+      const tempo=this.tempoSettings(),division=tempo.division,perBeat=division/4;
+      // A four-beat display with up to eight cells per beat. Only update
+      // cell visibility when the user actually changes the subdivision.
+      if(this.gridPaintedDivision!==division){
+        this.gridPaintedDivision=division;
+        this.noteGrid.style.setProperty("--steps-per-beat",perBeat);
+        this.gridCells.forEach((cell,i)=>{cell.hidden=i%8>=perBeat;});
+      }
+      const now=this.context?.currentTime||0,clock=this.gridClock();
+      const transport=this.loopPlaying?this.graph?.loopTransport:null;
+      const ready=Boolean(this.active&&this.context&&this.context.state!=="suspended"&&this.context.state!=="closed");
+      const waiting=ready&&Boolean(transport&&now<transport.when);
+      const point=ready&&!waiting?gridPosition(now,clock,division):null;
+      const cellIndex=point=>point?point.beat*8+point.step%perBeat:-1;
+      const paintCell=(index,property,previous)=>{
+        if(index===previous)return previous;
+        if(this.gridCells[previous])this.gridCells[previous].dataset[property]="false";
+        if(this.gridCells[index])this.gridCells[index].dataset[property]="true";
+        return index;
+      };
+      this.gridActiveCell=paintCell(cellIndex(point),"active",this.gridActiveCell);
+      const armed=this.recorder&&this.recordStart!==null&&now<this.recordStart;
+      const stopping=this.recorder&&this.recordStopAt!==null;
+      const target=ready?(stopping?this.recordStopAt:armed?this.recordStart:null):null;
+      this.gridTargetCell=paintCell(cellIndex(target===null?null:gridPosition(target,clock,division)),"target",this.gridTargetCell);
+      const text=(node,value)=>{if(node&&node.textContent!==value)node.textContent=value;};
+      text(this.gridSource,(transport?"Loop":"Session")+" · "+(Number.isFinite(clock.bpm)?Number(clock.bpm.toFixed(1)):tempo.bpm)+" BPM");
+      text(this.gridPositionValue,point?"Beat "+(point.beat+1)+" · "+(point.step+1)+"/"+division:"Waiting");
+      text(this.gridTargetValue,ready?(stopping?"Stop queued":armed?"Start queued":""):"");
+      // The lower strip follows the full take or playback cycle. For an
+      // open-ended recording it shows the elapsed bar and current bar phase.
+      let fraction=0,totalBars=tempo.bars,bar=1,segments=totalBars,prefix="Bar";
+      const takeStart=this.recorder&&(this.recordStart??(this.recorder.startFrame>0?this.recorder.startFrame/this.context.sampleRate:null));
+      const actualTakeStart=typeof takeStart==="number"?takeStart:null;
+      if(ready&&this.recorder&&actualTakeStart!==null&&(this.fixedRecording||this.recordMode==="overdub")){
+        const duration=this.recorder.maxFrames/this.context.sampleRate;
+        const elapsed=clamp(now-actualTakeStart,0,duration);
+        totalBars=Math.max(1,Math.ceil(duration/clock.bar-1e-7));segments=Math.max(1,duration/clock.bar);
+        bar=Math.min(totalBars,Math.floor(elapsed/clock.bar+1e-7)+1);
+        fraction=duration>0?elapsed/duration:0;prefix="Take · bar";
+      }else if(ready&&transport){
+        const duration=transport.buffer.duration/transport.rate;
+        const elapsed=(this.graph.loopPosition()||0)/transport.rate;
+        totalBars=Math.max(1,Math.ceil(duration/clock.bar-1e-7));segments=Math.max(1,duration/clock.bar);
+        bar=Math.min(totalBars,Math.floor(elapsed/clock.bar+1e-7)+1);
+        fraction=duration>0?elapsed/duration:0;prefix="Loop · bar";
+      }else if(ready&&this.recorder&&actualTakeStart!==null&&this.snapRecording){
+        const elapsed=Math.max(0,now-actualTakeStart);
+        bar=Math.floor(elapsed/clock.bar+1e-7)+1;
+        totalBars=null;segments=1;fraction=mod(elapsed,clock.bar)/clock.bar;prefix="Take · bar";
+      }else if(point){
+        const elapsed=mod(now-clock.origin,clock.bar*totalBars);
+        bar=Math.min(totalBars,Math.floor(elapsed/clock.bar+1e-7)+1);
+        fraction=elapsed/(clock.bar*totalBars);
+      }
+      text(this.gridBarValue,prefix+" "+bar+(totalBars===null?"":" / "+totalBars));
+      if(this.gridProgress){
+        // Keep very long phrases legible: group neighbouring bars into
+        // evenly spaced tick groups rather than drawing 128 tiny ticks.
+        const ticks=segments/Math.max(1,Math.ceil(segments/32));
+        if(this.gridPaintedTicks!==ticks){this.gridPaintedTicks=ticks;this.gridProgress.style.setProperty("--grid-segments",ticks);}
+      }
+      if(this.gridFill)this.gridFill.style.transform="scaleX("+clamp(fraction,0,1).toFixed(5)+")";
+    }
+    syncGridAnimation(){
+      if(!this.noteGrid)return;
+      if(!this.active||!this.context){
+        if(this.noteGridFrame!==null)this.env.cancelAnimationFrame(this.noteGridFrame);
+        this.noteGridFrame=null;return;
+      }
+      if(this.noteGridFrame!==null)return;
+      const tick=()=>{
+        this.noteGridFrame=null;
+        if(!this.active||!this.context)return;
+        this.updateNoteGrid();
+        this.noteGridFrame=this.env.requestAnimationFrame(tick);
+      };
+      this.noteGridFrame=this.env.requestAnimationFrame(tick);
+    }
     updateTransport(){
       const rate=this.transportRate(),duration=this.takeDuration||0;
       const position=this.loopPlaying?this.graph?.loopPosition()||0:this.loopOffset||0;
@@ -823,6 +919,7 @@
         const s=this.tempoSettings();
         this.loopTempoValue.textContent=duration>0?((this.takeBeats||s.bars*4)*60*rate/duration).toFixed(1)+" BPM":"— BPM";
       }
+      this.updateNoteGrid();
     }
     startTransportTimer(){
       if(this.transportTimer===null)this.transportTimer=this.env.setInterval(()=>this.updateTransport(),80);
@@ -1040,5 +1137,5 @@
   const timeNow=env=>env.performance.now();
   const formatLoopTime=seconds=>seconds<60?Math.max(0,seconds).toFixed(2)+" s":formatTime(seconds);
   const formatTime=seconds=>String(Math.floor(seconds/60)).padStart(2,"0")+":"+String(Math.floor(seconds%60)).padStart(2,"0");
-  return {Pad,PadGraph,Recorder,Arpeggiator,arpNote,arpInterval,padNote,manualKey,cutoff,encodeWav,tempoGrid,barLength,gridTime,loopPosition,loopBoundary,reverseAudioBuffer};
+  return {Pad,PadGraph,Recorder,Arpeggiator,arpNote,arpInterval,padNote,manualKey,cutoff,encodeWav,tempoGrid,barLength,gridTime,gridPosition,loopPosition,loopBoundary,reverseAudioBuffer};
 });

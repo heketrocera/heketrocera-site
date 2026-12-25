@@ -83,9 +83,11 @@ test('recorder branches only from limited pad analyser and WAV survives stopping
 test('pad UI enables synth without input permission; tab key-follow is input only and recording stays separate',async()=>{
   const {Pad}=require('../assets/kaoss-pad.js');
   const h=harness();
-  function el(value=''){return {value,checked:false,disabled:false,textContent:'',style:{},events:{},addEventListener(n,f){this.events[n]=f;},setAttribute(){},setPointerCapture(){},getBoundingClientRect(){return {left:0,top:0,width:100,height:100};}};}
+  function el(value=''){return {value,checked:false,disabled:false,textContent:'',dataset:{},style:{setProperty(name,value){this[name]=value;}},events:{},addEventListener(n,f){this.events[n]=f;},setAttribute(){},setPointerCapture(){},getBoundingClientRect(){return {left:0,top:0,width:100,height:100};}};}
   const values={'loop-rate':'1','loop-seek':'0','grid-bpm':'120','grid-bars':'1','grid-division':'16','record-boundary':'grid','crusher-bits':'8','crusher-rate':'4','crusher-mix':'100',mode:'synth','manual-key':'0:major',wave:'sine',filter:'lowpass',effect:'none',resonance:'.7',feedback:'25',wet:'45',volume:'30',attack:'.04',decay:'.18',sustain:'65',release:'.3',octave:'3','arp-bpm':'120','arp-division':'8','arp-direction':'up','arp-octaves':'2','arp-gate':'75','loop-volume':'100'};
-  const fields={};for(const name of ['loop-rate','loop-rate-value','loop-reverse','loop-seek','loop-position-value','loop-restart','loop-fit','loop-tempo-value','record-phase','snap-record','record-boundary','quantise','grid-bpm','grid-bars','grid-duration','grid-division','align-overdub','overdub-quantise','crusher-toggle','crusher-bits','crusher-rate','crusher-mix','crusher-bits-value','crusher-rate-value','crusher-mix-value','crusher-status','manual-key','mode','enable','stop','follow','surface','cursor','pitch','key','status','audio','record','record-stop','download','timer','wave','filter','effect','resonance','feedback','wet','volume','attack','decay','sustain','release','octave','consent','arp','arp-bpm','arp-division','arp-direction','arp-octaves','arp-gate','loop-play','loop-stop','loop-fx','loop-volume','loop-only','loop-status','overdub','undo','latch'])fields[name]=el(values[name]);
+  const fields={};for(const name of ['loop-rate','loop-rate-value','loop-reverse','loop-seek','loop-position-value','loop-restart','loop-fit','loop-tempo-value','record-phase','snap-record','record-boundary','quantise','grid-bpm','grid-bars','grid-duration','grid-division','note-grid','grid-source','grid-position','grid-bar','grid-target','grid-progress','grid-fill','align-overdub','overdub-quantise','crusher-toggle','crusher-bits','crusher-rate','crusher-mix','crusher-bits-value','crusher-rate-value','crusher-mix-value','crusher-status','manual-key','mode','enable','stop','follow','surface','cursor','pitch','key','status','audio','record','record-stop','download','timer','wave','filter','effect','resonance','feedback','wet','volume','attack','decay','sustain','release','octave','consent','arp','arp-bpm','arp-division','arp-direction','arp-octaves','arp-gate','loop-play','loop-stop','loop-fx','loop-volume','loop-only','loop-status','overdub','undo','latch'])fields[name]=el(values[name]);
+  const gridCells=Array.from({length:32},()=>el());
+  fields['note-grid'].querySelectorAll=()=>gridCells;
   Object.assign(fields.audio,{play:async()=>{},pause(){},setSinkId:async()=>{}});
   fields["align-overdub"].checked=true;fields["overdub-quantise"].checked=true;
   const root={dataset:{},querySelector:s=>fields[s.slice(10,-1)]};
@@ -102,6 +104,22 @@ test('pad UI enables synth without input permission; tab key-follow is input onl
   await pad.start();
   assert.equal(acquisitions,0);assert.equal(pad.active,true);assert.equal(root.dataset.padActive,'true');
   assert.equal(shown.analyser,pad.graph.analyser);
+  assert.equal(fields['grid-source'].textContent,'Session · 120 BPM');
+  assert.equal(gridCells.filter(cell=>!cell.hidden).length,16);
+  assert.equal(gridCells[0].dataset.active,'true');
+  assert.equal(pad.noteGridFrame,1);
+  fields['grid-division'].value='32';fields['grid-division'].events.change();
+  assert.equal(gridCells.filter(cell=>!cell.hidden).length,32);
+  pad.context.currentTime=.07;pad.updateNoteGrid();
+  assert.equal(gridCells[1].dataset.active,'true');
+  assert.equal(fields['grid-position'].textContent,'Beat 1 · 2/32');
+  fields['grid-division'].value='4';fields['grid-division'].events.change();
+  pad.context.currentTime=.6;pad.updateNoteGrid();
+  assert.equal(gridCells.filter(cell=>!cell.hidden).length,4);
+  assert.equal(gridCells[8].dataset.active,'true');
+  assert.equal(gridCells[1].dataset.active,'false');
+  assert.equal(fields['grid-position'].textContent,'Beat 2 · 2/4');
+  fields['grid-division'].value='16';pad.context.currentTime=0;fields['grid-division'].events.change();
   assert.equal(fields['crusher-toggle'].disabled,false);
   await fields['crusher-toggle'].events.click();
   assert.equal(root.dataset.crusherActive,'true');assert.equal(pad.graph.crusherWet.gain.value,1);
@@ -158,7 +176,14 @@ test('pad UI enables synth without input permission; tab key-follow is input onl
   const firstTake=pad.blob;assert.ok(firstTake);assert.equal(pad.takeDuration,1);
   await pad.playLoop();assert.equal(pad.loopPlaying,true);assert.ok(pad.graph.loopSource.loop);
   pad.context.currentTime=.215;
+  pad.updateNoteGrid();
+  assert.equal(fields['grid-source'].textContent,'Loop · 240 BPM');
+  assert.equal(fields['grid-bar'].textContent,'Loop · bar 1 / 1');
+  assert.equal(gridCells[3].dataset.active,'true');
+  assert.match(fields['grid-fill'].style.transform,/^scaleX\(0\.2/);
+
   pad.pauseLoop();assert.equal(pad.loopPaused,true);assert.ok(Math.abs(pad.loopOffset-.2)<1e-8);
+  assert.equal(fields['grid-source'].textContent,'Session · 120 BPM');
   await pad.playLoop();assert.equal(pad.loopPaused,false);
   assert.ok(Math.abs(pad.graph.loopTransport.offset-.2)<1e-8);
   fields['loop-rate'].value='1.5';fields['loop-rate'].events.input();
@@ -209,6 +234,11 @@ test('pad UI enables synth without input permission; tab key-follow is input onl
   fields['grid-bars'].value='128';fields['grid-bars'].events.change();
   assert.equal(pad.tempoSettings().bars,128);assert.equal(fields['grid-duration'].textContent,'Take length: 04:16');
   await pad.startRecording();assert.equal(pad.recorder.maxFrames,256*48000);
+  const beforeLongTime=pad.context.currentTime;
+  pad.context.currentTime=pad.recordStart+14.3;pad.updateNoteGrid();
+  assert.equal(fields['grid-bar'].textContent,'Take · bar 8 / 128');
+  assert.equal(fields['grid-progress'].style['--grid-segments'],32);
+  pad.context.currentTime=beforeLongTime;
   await pad.stopRecording(false);assert.equal(pad.takeDuration,2);
   // At slower tempi, reject over-limit takes without affecting the snap mode.
   fields['grid-bpm'].value='40';fields['grid-bpm'].events.change();
@@ -231,11 +261,18 @@ test('pad UI enables synth without input permission; tab key-follow is input onl
   assert.equal(fields['record-boundary'].disabled,true);
   assert.equal(fields['record-stop'].textContent,'Cancel armed recording');
   assert.ok(pad.recordStart>2.1);
+  assert.equal(fields['grid-target'].textContent,'Start queued');
+  assert.equal(gridCells[0].dataset.target,'true');
+
   assert.ok(Math.abs((pad.recordStart-expectedStart.origin)/.5-Math.round((pad.recordStart-expectedStart.origin)/.5))<1e-4);
   pad.context.currentTime=pad.recordStart+.63;pad.updateTransport();
   assert.equal(fields['record-stop'].textContent,'■ Stop on grid');
   fields['record-stop'].events.click();
   assert.equal(pad.recorder,snapped);
+  assert.equal(fields['grid-target'].textContent,'Stop queued');
+  assert.equal(gridCells[16].dataset.target,'true');
+  assert.equal(gridCells[0].dataset.target,'false');
+
   assert.equal(snapped.stopFrame-snapped.startFrame,48000);
   assert.deepEqual(snapped.node.messages, [{type:'stop-at',frame:snapped.stopFrame}]);
   assert.equal(fields['record-stop'].disabled,true);assert.match(fields['record-phase'].textContent,/Stopping in/);
@@ -254,6 +291,9 @@ test('pad UI enables synth without input permission; tab key-follow is input onl
   assert.equal(pad.recordStopAt,null);assert.equal(pad.snapRecording,false);
   assert.deepEqual(h.captured,[]);
   await pad.shutdown();assert.equal(pad.active,false);assert.equal(pad.graph,null);assert.ok(releases>0);
+  assert.equal(pad.noteGridFrame,null);assert.equal(fields['grid-position'].textContent,'Waiting');
+  assert.ok(gridCells.every(cell=>cell.dataset.active!=='true'&&cell.dataset.target!=='true'));
+
   fields.mode.value='microphone';await pad.start();assert.match(fields.status.textContent,/Select Microphone/);assert.equal(h.captured.length,0);
 });
 
@@ -475,4 +515,23 @@ test('scheduled recorder stop captures only samples before the exact stop frame'
   assert.deepEqual(Array.from(new Int16Array(messages[0].samples)),[16384,16384,16384,16384,32767,32767,-32768,-32768]);
   assert.equal(messages[1].type,'done');
   assert.equal(p.process([[]]),false);
+});
+
+test('visual grid phase is derived from the audio clock at all note divisions and tempo changes',()=>{
+  const {gridPosition,gridTime}=require('../assets/kaoss-pad.js');
+  for(const division of [4,8,16,32]){
+    for(const bar of [1,2,3.75]){
+      const clock={origin:3.125,bar,step:bar/division};
+      for(let i=0;i<division*3;i++){
+        const boundary=clock.origin+i*clock.step;
+        const point=gridPosition(boundary,clock,division);
+        assert.equal(point.step,i%division);
+        assert.equal(point.beat,Math.floor((i%division)/(division/4)));
+        assert.equal(point.bar,Math.floor(i/division));
+        const next=gridTime(boundary+clock.step*.1,clock.origin,clock.step);
+        assert.equal(gridPosition(next,clock,division).step,(i+1)%division);
+      }
+    }
+  }
+  assert.equal(gridPosition(3, {origin:3.125,bar:2,step:.125},16).step,15);
 });

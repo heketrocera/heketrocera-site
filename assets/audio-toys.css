@@ -720,3 +720,47 @@
 
 .loop-record-phase{color:#ffdfa1;font:300 .8rem/1.3 var(--instrument-type);margin:.25rem 0 .5rem;font-variant-numeric:tabular-nums}
 .loop-record-phase[hidden]{display:none}
+
+/* Audio-clock subdivision monitor: a single 4/4 bar plus phrase progress. */
+.note-grid-display{
+  grid-column:1/-1;display:grid;gap:.38rem;min-width:0;padding:.5rem .45rem;
+  border:1px solid #6e5939;border-radius:.3rem;background:#100c07;
+  box-shadow:inset 0 1px 3px #000c;color:var(--instrument-amber);
+  font:300 .75rem/1.25 var(--instrument-type);font-variant-numeric:tabular-nums;
+  --steps-per-beat:4
+}
+.note-grid-readout{display:flex;justify-content:space-between;align-items:baseline;gap:.35rem;min-width:0}
+.note-grid-readout span{white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.note-grid-footer{color:var(--instrument-muted)}
+.note-grid-beats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(3px,1%,7px)}
+.note-grid-beat{display:grid;gap:.2rem;text-align:center;color:var(--instrument-muted);min-width:0}
+.note-grid-cells{display:grid;grid-template-columns:repeat(var(--steps-per-beat),minmax(0,1fr));gap:1px}
+.note-grid-cells [data-grid-step]{
+  height:15px;min-width:0;border:1px solid #594020;border-radius:2px;background:#211609;
+  box-shadow:inset 0 1px 2px #0009
+}
+.note-grid-cells [data-grid-step]:first-child{background:#493016;border-color:#9b6b30}
+.note-grid-beat:first-child [data-grid-step]:first-child{border-color:#cf9146}
+.note-grid-cells [data-grid-step][hidden]{display:none}
+.note-grid-cells [data-grid-step][data-active="true"]{
+  background:#ffbd61;border-color:#ffdd9d;box-shadow:0 0 5px #ff9d36b0,inset 0 0 2px #fff0c4
+}
+.note-grid-cells [data-grid-step][data-target="true"]{outline:1px solid #fff1c3;outline-offset:1px}
+.note-grid-progress{
+  position:relative;overflow:hidden;height:7px;border:1px solid #6c4b27;border-radius:2px;
+  background:#201407;--grid-segments:1
+}
+.note-grid-progress [data-pad-grid-fill]{
+  position:absolute;inset:0;background:linear-gradient(90deg,#aa6523,#f6bb68);
+  transform:scaleX(0);transform-origin:left center
+}
+.note-grid-progress::after{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background-image:linear-gradient(to right,transparent calc(100% - 1px),#110b05 0);
+  background-size:calc(100% / var(--grid-segments)) 100%
+}
+[data-pad-grid-target]:not(:empty){color:#ffe1a9}
+@media(max-width:420px){
+  .note-grid-readout{font-size:.68rem}
+  .note-grid-cells [data-grid-step]{height:12px}
+}
