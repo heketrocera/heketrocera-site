@@ -322,7 +322,7 @@
     }
 
     // Local analyser selection does not request capture or create audio routes.
-    sourceLabel(name) { return name === "pad" ? "Kaossilator output" : "Live monitor output"; }
+    sourceLabel(name) { return name === "pad" ? "Stridulator output" : "Live monitor output"; }
 
     setExternalSource(name, session) {
       if (!["pad", "monitor"].includes(name)) return;
@@ -656,7 +656,7 @@
       this.running = true;
       this.button.textContent = "Stop Listening";
       this.button.setAttribute("aria-pressed", "true");
-      this.setStatus("listening", "Kaossilator output");
+      this.setStatus("listening", "Stridulator output");
       this.animation = requestAnimationFrame(time => this.tick(time));
     }
 
@@ -671,7 +671,7 @@
     }
 
     stop() {
-      if (this.padAnalyser) this.finish("idle", "Kaossilator display off");
+      if (this.padAnalyser) this.finish("idle", "Stridulator display off");
       else super.stop();
     }
 
@@ -681,7 +681,7 @@
       if (wasRunning) this.stop();
       if (this.signal.value === "pad") {
         if (wasRunning) this.startPad();
-        else this.setStatus("idle", "Kaossilator output selected. Begin listening to view it.");
+        else this.setStatus("idle", "Stridulator output selected. Begin listening to view it.");
       } else if (wasRunning) return this.start();
       else this.setStatus("idle", "Shared input selected. Begin listening to view it.");
     }
@@ -689,7 +689,7 @@
     clearPad(analyser) {
       if (this.padSession?.analyser !== analyser) return;
       this.padSession = null;
-      if (this.padAnalyser === analyser) this.finish("idle", "Kaossilator off. Shared input available.");
+      if (this.padAnalyser === analyser) this.finish("idle", "Stridulator off. Shared input available.");
       if (this.signal) {
         if (this.signal.options[1]) this.signal.options[1].disabled = true;
         if (this.signal.value === "pad") this.signal.value = "input";
