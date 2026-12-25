@@ -10,6 +10,7 @@ Open this folder in VS Code and launch Live Server from the root `index.html`. Y
 
 - `/` is the portfolio homepage.
 - `/heketroceran-songs/` and `/musical-tele-visions/` give the former homepage sections their own pages.
+- `/video-windows/` is the former Socials Portfolio, presented as native window-style cards.
 - `/kafkatron/` is the intro. Its eleven scenes are direct subfolders and follow the existing adventure branches. Exhibition material belongs at `/kafkatron/about/`.
 - `/leahs-cv/`, `/audio-toys/`, `/zines/` and `/ccsources/` keep their current paths.
 
