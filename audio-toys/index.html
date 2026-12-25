@@ -194,7 +194,10 @@
                             </div>
                           </div>
                           <div class="pad-axis"><span class="pad-normal-axis synth-only">Pitch / octave</span><span class="pad-normal-axis mic-only">Filter cutoff</span><span class="pad-loop-axis">Effect intensity</span></div>
-                          <p class="pad-instruction pad-play-help">Drag to play, or use arrows and Space.</p>
+                          <div class="pad-latch-row">
+                            <button type="button" data-pad-latch aria-pressed="false" disabled>Latch off</button>
+                            <p class="pad-instruction pad-play-help">Double-click/tap to hold or release. Drag to play; L toggles hold.</p>
+                          </div>
                           <div class="pad-readouts">
                             <div class="instrument-readout"><span class="instrument-label">Key</span><output data-pad-key>C major · free play</output></div>
                             <div class="instrument-readout"><span class="instrument-label">Pad position</span><output data-pad-pitch>—</output></div>

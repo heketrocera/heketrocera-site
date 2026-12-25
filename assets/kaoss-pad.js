@@ -256,10 +256,10 @@
     constructor(root,input,env,monitor,scope){
       this.root=root;this.input=input;this.env=env;this.monitor=monitor;this.scope=scope;
       const get=name=>root.querySelector("[data-pad-"+name+"]");
-      for(const name of ["mode","enable","stop","follow","surface","cursor","pitch","key","status","audio","record","record-stop","download","timer","wave","filter","effect","resonance","feedback","wet","volume","attack","decay","sustain","release","octave","consent","arp","arp-bpm","arp-division","arp-direction","arp-octaves","arp-gate","loop-play","loop-stop","loop-fx","loop-volume","loop-only","loop-status","overdub","undo"])this[name]=get(name);
+      for(const name of ["mode","enable","stop","follow","surface","cursor","pitch","key","status","audio","record","record-stop","download","timer","wave","filter","effect","resonance","feedback","wet","volume","attack","decay","sustain","release","octave","consent","arp","arp-bpm","arp-division","arp-direction","arp-octaves","arp-gate","loop-play","loop-stop","loop-fx","loop-volume","loop-only","loop-status","overdub","undo","latch"])this[name]=get(name);
       this.graph=null;this.context=null;this.followSession=null;this.following=false;this.micHeld=false;
       this.keyValue=null;this.history=[];this.candidate=null;this.matches=0;this.keyTime=0;
-      this.x=.5;this.y=.55;this.active=false;this.pointer=null;this.generation=0;this.followToken=0;this.blob=null;this.previousBlob=null;this.takeDuration=0;this.previousDuration=0;this.stopping=false;this.loopPlaying=false;this.loopBusy=false;this.recordPreparing=false;this.held=false;
+      this.x=.5;this.y=.55;this.active=false;this.pointer=null;this.generation=0;this.followToken=0;this.blob=null;this.previousBlob=null;this.takeDuration=0;this.previousDuration=0;this.stopping=false;this.loopPlaying=false;this.loopBusy=false;this.recordPreparing=false;this.held=false;this.latched=false;this.lastTap=null;this.gesture=null;this.lastDoubleAt=-Infinity;
       this.enable.addEventListener("click",()=>this.start());
       this.stop.addEventListener("click",()=>this.shutdown());
       this.follow.addEventListener("click",()=>this.following?this.stopFollow():this.startFollow());
@@ -274,26 +274,38 @@
       this["loop-volume"].addEventListener("input",()=>this.apply());
       this["loop-only"].addEventListener("change",()=>{this.refreshPerformanceMode();this.apply();this.updateUI();});
       this.arp.addEventListener("change",()=>{this.refreshPerformanceMode();this.updateUI();});
+      this.latch.addEventListener("click",()=>this.toggleLatch());
       for(const name of ["arp-bpm","arp-division","arp-direction","arp-octaves","arp-gate"])this[name].addEventListener("change",()=>{this[name].value=name==="arp-bpm"?clamp(Number(this[name].value)||120,40,240):this[name].value;});
       this.download.addEventListener("click",()=>this.save());
       this.consent.addEventListener("change",()=>this.updateUI());
       for(const name of ["wave","filter","effect","resonance","feedback","wet","volume","attack","decay","sustain","release","octave"])this[name].addEventListener("input",()=>this.apply());
-      this.surface.addEventListener("pointerdown",e=>{
-        if(!this.graph||!this.active||this.pointer!==null)return;
-        e.preventDefault();this.pointer=e.pointerId;this.surface.setPointerCapture(e.pointerId);this.position(e);this.trigger();
+      this.surface.addEventListener("pointerdown",e=>this.pointerDown(e));
+      this.surface.addEventListener("pointermove",e=>this.pointerMove(e));
+      this.surface.addEventListener("pointerup",e=>this.pointerUp(e));
+      for(const type of ["pointercancel","lostpointercapture"])this.surface.addEventListener(type,e=>{
+        if(this.pointer===e.pointerId)this.releaseMomentary();
       });
-      this.surface.addEventListener("pointermove",e=>{if(this.pointer===e.pointerId)this.position(e);});
-      for(const type of ["pointerup","pointercancel","lostpointercapture"])this.surface.addEventListener(type,e=>{if(this.pointer===e.pointerId)this.releaseNote();});
-      this.surface.addEventListener("keydown",e=>{
-        if(!["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"," ","Enter"].includes(e.key))return;
+      // Native double-click is a fallback for OS-specific click timings.
+      // The pointer-based gesture also works on touchscreens and pens.
+      this.surface.addEventListener("dblclick",e=>{
         e.preventDefault();
+        const now=this.eventTime(e);
+        if(now-this.lastDoubleAt>150){this.lastTap=null;this.toggleLatch();}
+      });
+      this.surface.addEventListener("keydown",e=>{
+        if(!["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"," ","Enter","l","L","Escape"].includes(e.key))return;
+        e.preventDefault();
+        if(e.key==="Escape"){this.releaseNote();return;}
+        if(e.key.toLowerCase()==="l"){if(!e.repeat)this.toggleLatch();return;}
         if(e.key===" "||e.key==="Enter"){if(!e.repeat&&this.active)this.trigger();return;}
         this.x=clamp(this.x+(e.key==="ArrowRight"?.05:e.key==="ArrowLeft"?-.05:0),0,1);
         this.y=clamp(this.y+(e.key==="ArrowUp"?.05:e.key==="ArrowDown"?-.05:0),0,1);this.apply();
       });
-      this.surface.addEventListener("keyup",e=>{if(e.key===" "||e.key==="Enter")this.releaseNote();});
-      this.surface.addEventListener("blur",()=>this.releaseNote());
-      env.addEventListener("blur",()=>this.releaseNote());
+      this.surface.addEventListener("keyup",e=>{if(e.key===" "||e.key==="Enter")this.releaseMomentary();});
+      this.surface.addEventListener("blur",()=>this.releaseMomentary());
+      // Intentional synth holds survive focus changes while adjusting
+      // controls. For a live microphone, release on window focus loss.
+      env.addEventListener("blur",()=>this.mode.value==="microphone"?this.releaseNote():this.releaseMomentary());
       env.addEventListener("pagehide",()=>this.shutdown());
       this.audio.muted=true;
       this.monitor?.subscribeOutput?.(id=>this.changeOutput(id));
@@ -305,6 +317,7 @@
     loopOnly(){return this.loopPlaying&&this["loop-fx"].checked&&this["loop-only"].checked;}
     refreshPerformanceMode(){
       if(!this.held||!this.graph)return;
+      if(this.loopOnly()&&this.latched){this.releaseNote();return;}
       this.arpeggiator?.stop();this.graph.release(this.settings());
       if(!this.loopOnly())this.playHeld();
     }
@@ -325,8 +338,56 @@
       if(!loopOnly)this.graph?.move(note,s);
     }
     position(e){const rect=this.surface.getBoundingClientRect();this.x=clamp((e.clientX-rect.left)/rect.width,0,1);this.y=1-clamp((e.clientY-rect.top)/rect.height,0,1);this.apply();}
+    eventTime(e){return Number.isFinite(e.timeStamp)?e.timeStamp:this.env.performance.now();}
+    pointerDown(e){
+      if(!this.graph||!this.active||this.pointer!==null||e.isPrimary===false||(e.button!==undefined&&e.button!==0))return;
+      e.preventDefault();this.pointer=e.pointerId;
+      this.gesture={x:e.clientX,y:e.clientY,at:this.eventTime(e),type:e.pointerType||"mouse",moved:false};
+      this.surface.setPointerCapture(e.pointerId);this.position(e);this.trigger();
+    }
+    pointerMove(e){
+      if(this.pointer!==e.pointerId)return;
+      if(this.gesture&&Math.hypot(e.clientX-this.gesture.x,e.clientY-this.gesture.y)>12){
+        this.gesture.moved=true;this.lastTap=null;
+      }
+      this.position(e);
+    }
+    pointerUp(e){
+      if(this.pointer!==e.pointerId)return;
+      const gesture=this.gesture,now=this.eventTime(e);
+      this.pointer=null;this.gesture=null;
+      const tap=gesture&&!gesture.moved&&now-gesture.at<=350&&Math.hypot(e.clientX-gesture.x,e.clientY-gesture.y)<=12;
+      const previous=this.lastTap;
+      if(tap&&previous&&previous.type===gesture.type&&now-previous.at<=400&&
+         Math.hypot(e.clientX-previous.x,e.clientY-previous.y)<=28){
+        this.lastTap=null;this.lastDoubleAt=now;this.toggleLatch();
+        if(this.loopOnly())this.releaseNote();
+        return;
+      }
+      this.lastTap=tap?{x:e.clientX,y:e.clientY,at:now,type:gesture.type}:null;
+      if(!this.latched)this.releaseNote({preserveTap:true});
+    }
+    updateLatch(){
+      this.root.dataset.padLatched=String(this.latched);
+      this.latch.disabled=!this.active||this.loopOnly();
+      this.latch.setAttribute("aria-pressed",String(this.latched));
+      this.latch.textContent=this.latched?"Latch on":"Latch off";
+    }
+    toggleLatch(){
+      if(!this.active||!this.graph||this.loopOnly())return;
+      if(this.latched){this.releaseNote();return;}
+      this.latched=true;this.trigger();this.updateLatch();
+    }
     trigger(){if(!this.active||this.held)return;this.held=true;this.playHeld();this.root.dataset.padPlaying="true";}
-    releaseNote(){this.pointer=null;this.held=false;this.arpeggiator?.stop();this.graph?.release(this.settings());this.root.dataset.padPlaying="false";}
+    releaseMomentary(){
+      this.pointer=null;this.gesture=null;this.lastTap=null;
+      if(!this.latched)this.releaseNote();
+    }
+    releaseNote({preserveTap=false}={}){
+      this.pointer=null;this.gesture=null;if(!preserveTap)this.lastTap=null;
+      this.held=false;this.latched=false;this.arpeggiator?.stop();this.graph?.release(this.settings());
+      this.root.dataset.padPlaying="false";this.updateLatch();
+    }
     updateUI(){
       const mic=this.mode.value==="microphone",busy=Boolean(this.context)||this.starting||this.stopping;
       this.root.dataset.padMode=mic?"microphone":"synth";this.root.dataset.padActive=String(this.active);
@@ -348,7 +409,7 @@
       this["loop-status"].textContent=this.blob?(this.loopPlaying?"Loop playing · ":"Saved take · ")+formatTime(this.takeDuration):"No recorded take";
       this.root.dataset.loopPlaying=String(this.loopPlaying);
       for(const name of ["arp-bpm","arp-division","arp-direction","arp-octaves","arp-gate"])this[name].disabled=mic||!this.arp.checked;
-      this.arp.disabled=mic;
+      this.arp.disabled=mic;this.updateLatch();
     }
     async start(){
       if(this.starting||this.active||this.stopping)return;

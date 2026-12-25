@@ -84,7 +84,7 @@ test('pad UI enables synth without input permission; tab key-follow is input onl
   const h=harness();
   function el(value=''){return {value,checked:false,disabled:false,textContent:'',style:{},events:{},addEventListener(n,f){this.events[n]=f;},setAttribute(){},setPointerCapture(){},getBoundingClientRect(){return {left:0,top:0,width:100,height:100};}};}
   const values={mode:'synth',wave:'sine',filter:'lowpass',effect:'none',resonance:'.7',feedback:'25',wet:'45',volume:'30',attack:'.04',decay:'.18',sustain:'65',release:'.3',octave:'3','arp-bpm':'120','arp-division':'8','arp-direction':'up','arp-octaves':'2','arp-gate':'75','loop-volume':'100'};
-  const fields={};for(const name of ['mode','enable','stop','follow','surface','cursor','pitch','key','status','audio','record','record-stop','download','timer','wave','filter','effect','resonance','feedback','wet','volume','attack','decay','sustain','release','octave','consent','arp','arp-bpm','arp-division','arp-direction','arp-octaves','arp-gate','loop-play','loop-stop','loop-fx','loop-volume','loop-only','loop-status','overdub','undo'])fields[name]=el(values[name]);
+  const fields={};for(const name of ['mode','enable','stop','follow','surface','cursor','pitch','key','status','audio','record','record-stop','download','timer','wave','filter','effect','resonance','feedback','wet','volume','attack','decay','sustain','release','octave','consent','arp','arp-bpm','arp-division','arp-direction','arp-octaves','arp-gate','loop-play','loop-stop','loop-fx','loop-volume','loop-only','loop-status','overdub','undo','latch'])fields[name]=el(values[name]);
   Object.assign(fields.audio,{play:async()=>{},pause(){},setSinkId:async()=>{}});
   const root={dataset:{},querySelector:s=>fields[s.slice(10,-1)]};
   let acquisitions=0,releases=0,shown;
@@ -102,6 +102,27 @@ test('pad UI enables synth without input permission; tab key-follow is input onl
   assert.equal(shown.analyser,pad.graph.analyser);
   pad.trigger();assert.equal(root.dataset.padPlaying,'true');assert.ok(pad.graph.voice);
   pad.releaseNote();assert.equal(root.dataset.padPlaying,'false');
+  // The first click is momentary; the second click latches before release.
+  const gesture=(type,at,x=50,y=50,pointerType='mouse')=>fields.surface.events[type]({pointerId:1,clientX:x,clientY:y,timeStamp:at,pointerType,button:0,isPrimary:true,preventDefault(){}});
+  const tap=(at,x=50,y=50,pointerType='mouse')=>{gesture('pointerdown',at,x,y,pointerType);gesture('pointerup',at+30,x,y,pointerType);};
+  tap(100);assert.equal(pad.held,false);tap(220);assert.equal(pad.latched,true);assert.equal(pad.held,true);
+  assert.equal(fields.latch.textContent,'Latch on');assert.equal(root.dataset.padLatched,'true');
+  // A browser's native double-click must not toggle a second time.
+  fields.surface.events.dblclick({timeStamp:251,preventDefault(){}});assert.equal(pad.latched,true);
+  const voice=pad.graph.voice;gesture('pointerdown',1000);gesture('pointermove',1030,80,70);gesture('pointerup',1060,80,70);
+  assert.equal(pad.latched,true);assert.equal(pad.graph.voice,voice);assert.equal(pad.x,.8);
+  fields.surface.events.blur();assert.equal(pad.latched,true);
+  tap(1500,80,70);tap(1680,80,70);assert.equal(pad.latched,false);assert.equal(pad.held,false);
+  assert.equal(root.dataset.padLatched,'false');assert.equal(pad.graph.voice,null);
+  // Touch uses the same gesture logic without relying on native dblclick.
+  tap(2200,30,40,'touch');tap(2390,30,40,'touch');assert.equal(pad.latched,true);
+  fields.arp.checked=true;fields.arp.events.change();assert.ok(pad.arpeggiator);assert.equal(pad.held,true);
+  fields.latch.events.click();assert.equal(pad.latched,false);assert.equal(pad.arpeggiator.timer,null);
+  fields.arp.checked=false;fields.arp.events.change();
+  // A drag followed by a single click must not activate the latch.
+  gesture('pointerdown',3000);gesture('pointermove',3020,90,90);gesture('pointerup',3050,90,90);tap(3100,90,90);
+  assert.equal(pad.latched,false);
+  fields.latch.events.click();assert.equal(pad.latched,true);pad.releaseNote();assert.equal(pad.latched,false);
   await pad.startFollow();assert.equal(acquisitions,1);assert.equal(pad.followSession.analyser,sourceAnalyser);
   assert.deepEqual(h.captured,[]);
   // Record, replay, add FX without notes, overdub and undo. The original
