@@ -11,17 +11,16 @@
   <link rel="stylesheet" href="/assets/cookie-consent.css">
   <script src="/assets/cookie-consent.js" defer></script>
   <link rel="stylesheet" href="/assets/status-pages.css">
-  <script src="/assets/status-cycle.js" defer></script>
+  <script src="/assets/status-message.js"></script>
 </head>
 <body class="status-page">
   <main class="status-main" id="main">
-    <a class="status-brand" href="/" aria-label="Heketrocera homepage">Heketrocera</a>
-    <section class="status-card" data-status-cycle aria-labelledby="status-title">
+    <section class="status-content" data-status-random aria-labelledby="status-title">
       <header class="status-header">
         <h1 id="status-title"><span class="status-code">503</span><span>Temporarily unavailable</span></h1>
       </header>
-      <div class="status-slides" aria-live="off">
-          <div class="status-slide" data-status-slide>
+      <div class="status-variants">
+          <div class="status-variant" data-status-variant="1" data-moth-facing="left">
             <div class="status-illustration">
               <img src="/assets/images/PhospherBatMoth1.svg" width="434" height="398" alt="" decoding="async">
             </div>
@@ -30,7 +29,7 @@
               <p>The site is temporarily unavailable. Please return later.</p>
             </div>
           </div>
-          <div class="status-slide" data-status-slide hidden>
+          <div class="status-variant" data-status-variant="2" data-moth-facing="left" hidden>
             <div class="status-illustration">
               <img src="/assets/images/PhospherMothBat2.svg" width="274" height="442" alt="" decoding="async">
             </div>
@@ -39,7 +38,7 @@
               <p>The website may be undergoing maintenance.</p>
             </div>
           </div>
-          <div class="status-slide" data-status-slide hidden>
+          <div class="status-variant" data-status-variant="3" data-moth-facing="right" hidden>
             <div class="status-illustration">
               <img src="/assets/images/PhospherMothBat3.svg" width="469" height="454" alt="" decoding="async">
             </div>
@@ -48,7 +47,7 @@
               <p>The page is not available just now.</p>
             </div>
           </div>
-          <div class="status-slide" data-status-slide hidden>
+          <div class="status-variant" data-status-variant="4" data-moth-facing="front" hidden>
             <div class="status-illustration">
               <img src="/assets/images/PhospherMothBat4.svg" width="188" height="448" alt="" decoding="async">
             </div>
@@ -58,13 +57,6 @@
             </div>
           </div>
       </div>
-      <div class="status-controls" data-status-controls hidden role="group" aria-label="Moth cycle controls">
-        <button type="button" data-status-prev aria-label="Previous message" title="Previous message">←</button>
-        <span class="status-counter" data-status-counter aria-hidden="true">1 / 4</span>
-        <button type="button" data-status-pause aria-label="Pause moth cycle">Pause</button>
-        <button type="button" data-status-next aria-label="Next message" title="Next message">→</button>
-      </div>
-      <p class="status-announcement" data-status-announcement aria-live="polite" aria-atomic="true"></p>
       <div class="status-actions">
           <a class="status-action" href="/">Return home</a>
           <button class="status-action status-retry" type="button" data-status-retry hidden>Try again</button>

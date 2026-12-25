@@ -1,112 +1,74 @@
-/* Standalone Heketrocera error and holding pages. Keep the same original
-   phosphermoth artwork, fonts and mustard palette as the main site. */
+/* The original phosphermoths and their messages sit directly on black. */
 .status-page{
   min-height:100vh;min-height:100svh;max-width:none;
   padding:clamp(1rem,4vw,3rem);display:grid;place-items:center;
-  background:radial-gradient(ellipse at 50% 42%,#181305 0,#080705 46%,#000 80%);
+  background:#000
 }
 .status-main{
-  max-width:54rem;width:100%;display:grid;justify-items:center;gap:1rem;
+  max-width:61rem;width:100%;display:grid;justify-items:center;
+  gap:clamp(1rem,3vw,2rem)
 }
-.status-brand{
-  color:var(--gold,#ffd563);font:normal clamp(1.8rem,5vw,2.8rem)/1.15 var(--heading-secondary,Georgia,serif);
-  text-decoration:none;letter-spacing:.035em;text-align:center
-}
-.status-brand:hover{color:var(--hover-gold,#fdb900)}
-.status-card{
-  box-sizing:border-box;position:relative;width:100%;min-width:0;
-  padding:clamp(1rem,3.7vw,2.5rem);
-  border:1px solid #98743d;border-radius:clamp(.6rem,2vw,1rem);
-  background:radial-gradient(ellipse at 24% 45%,#29200e 0,transparent 57%),linear-gradient(135deg,#1a140c,#090806 50%,#171208);
-  box-shadow:inset 0 0 0 3px #10100d,inset 0 0 0 4px #68491f,0 1rem 2.5rem #000b;
-}
-.status-header{
-  padding-bottom:.85rem;border-bottom:1px solid #644c24;
-  text-align:center
-}
+.status-content{box-sizing:border-box;width:100%;min-width:0}
+.status-header{padding-bottom:clamp(.7rem,2vw,1.5rem);text-align:center}
 .status-header h1{
-  display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:.35rem .8rem;
-  color:var(--gold,#ffd563);font:normal clamp(1.15rem,3vw,1.65rem)/1.2 "Copperplate Light",Copperplate,Georgia,serif;margin:0
+  display:flex;align-items:baseline;justify-content:center;flex-wrap:wrap;gap:.3rem .8rem;
+  color:var(--gold,#ffd563);font:300 clamp(1rem,2.5vw,1.45rem)/1.3 "Copperplate Light",Copperplate,Georgia,serif;
+  margin:0
 }
 .status-code{
-  font:normal clamp(2rem,5vw,3.1rem)/1 var(--display-type,Georgia,serif);
-  color:var(--gold,#ffd563);font-variant-numeric:lining-nums tabular-nums
+  font:normal clamp(1.8rem,4.5vw,2.8rem)/1 var(--display-type,Georgia,serif);
+  font-variant-numeric:lining-nums tabular-nums
 }
-.status-header h1 .status-code + span{
-  border-left:1px solid #8b6835;padding-left:.85rem
+.status-variant{
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+  grid-template-areas:"illustration message";
+  align-items:center;gap:clamp(1rem,3.5vw,3rem)
 }
-.status-slides{padding-block:clamp(.8rem,3vw,1.6rem)}
-.status-slide{
-  display:grid;grid-template-columns:minmax(0,1.03fr) minmax(0,1fr);
-  align-items:center;gap:clamp(1rem,3vw,2.5rem)
-}
-.status-slide[hidden],.status-controls[hidden],.status-retry[hidden]{display:none}
+.status-variant[data-moth-facing="left"]{grid-template-areas:"message illustration"}
+.status-variant[hidden],.status-retry[hidden]{display:none}
+/* The head script chooses before the page is parsed; this also prevents a
+   flash of the fallback moth before DOMContentLoaded removes hidden. */
+html[data-status-choice] .status-variant{display:none}
+html[data-status-choice="1"] .status-variant[data-status-variant="1"],
+html[data-status-choice="2"] .status-variant[data-status-variant="2"],
+html[data-status-choice="3"] .status-variant[data-status-variant="3"],
+html[data-status-choice="4"] .status-variant[data-status-variant="4"]{display:grid}
 .status-illustration{
-  display:grid;place-items:center;min-width:0;
-  height:clamp(14rem,42vh,22rem);isolation:isolate
+  grid-area:illustration;display:grid;place-items:center;min-width:0;
+  height:clamp(12rem,48vh,25rem)
 }
 .status-illustration img{
-  display:block;width:100%;height:100%;min-height:0;max-width:100%;object-fit:contain;
-  filter:drop-shadow(0 0 .45rem #ffd56322)
+  display:block;width:100%;height:100%;min-height:0;max-width:100%;object-fit:contain
 }
-.status-message{text-align:left;min-width:0}
+.status-message{grid-area:message;text-align:left;min-width:0;max-width:27rem}
+.status-variant[data-moth-facing="left"] .status-message{text-align:right;justify-self:end}
 .status-message h2{
-  color:var(--gold,#ffd563);font:normal clamp(1.7rem,4vw,2.7rem)/1.12 var(--heading-secondary,Georgia,serif);
-  margin:0 0 1rem;overflow-wrap:break-word;text-wrap:balance
+  color:var(--gold,#ffd563);font:normal clamp(1.7rem,4vw,3.1rem)/1.12 var(--heading-secondary,Georgia,serif);
+  margin:0 0 .8rem;overflow-wrap:break-word;text-wrap:balance
 }
 .status-message p{
   margin:0;color:var(--foreground,#f5f2e9);
-  font:normal clamp(1.05rem,2.1vw,1.35rem)/1.55 var(--display-type,Georgia,serif);
-  max-width:25ch;overflow-wrap:break-word
+  font:normal clamp(1rem,2.1vw,1.4rem)/1.5 var(--display-type,Georgia,serif);
+  max-width:32ch;overflow-wrap:break-word
 }
-.status-controls{
-  display:flex;align-items:center;justify-content:center;gap:.45rem;flex-wrap:wrap;margin:.15rem auto 1rem
-}
-.status-controls button,.status-action{
-  display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;
-  min-height:2.65rem;padding:.35rem .8rem;cursor:pointer;
-  color:var(--gold,#ffd563);background:#100d08;border:1px solid #8c6d36;border-radius:.3rem;
-  font:300 1rem/1.25 "Copperplate Light",Copperplate,Georgia,serif;text-decoration:none
-}
-.status-controls button[data-status-prev],.status-controls button[data-status-next]{
-  min-width:2.65rem;font-family:Georgia,serif;font-size:1.25rem;padding:.35rem
-}
-.status-controls button[data-status-pause]{min-width:5rem}
-.status-counter{
-  min-width:3.5rem;text-align:center;color:#ceb88b;font-size:.9rem;font-variant-numeric:tabular-nums
-}
+.status-variant[data-moth-facing="left"] .status-message p{margin-left:auto}
 .status-actions{
-  display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:.65rem;
-  padding-top:1rem;border-top:1px solid #644c24
+  display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:.8rem 1.5rem;
+  margin-top:clamp(1.1rem,3vw,2rem)
 }
 .status-action{
-  border-color:var(--gold,#ffd563);padding:.55rem 1.35rem;
-  font:normal 1.1rem/1.2 "WF Fafner",Georgia,serif;
+  color:var(--gold,#ffd563);border:0;background:none;cursor:pointer;padding:.25rem;
+  font:normal 1.1rem/1.35 "WF Fafner",Georgia,serif;text-decoration:underline;text-underline-offset:.25em
 }
-.status-controls button:hover,.status-action:hover{
-  color:#100b03;background:var(--gold,#ffd563);border-color:var(--gold,#ffd563)
-}
-.status-controls button:focus-visible,.status-action:focus-visible,.status-brand:focus-visible{
-  outline:2px solid var(--gold,#ffd563);outline-offset:4px
-}
-.status-announcement{
-  position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap
-}
-@media(prefers-reduced-motion:no-preference){
-  .status-slide:not([hidden]){animation:status-reveal .4s ease-out both}
-}
-@keyframes status-reveal{from{opacity:0}to{opacity:1}}
+.status-action:hover{color:var(--hover-gold,#fdb900)}
+.status-action:focus-visible{outline:2px solid var(--gold,#ffd563);outline-offset:4px}
 @media(max-width:39rem){
-  .status-page{padding:.9rem}
-  .status-card{padding:1rem}
-  .status-slide{grid-template-columns:1fr;gap:.75rem}
-  .status-illustration{height:clamp(10rem,36svh,16rem)}
-  .status-message{text-align:center;min-height:9rem;display:flex;flex-direction:column;justify-content:center;align-items:center}
-  .status-message h2{margin:0 0 .55rem}
-  .status-message p{max-width:32ch}
-}
-@media(max-width:24rem){
-  .status-header h1 .status-code+span{border-left:0;padding-left:0}
-  .status-header h1{flex-direction:column}
-  .status-controls{gap:.3rem}
+  .status-page{padding:1rem .9rem}
+  /* Retain the opposite-facing composition on narrower screens instead
+     of stacking the picture above its message. */
+  .status-variant{grid-template-columns:minmax(0,38fr) minmax(0,62fr);gap:clamp(.55rem,3vw,1.25rem)}
+  .status-variant[data-moth-facing="left"]{grid-template-columns:minmax(0,62fr) minmax(0,38fr)}
+  .status-illustration{height:clamp(7rem,34svh,17rem)}
+  .status-message h2{font-size:clamp(1.3rem,5.2vw,1.8rem);margin-bottom:.55rem}
+  .status-message p{font-size:clamp(.95rem,3.6vw,1.12rem);line-height:1.45}
 }

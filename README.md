@@ -24,10 +24,11 @@ When choosing the production host, map `/aboutkafkatron/` to `/kafkatron/about/`
 
 ## Error and holding pages
 
-The status pages use the shared Heketrocera fonts, the four original
-phosphermoth illustrations, and a shared, accessible eight-second message
-cycle (manual navigation pauses it; reduced-motion preferences disable
-autoplay). The first message and homepage link work without JavaScript.
+The status pages use the shared Heketrocera fonts and four original
+phosphermoth illustrations on a plain black background. One paired moth and
+message is selected at random on each fresh page load and remains static.
+Left-facing moths appear to the right of their messages, and the others to
+the left. The first message and homepage link work without JavaScript.
 
 | Preview path | Intended use |
 | --- | --- |
