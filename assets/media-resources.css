@@ -1,0 +1,136 @@
+/* Design recovered from the original Heketrocera Media Resources page. */
+.heketrocera-resources {
+  --bg: #181816;
+  --row: #1e1e1b;
+  --hover: #2a2923;
+  --gold: #d5b980;
+  --text: #e8e1d3;
+  --muted: #b2a99b;
+  --border: #4a4438;
+  max-width: 1160px;
+  margin: auto;
+  padding: clamp(16px, 4vw, 40px);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-family: Georgia, "Times New Roman", serif;
+  box-sizing: border-box;
+}
+.heketrocera-resources * {
+  box-sizing: border-box;
+}
+.heketrocera-resources h2 {
+  font-size: clamp(24px, 3vw, 36px);
+  font-weight: normal;
+  letter-spacing: .06em;
+  color: var(--gold);
+  margin: 0 0 14px;
+}
+.heketrocera-resources .intro {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.7;
+  margin-bottom: 26px;
+}
+.heketrocera-resources .nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 26px;
+}
+.heketrocera-resources .nav a {
+  border: 1px solid #65573b;
+  padding: 8px 10px;
+  font: 11px/1.4 Arial, sans-serif;
+  text-transform: uppercase;
+  letter-spacing: .07em;
+}
+.heketrocera-resources .nav a:hover {
+  background: #342f25;
+}
+.heketrocera-resources a {
+  color: var(--gold);
+  text-decoration: none;
+}
+.heketrocera-resources a:hover {
+  color: #fff0c9;
+  text-decoration: underline;
+}
+.heketrocera-resources .table-wrap {
+  overflow-x: auto;
+}
+.heketrocera-resources table {
+  width: 100%;
+  min-width: 650px;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+.heketrocera-resources th,
+.heketrocera-resources td {
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--border);
+  padding: 14px;
+  overflow-wrap: anywhere;
+}
+.heketrocera-resources thead th {
+  font: 11px/1.5 Arial, sans-serif;
+  text-transform: uppercase;
+  letter-spacing: .12em;
+  color: var(--gold);
+  border-top: 1px solid var(--border);
+}
+.heketrocera-resources td {
+  background: var(--row);
+  font-size: 14px;
+  line-height: 1.6;
+}
+.heketrocera-resources tbody tr:hover td {
+  background: var(--hover);
+}
+.heketrocera-resources tr.category th {
+  background: #322d25;
+  color: #d9c393;
+  font: 12px/1.5 Arial, sans-serif;
+  letter-spacing: .11em;
+  text-transform: uppercase;
+  border-top: 1px solid #a18b62;
+  padding: 15px;
+}
+.heketrocera-resources .licence {
+  font-weight: bold;
+  color: var(--gold);
+}
+.heketrocera-resources .detail {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  margin-top: 5px;
+}
+.heketrocera-resources .notes {
+  margin-top: 26px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.8;
+}
+.heketrocera-resources .notes h3 {
+  color: var(--gold);
+  font-size: 19px;
+  font-weight: normal;
+}
+@media (max-width: 650px) {
+  .heketrocera-resources {
+    padding: 15px;
+  }
+  .heketrocera-resources th,
+  .heketrocera-resources td {
+    padding: 11px;
+  }
+}
+
+.heketrocera-resources .table-wrap:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+}
