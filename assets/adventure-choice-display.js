@@ -6,6 +6,7 @@
     "C": ["01111","10000","10000","10000","10000","10000","01111"],
     "D": ["11110","10001","10001","10001","10001","10001","11110"],
     "E": ["11111","10000","10000","11110","10000","10000","11111"],
+    "F": ["11111","10000","10000","11110","10000","10000","10000"],
     "G": ["01110","10001","10000","10111","10001","10001","01110"],
     "H": ["10001","10001","10001","11111","10001","10001","10001"],
     "I": ["111","010","010","010","010","010","111"],
@@ -24,16 +25,18 @@
     " ": ["000","000","000","000","000","000","000"],
     "’": ["11","01","10","00","00","00","00"],
     "'": ["11","01","10","00","00","00","00"],
+    ".": ["0","0","0","0","0","1","1"],
+    "-": ["000","000","000","111","000","000","000"],
     "?": ["01110","10001","00010","00100","00100","00000","00100"]
   };
 
-  function buildLabel(text, columns, rows) {
+  function buildLabel(text, columns, rows, centerRow = rows * .84) {
     const chars = [...text.toUpperCase()].map(char => glyphs[char] || glyphs["?"]);
     const length = chars.reduce((sum, glyph) => sum + glyph[0].length + 1, -1);
     const scaleX = 1;
     const scaleY = 2;
     const startColumn = Math.max(0, Math.floor((columns - length * scaleX) / 2));
-    const startRow = Math.round(rows * .84 - 7 * scaleY / 2);
+    const startRow = Math.round(centerRow - 7 * scaleY / 2);
     const lit = new Set();
     let offset = startColumn;
     for (const glyph of chars) {
@@ -62,45 +65,55 @@
     if (width < 24 || height < 24) return false;
 
     // Preserve fine details on small screens, but keep the segments visible.
-    const columns = Math.max(78, Math.min(104, Math.round(width / 3.65)));
-    const rows = Math.max(1, Math.round(columns * height / width * 1.22));
+    const labelOnly = !image;
+    const columns = labelOnly ? 128 : Math.max(78, Math.min(104, Math.round(width / 3.65)));
+    const rows = labelOnly ? 34 : Math.max(1, Math.round(columns * height / width * 1.22));
     const samples = 4;
     const pitchX = width / columns;
     const pitchY = height / rows;
 
     // Rasterise the content into a temporary transparent sampling buffer.
-    const mask = document.createElement("canvas");
-    mask.width = columns * samples;
-    mask.height = rows * samples;
-    const sample = mask.getContext("2d", { willReadFrequently: true });
-    if (!sample) return false;
-    sample.setTransform(mask.width / width, 0, 0, mask.height / height, 0, 0);
-    sample.imageSmoothingEnabled = true;
-    sample.imageSmoothingQuality = "high";
+    let mask, pixels;
+    if (!labelOnly) {
+      mask = document.createElement("canvas");
+      mask.width = columns * samples;
+      mask.height = rows * samples;
+      const sample = mask.getContext("2d", { willReadFrequently: true });
+      if (!sample) return false;
+      sample.setTransform(mask.width / width, 0, 0, mask.height / height, 0, 0);
+      sample.imageSmoothingEnabled = true;
+      sample.imageSmoothingQuality = "high";
 
-    const inset = width * .075;
-    const emblemTop = height * .075;
-    const emblemBottom = height * .72;
-    const emblemWidth = width - inset * 2;
-    const emblemHeight = emblemBottom - emblemTop;
-    const sourceWidth = Number(image.getAttribute("width")) || image.naturalWidth;
-    const sourceHeight = Number(image.getAttribute("height")) || image.naturalHeight;
-    const fit = Math.min(emblemWidth / sourceWidth, emblemHeight / sourceHeight);
-    const drawWidth = sourceWidth * fit;
-    const drawHeight = sourceHeight * fit;
+      const inset = width * .075;
+      const emblemTop = height * .075;
+      const emblemBottom = height * .72;
+      const emblemWidth = width - inset * 2;
+      const emblemHeight = emblemBottom - emblemTop;
+      const sourceWidth = Number(image.getAttribute("width")) || image.naturalWidth;
+      const sourceHeight = Number(image.getAttribute("height")) || image.naturalHeight;
+      const fit = Math.min(emblemWidth / sourceWidth, emblemHeight / sourceHeight);
+      const drawWidth = sourceWidth * fit;
+      const drawHeight = sourceHeight * fit;
 
-    sample.drawImage(
-      image,
-      (width - drawWidth) / 2,
-      emblemTop + (emblemHeight - drawHeight) / 2,
-      drawWidth,
-      drawHeight
-    );
+      sample.drawImage(
+        image,
+        (width - drawWidth) / 2,
+        emblemTop + (emblemHeight - drawHeight) / 2,
+        drawWidth,
+        drawHeight
+      );
+      pixels = sample.getImageData(0, 0, mask.width, mask.height).data;
+    }
 
-    // A true 5×7 segment alphabet keeps the words readable at low resolution.
-    const labelCells = buildLabel(label.textContent.trim(), columns, rows);
-
-    const pixels = sample.getImageData(0, 0, mask.width, mask.height).data;
+    // The protocol link uses the same 5×7 alphabet, but has two centred
+    // lines and no empty display cells or casing behind the letters.
+    const text = label.textContent.trim();
+    const labelCells = labelOnly
+      ? new Set([
+        ...buildLabel(text.split(/\s+/)[0], columns, rows, 8.5),
+        ...buildLabel(text.split(/\s+/).slice(1).join(" "), columns, rows, 25.5)
+      ])
+      : buildLabel(text, columns, rows);
     const ratio = Math.min(window.devicePixelRatio || 1, 2);
 
     // Separate the static unlit grid from the illuminated segments so neither
@@ -118,8 +131,10 @@
     const steady = prepareCanvas(lights);
     const flicker = prepareCanvas(flickerLights);
     if (!background || !steady || !flicker) return false;
-    background.fillStyle = "#080604";
-    background.fillRect(0, 0, width, height);
+    if (!labelOnly) {
+      background.fillStyle = "#080604";
+      background.fillRect(0, 0, width, height);
+    }
 
     // The gaps are deliberately much wider than in a drawn grid overlay.
     // Faint outer edges make the lit cells luminous without filling the gaps.
@@ -132,11 +147,13 @@
     for (let row = 0; row < rows; row++) {
       for (let column = 0; column < columns; column++) {
         let alpha = 0;
-        for (let sy = 0; sy < samples; sy++) {
-          for (let sx = 0; sx < samples; sx++) {
-            const x = column * samples + sx;
-            const y = row * samples + sy;
-            alpha += pixels[(y * mask.width + x) * 4 + 3];
+        if (pixels) {
+          for (let sy = 0; sy < samples; sy++) {
+            for (let sx = 0; sx < samples; sx++) {
+              const x = column * samples + sx;
+              const y = row * samples + sy;
+              alpha += pixels[(y * mask.width + x) * 4 + 3];
+            }
           }
         }
 
@@ -146,8 +163,10 @@
 
         // All cells have the same dark housing, including the ones that
         // temporarily dim beneath the independently animated light layers.
-        background.fillStyle = "#221509";
-        background.fillRect(x, y, segmentWidth, segmentHeight);
+        if (!labelOnly) {
+          background.fillStyle = "#221509";
+          background.fillRect(x, y, segmentWidth, segmentHeight);
+        }
         if (coverage < .10) continue;
 
         // A deterministic scatter of roughly one cell in eight has its own
@@ -193,10 +212,10 @@
   async function initialise(display) {
     const image = display.querySelector(".adventure-choice-emblem");
     const label = display.querySelector(".adventure-choice-label");
-    if (!image || !label) return;
+    if (!label || (!image && !display.classList.contains("adventure-restart-display"))) return;
 
     try {
-      await loadImage(image);
+      if (image) await loadImage(image);
     } catch {
       return; // Leave the original image and live text in place.
     }
@@ -243,3 +262,4 @@
 
   document.querySelectorAll(".adventure-choice-display").forEach(initialise);
 })();
+
