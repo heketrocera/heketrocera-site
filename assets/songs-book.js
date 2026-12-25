@@ -107,12 +107,6 @@
       this.media.set(video, {wrapper, poster, ready: false});
     }
 
-    hasFrame(video) {
-      const media = this.media.get(video);
-      return (!media || media.ready) && video.readyState >= 2 &&
-        !video.seeking && video.videoWidth > 0 && video.videoHeight > 0;
-    }
-
     presentFrame(video, generation) {
       const media = this.media.get(video);
       if (!media || media.ready) return;
@@ -133,8 +127,8 @@
       } else show();
     }
 
-    // Build one opaque paper page. Capture a visited video at its paused
-    // frame; otherwise use its static poster, never a moving video layer.
+    // Build each opaque paper face from the opening-frame poster. Do not
+    // capture the current video frame: a visited page may be near its end.
     snapshotPage(index, side) {
       const videos = this.videos(index);
       const split = videos.length === 2;
@@ -144,22 +138,6 @@
       const page = this.document.createElement("div");
       page.className = "songs-turn-page songs-turn-page--" + side;
       if (this.spreads[index].dataset.gutter === "dark") page.dataset.gutter = "dark";
-      if (this.hasFrame(video)) {
-        try {
-          const canvas = this.document.createElement("canvas");
-          const width = video.videoWidth / (crop ? 2 : 1);
-          const x = crop && side === "right" ? width : 0;
-          canvas.width = Math.min(960, Math.round(width));
-          canvas.height = Math.round(canvas.width * video.videoHeight / width);
-          const context = canvas.getContext("2d");
-          if (context) {
-            context.drawImage(video, x, 0, width, video.videoHeight,
-              0, 0, canvas.width, canvas.height);
-            page.append(canvas);
-            return page;
-          }
-        } catch { /* An undecodable frame falls back to the poster. */ }
-      }
       const poster = this.document.createElement("img");
       poster.alt = "";
       poster.src = video.poster;
@@ -257,14 +235,16 @@
         spread.hidden = i !== next;
         if (i !== next) this.videos(i).forEach(video => video.pause());
       });
-      // Resume a visited page from its last displayed frame instead of
-      // seeking every hidden video to zero on each page turn.
+      // Every newly opened spread starts at the beginning. Cover any previous
+      // decoded frame with the same opening image used by the paper turn,
+      // until the restarted video actually presents a new frame.
       this.videos(next).forEach(video => {
         const media = this.media.get(video);
-        if (media && !this.hasFrame(video)) {
+        if (media) {
           media.ready = false;
           media.wrapper.dataset.ready = "false";
         }
+        if (video.currentTime !== 0) video.currentTime = 0;
       });
       this.index = next;
       this.stage.dataset.layout = this.spreads[next].classList.contains("songs-spread--single") ? "single" : "spread";
@@ -397,6 +377,7 @@
   if (typeof module === "object" && module.exports) module.exports = { SongsBook };
   else document.querySelectorAll("[data-songs-book]").forEach(root => new SongsBook(root));
 })();
+
 
 
 

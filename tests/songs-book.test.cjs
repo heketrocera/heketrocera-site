@@ -91,7 +91,7 @@ test("corner turners follow the cover width and direction; boundary buttons are 
 });
 
 
-test("animated navigation pauses the outgoing frame, ignores overlapping turns and resumes visited pages",async()=>{
+test("animated navigation pauses the outgoing frame, ignores overlapping turns and restarts visited pages",async()=>{
   const h=harness();h.visible(true);h.book.show(1);await flush();
   const outgoing=h.spreads[1].videos[0];
   outgoing.currentTime=12.4;
@@ -116,7 +116,7 @@ test("animated navigation pauses the outgoing frame, ignores overlapping turns a
   assert.equal(outgoing.currentTime,12.4);
   h.book.canAnimate=false;
   h.book.show(1);await flush();
-  assert.equal(outgoing.currentTime,12.4);
+  assert.equal(outgoing.currentTime,0);
   assert.equal(outgoing.playing,true);
 });
 
@@ -184,3 +184,41 @@ test("a spread turn uses two stationary pages and exactly one leaf with front an
   }
 });
 
+
+
+test("paper turn faces always use opening posters, even after a video has played", () => {
+  const h=harness();
+  h.document.createElement=tag=>{
+    assert.notEqual(tag,"canvas","a page turn must not capture a late video frame");
+    return {tag,dataset:{},children:[],append(child){this.children.push(child);}};
+  };
+  const full=h.spreads[1].videos[0];
+  full.currentTime=28.5;full.poster="opening-spread.webp";
+  const left=h.book.snapshotPage(1,"left").children[0];
+  const right=h.book.snapshotPage(1,"right").children[0];
+  assert.equal(left.src,full.poster);assert.equal(right.src,full.poster);
+  assert.equal(left.className,"songs-turn-crop songs-turn-crop--left");
+  assert.equal(right.className,"songs-turn-crop songs-turn-crop--right");
+  const [splitLeft,splitRight]=h.spreads[3].videos;
+  splitLeft.poster="opening-left.webp";splitRight.poster="opening-right.webp";
+  splitLeft.currentTime=29;splitRight.currentTime=29;
+  assert.equal(h.book.snapshotPage(3,"left").children[0].src,splitLeft.poster);
+  assert.equal(h.book.snapshotPage(3,"right").children[0].src,splitRight.poster);
+});
+
+test("reopening both halves of a spread covers stale frames and seeks to zero", () => {
+  const h=harness();
+  h.book.show(3);
+  const videos=h.spreads[3].videos;
+  for(const video of videos) {
+    video.currentTime=29;
+    h.book.media.set(video,{ready:true,wrapper:{dataset:{ready:"true"}}});
+  }
+  h.book.show(4);h.book.show(3);
+  for(const video of videos) {
+    const media=h.book.media.get(video);
+    assert.equal(video.currentTime,0);
+    assert.equal(media.ready,false);
+    assert.equal(media.wrapper.dataset.ready,"false");
+  }
+});
