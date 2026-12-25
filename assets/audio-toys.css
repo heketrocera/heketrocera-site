@@ -375,7 +375,6 @@
 .pad-control-group label{min-width:0;gap:.2rem}
 .pad-control-group input[type=range]{margin:0;min-height:1.35rem}
 .pad-control-group select,.pad-arpeggiator input[type=number]{box-sizing:border-box;min-height:2.4rem;padding:.3rem .45rem;font-size:.92rem}
-.pad-play-help{text-align:center;margin:.15rem 0 .5rem;font-size:.8rem}
 .pad-surface-column .pad-readouts{margin:.45rem 0}
 .pad-surface-column .instrument-readout{padding:.5rem .65rem}
 .pad-surface-column .pad-readouts output{font-size:clamp(.95rem,1.4vw,1.25rem)}
@@ -535,9 +534,10 @@
 }
 
 /* Latch holds an intentional note/arpeggio or microphone FX gate. */
-.pad-latch-row{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:.35rem .6rem;margin:.35rem 0 .5rem}
-.pad-latch-row .pad-play-help{margin:0;flex:1 1 9rem;text-align:left}
-.kaoss-performance [data-pad-latch]{min-height:2.25rem;padding:.3rem .55rem;font-size:.86rem}
+.pad-enable-controls{display:flex;flex-wrap:wrap;align-items:center;gap:.35rem .5rem;max-width:100%}
+.pad-latch-control{display:inline-flex;position:relative;align-items:center}
+.pad-latch-help{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.pad-latch-control button:disabled{pointer-events:none}
 .kaoss-instrument[data-pad-latched="true"] [data-pad-latch]{
   color:#ffdfa1;border-color:#ffc456;background:#3b250c;text-shadow:0 0 .45rem #ff9d36;
 }
@@ -621,3 +621,8 @@
 
 .pad-key-choice{display:grid;gap:.35rem;min-width:0;max-width:100%}
 .pad-key-choice select{width:100%;min-width:0}
+
+/* A compact latch in the upper toolbar, with a native hover tooltip. */
+.kaoss-performance .instrument-toolbar [data-pad-latch]{
+  min-height:1.65rem;padding:.2rem .42rem;font-size:.72rem;line-height:1.15
+}
