@@ -95,6 +95,7 @@
         <p class="instrument-status" data-instrument-status role="status">Input off</p>
       </div>
     </section>
+    <div class="audio-workbench">
     <section class="audio-instrument" data-scope-instrument data-state="idle" aria-labelledby="scope-title">
       <h2 id="scope-title">Oscilloscope</h2>
       <div class="instrument-frame">
@@ -154,14 +155,14 @@
         </div>
         <div class="pad-layout">
           <div class="pad-surface-column">
-            <div class="pad-axis pad-axis-y"><span class="synth-only">Filter cutoff</span><span class="mic-only">Effect intensity</span></div>
+            <div class="pad-axis pad-axis-y"><span class="pad-normal-axis synth-only">Filter cutoff</span><span class="pad-normal-axis mic-only">Effect intensity</span><span class="pad-loop-axis">Filter cutoff</span></div>
             <div class="instrument-screen pad-screen">
               <div class="pad-surface" data-pad-surface tabindex="0" role="application" aria-label="Synthesiser XY pad">
                 <div class="pad-grid" aria-hidden="true"></div>
                 <div class="pad-crosshair" data-pad-cursor aria-hidden="true"></div>
               </div>
             </div>
-            <div class="pad-axis"><span class="synth-only">Pitch / octave</span><span class="mic-only">Filter cutoff</span></div>
+            <div class="pad-axis"><span class="pad-normal-axis synth-only">Pitch / octave</span><span class="pad-normal-axis mic-only">Filter cutoff</span><span class="pad-loop-axis">Effect intensity</span></div>
             <p class="pad-instruction">Press and drag, or use arrow keys to position and Space to play.</p>
           </div>
           <div class="pad-controls">
@@ -186,6 +187,15 @@
               <label>Sustain<input data-pad-sustain type="range" min="0" max="100" value="65"></label>
               <label>Release (s)<input data-pad-release type="range" min=".02" max="2" step=".02" value=".3"></label>
             </fieldset>
+            <fieldset class="pad-arpeggiator synth-only">
+              <legend>Arpeggiator</legend>
+              <label class="pad-arp-enable"><input type="checkbox" data-pad-arp> Arpeggiate held notes</label>
+              <label>Tempo (BPM)<input data-pad-arp-bpm type="number" min="40" max="240" step="1" value="120" inputmode="numeric"></label>
+              <label>Rate<select data-pad-arp-division><option value="4">1/4</option><option value="8" selected>1/8</option><option value="16">1/16</option></select></label>
+              <label>Direction<select data-pad-arp-direction><option value="up">Up</option><option value="down">Down</option><option value="updown">Up / down</option></select></label>
+              <label>Octave range<select data-pad-arp-octaves><option value="1">1</option><option value="2" selected>2</option><option value="3">3</option></select></label>
+              <label class="pad-arp-gate">Gate<input data-pad-arp-gate type="range" min="15" max="95" value="75"></label>
+            </fieldset>
           </div>
         </div>
         <p class="pad-instruction synth-only">Enable the pad to play original tones. Follow input key to constrain notes to the estimated key, without playing the browser tab through the pad.</p>
@@ -198,12 +208,28 @@
             <button type="button" data-pad-record-stop disabled>■ Stop recording</button>
             <button type="button" data-pad-download disabled>Download session audio (WAV)</button>
           </div>
-          <p class="pad-instruction">Records the pad output only, up to five minutes. Direct tab audio and the direct monitor are never recorded.</p>
+          <div class="pad-loop-panel">
+            <div class="pad-record-heading"><span>Loop deck</span><output data-pad-loop-status>No recorded take</output></div>
+            <div class="pad-record-controls">
+              <button type="button" data-pad-loop-play disabled>▶ Play loop</button>
+              <button type="button" data-pad-loop-stop disabled>■ Stop loop</button>
+              <button type="button" data-pad-overdub disabled>Overdub one loop</button>
+              <button type="button" data-pad-undo disabled>Undo last take</button>
+            </div>
+            <div class="pad-loop-controls">
+              <label class="pad-loop-check"><input type="checkbox" data-pad-loop-fx> Process loop through effects</label>
+              <label class="pad-loop-check"><input type="checkbox" data-pad-loop-only disabled> Pad controls loop effects only</label>
+              <label>Loop level<input type="range" data-pad-loop-volume min="0" max="100" value="100"></label>
+            </div>
+            <p class="pad-instruction">Play a saved take, layer new notes or effects, then record one full loop as a new take. Undo restores the preceding take. A normal recording can capture several repetitions.</p>
+          </div>
+          <p class="pad-instruction">Records the pad output only, up to five minutes per take. Direct tab audio and the direct monitor are never recorded. Takes stay in this page until downloaded.</p>
         </div>
         <p class="instrument-status" data-pad-status role="status">Pad off</p>
         <audio data-pad-audio playsinline hidden></audio>
       </div>
     </section>
+    </div>
     <p class="audio-privacy">Audio is analysed locally in your browser and, when the monitor is enabled, played live through your selected output. Recording is opt-in and local to the pad; browser-tab audio is analysed for key detection, never routed to the pad or its recorder. Microphone recordings require permission. No audio is uploaded. When sharing a tab, its video is not processed.</p>
     <noscript><p>Enable JavaScript to use the audio instruments.</p></noscript>
   </main>

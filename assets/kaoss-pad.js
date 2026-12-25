@@ -15,6 +15,39 @@
     const midi=12*(octave+1)+(key?.tonic??0)+intervals[step%7]+12*Math.floor(step/7);
     return {midi,frequency:440*Math.pow(2,(midi-69)/12),label:noteNames[midi%12]+(Math.floor(midi/12)-1)};
   }
+  function arpNote(base,key,index,octaves=1,direction="up"){
+    const scale=key?.mode==="minor"?MINOR:MAJOR,tonic=key?.tonic??0;
+    const degree=Math.max(0,scale.indexOf(((base.midi-tonic)%12+12)%12));
+    const count=3*clamp(Math.round(octaves),1,3);
+    const cycle=direction==="updown"?Math.max(1,2*count-2):count;
+    let i=((index%cycle)+cycle)%cycle;
+    if(direction==="down")i=count-1-i;
+    else if(direction==="updown"&&i>=count)i=2*count-2-i;
+    const offset=degree+(i%3)*2;
+    let midi=base.midi+scale[offset%7]+12*Math.floor(offset/7)-scale[degree]+12*Math.floor(i/3);
+    while(midi>119)midi-=12;
+    return {midi,frequency:440*Math.pow(2,(midi-69)/12),label:noteNames[midi%12]+(Math.floor(midi/12)-1)};
+  }
+  function arpInterval(bpm,division){return 60/clamp(Number(bpm)||120,40,240)*4/clamp(Number(division)||8,4,16);}
+  class Arpeggiator{
+    constructor(graph,env,get){this.graph=graph;this.env=env;this.get=get;this.timer=null;this.index=0;}
+    start(){
+      this.stop();this.index=0;this.next=this.graph.context.currentTime+.015;
+      this.tick();this.timer=this.env.setInterval(()=>this.tick(),25);
+    }
+    tick(){
+      const now=this.graph.context.currentTime;
+      if(this.next<now-.1)this.next=now+.015;
+      // Schedule against Web Audio time, rather than triggering notes on DOM timers.
+      while(this.next<now+.12){
+        const {base,key,settings,arp}=this.get(),step=arpInterval(arp.bpm,arp.division);
+        const note=arpNote(base,key,this.index++,arp.octaves,arp.direction);
+        this.graph.playArpNote(note,settings,this.next,step*clamp(arp.gate,.15,.95));
+        this.next+=step;
+      }
+    }
+    stop(){if(this.timer!==null)this.env.clearInterval(this.timer);this.timer=null;this.graph.stopArp();}
+  }
   const cutoff=v=>80*Math.pow(12000/80,clamp(v,0,1));
   function smooth(param,v,c,t=.025){param.setTargetAtTime(v,c.currentTime,t);}
   function ramp(param,v,c,seconds){
@@ -22,6 +55,33 @@
     if(param.cancelAndHoldAtTime)param.cancelAndHoldAtTime(now);
     else {param.cancelScheduledValues(now);param.setValueAtTime(param.value,now);}
     param.linearRampToValueAtTime(v,now+Math.max(.005,seconds));
+  }
+  function makeLoopRack(make,context,limiter,lfo){
+    const rack={filter:make("createBiquadFilter"),dry:make("createGain"),wet:make("createGain"),
+      delay:make("createDelay",2),feedback:make("createGain"),depth:make("createGain"),mix:make("createGain")};
+    rack.input=make("createGain");rack.output=make("createGain");rack.fxReturn=make("createGain");
+    rack.input.gain.value=1;rack.output.gain.value=0;rack.fxReturn.gain.value=0;
+    rack.wet.gain.value=0;rack.feedback.gain.value=0;rack.depth.gain.value=0;
+    rack.filter.type="lowpass";rack.filter.frequency.value=1800;rack.filter.Q.value=.7;
+    rack.delay.delayTime.value=.18;
+    rack.filter.connect(rack.dry);rack.dry.connect(rack.mix);
+    rack.filter.connect(rack.delay);rack.delay.connect(rack.wet);rack.wet.connect(rack.mix);
+    rack.delay.connect(rack.feedback);rack.feedback.connect(rack.delay);
+    lfo.connect(rack.depth);rack.depth.connect(rack.delay.delayTime);
+    rack.mix.connect(rack.fxReturn);rack.fxReturn.connect(rack.output);rack.input.connect(rack.output);rack.output.connect(limiter);
+    rack.process=false;return rack;
+  }
+  function setRack(rack,s,frequency,amount,c){
+    rack.filter.type=s.filter==="highpass"?"highpass":"lowpass";
+    smooth(rack.filter.frequency,frequency,c);smooth(rack.filter.Q,clamp(s.resonance,.1,9),c);
+    const wet=s.effect==="none"?0:clamp(amount,0,.85);
+    smooth(rack.dry.gain,1-wet*.5,c);smooth(rack.wet.gain,wet,c);
+    let time=.18,feedback=0,depth=0,rate=.4;
+    if(s.effect==="delay"){time=.08+.72*amount;feedback=clamp(s.feedback,0,.65);}
+    if(s.effect==="chorus"){time=.025;depth=.006*amount;rate=.8;feedback=.04;}
+    if(s.effect==="flanger"){time=.004;depth=.003*amount;rate=.28;feedback=clamp(s.feedback*.7,0,.55);}
+    smooth(rack.delay.delayTime,time,c);smooth(rack.feedback.gain,feedback,c);smooth(rack.depth.gain,depth,c);
+    return rate;
   }
   class PadGraph{
     constructor(context,mode,micSession=null){
@@ -57,25 +117,69 @@
         this.micGate=make("createGain");this.micGate.gain.value=0;
         this.mic.connect(this.micGate);this.micGate.connect(this.bus);
       }
-      this.voice=null;this.voices=new Set();
+      this.voice=null;this.voices=new Set();this.arpVoices=new Set();
+      this.loopRack=makeLoopRack(make,context,this.limiter,this.lfo);this.loopSource=null;
     }
-    settings(s,x,y){
+    settings(s,x,y,loopOnly=false){
       const c=this.context;
-      const f=s.filter==="highpass"?"highpass":"lowpass";
-      this.filter.type=f;
-      smooth(this.filter.frequency,cutoff(this.mode==="synth"?y:x),c);
-      smooth(this.filter.Q,clamp(s.resonance,.1,9),c);
-      const amount=this.mode==="microphone"?y:s.wet;
-      const wet=s.effect==="none"?0:clamp(amount,0,.85);
-      smooth(this.dry.gain,1-wet*.5,c);smooth(this.wet.gain,wet,c);
-      let time=.18,feedback=0,depth=0,rate=.4;
-      if(s.effect==="delay"){time=.08+.72*amount;feedback=clamp(s.feedback,0,.65);}
-      if(s.effect==="chorus"){time=.025;depth=.006*amount;rate=.8;feedback=.04;}
-      if(s.effect==="flanger"){time=.004;depth=.003*amount;rate=.28;feedback=clamp(s.feedback*.7,0,.55);}
-      smooth(this.delay.delayTime,time,c);smooth(this.feedback.gain,feedback,c);
-      smooth(this.depth.gain,depth,c);smooth(this.lfo.frequency,rate,c);
-      smooth(this.master.gain,clamp(s.volume,0,.6),c);
+      const frequency=cutoff(this.mode==="synth"?y:x),amount=this.mode==="microphone"?y:s.wet;
+      const rate=setRack(this,s,frequency,amount,c);
+      setRack(this.loopRack,s,loopOnly?cutoff(y):frequency,loopOnly?x:amount,c);
+      smooth(this.lfo.frequency,rate,c);smooth(this.master.gain,clamp(s.volume,0,.6),c);
       if(this.voice)this.voice.osc.type=s.wave;
+    }
+    setLoopControls(process,volume){
+      const rack=this.loopRack;
+      if(rack.process!==process){
+        // Bypass retains the take's recorded level, independent of synth volume.
+        try{rack.input.disconnect();}catch{}
+        rack.input.connect(process?rack.filter:rack.output);rack.fxReturn.gain.setValueAtTime(process?1:0,this.context.currentTime);rack.process=process;
+      }
+      smooth(rack.input.gain,clamp(volume,0,1),this.context);
+    }
+    playLoop(buffer,when=this.context.currentTime+.015){
+      this.stopLoop();
+      const source=this.context.createBufferSource();source.buffer=buffer;source.loop=true;
+      source.connect(this.loopRack.input);this.loopSource=source;
+      this.loopRack.output.gain.cancelScheduledValues(this.context.currentTime);
+      this.loopRack.output.gain.setValueAtTime(0,this.context.currentTime);
+      this.loopRack.output.gain.setValueAtTime(1,when);
+      source.start(when);return when;
+    }
+    stopLoop(){
+      const now=this.context.currentTime;
+      this.loopRack.output.gain.cancelScheduledValues(now);this.loopRack.output.gain.setValueAtTime(0,now);
+      const source=this.loopSource;this.loopSource=null;
+      if(source){try{source.stop();}catch{}try{source.disconnect();}catch{}}
+    }
+    playArpNote(note,s,when,duration){
+      const c=this.context,osc=c.createOscillator(),env=c.createGain();
+      osc.type=s.wave;osc.frequency.value=note.frequency;env.gain.value=0;osc.connect(env);env.connect(this.bus);
+      const attack=Math.min(Math.max(.005,s.attack),duration*.32);
+      const decay=Math.min(Math.max(.005,s.decay),Math.max(.005,duration*.4));
+      const release=Math.min(Math.max(.008,s.release),Math.max(.008,duration*.3));
+      const end=when+duration,hold=Math.max(when+attack+decay,end-release);
+      env.gain.setValueAtTime(0,when);env.gain.linearRampToValueAtTime(.24,when+attack);
+      env.gain.linearRampToValueAtTime(.24*s.sustain,when+attack+decay);
+      env.gain.setValueAtTime(.24*s.sustain,hold);env.gain.linearRampToValueAtTime(0,Math.max(end,hold+.005));
+      const voice={osc,env,when};this.arpVoices.add(voice);
+      osc.onended=()=>{osc.disconnect();env.disconnect();this.arpVoices.delete(voice);};
+      osc.start(when);osc.stop(Math.max(end,hold+.005)+.01);
+    }
+    stopArp(){
+      const now=this.context.currentTime;
+      for(const v of this.arpVoices){
+        try{
+          if(v.when>now){
+            v.env.gain.cancelScheduledValues(now);v.env.gain.setValueAtTime(0,now);v.osc.stop(now);
+            v.osc.disconnect();v.env.disconnect();
+          }else{
+            // A short de-click envelope releases currently audible steps.
+            ramp(v.env.gain,0,this.context,.012);v.osc.stop(now+.016);
+          }
+        }catch{}
+      }
+      this.arpVoices.clear();
     }
     press(note,s){
       const c=this.context;
@@ -99,6 +203,7 @@
       const r=Math.max(.02,s.release);ramp(v.env.gain,0,c,r);v.osc.stop(c.currentTime+r+.02);
     }
     dispose(){
+      this.stopArp();this.stopLoop();
       for(const v of this.voices){try{v.osc.stop();}catch{}try{v.osc.disconnect();v.env.disconnect();}catch{}}
       try{this.lfo.stop();}catch{}
       for(const n of this.nodes)try{n.disconnect();}catch{}
@@ -118,24 +223,29 @@
   }
   class Recorder{
     constructor(graph,env,url){this.graph=graph;this.env=env;this.url=url;this.chunks=[];this.frames=0;this.node=null;this.stopped=false;}
-    async start(onTime,onLimit){
+    async start(onTime,onLimit,options={}){
       const c=this.graph.context;
       if(!c.audioWorklet||!this.env.AudioWorkletNode)throw Error("WAV recording requires AudioWorklet in a supported browser.");
       await c.audioWorklet.addModule(this.url);
       if(this.stopped)return false;
-      const node=this.node=new this.env.AudioWorkletNode(c,"heketrocera-pcm",{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[2],channelCount:2,channelCountMode:"explicit",processorOptions:{maxFrames:Math.floor(c.sampleRate*300)}});
+      const maxFrames=Math.max(1,Math.min(Math.floor(c.sampleRate*300),options.frames??Infinity));
+      // A one-pass overdub is scheduled at an exact audio frame shared by
+      // the buffer source and recorder. Manual recordings begin immediately.
+      const startFrame=options.schedule?Math.ceil((c.currentTime+.10)*c.sampleRate):0;
+      const node=this.node=new this.env.AudioWorkletNode(c,"heketrocera-pcm",{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[2],channelCount:2,channelCountMode:"explicit",processorOptions:{maxFrames,startFrame}});
       node.port.onmessage=e=>{
         if(e.data.type==="pcm"){this.chunks.push(new Int16Array(e.data.samples));this.frames+=e.data.samples.byteLength/4;onTime(this.frames/c.sampleRate);}
-        if(e.data.type==="done"){this.finish?.();if(!this.stopped)onLimit();}
+        if(e.data.type==="done"){this.done=true;this.finish?.();if(!this.stopped)onLimit();}
       };
       // Record exactly the pad's limited output. Worklet outputs silence.
       this.graph.analyser.connect(node);node.connect(this.graph.destination);
+      options.schedule?.(startFrame/c.sampleRate);
       return true;
     }
     async stop(){
       this.stopped=true;const node=this.node;
       if(node){
-        await new Promise(resolve=>{const timeout=this.env.setTimeout(resolve,350);this.finish=()=>{this.env.clearTimeout(timeout);resolve();};node.port.postMessage({type:"stop"});});
+        if(!this.done)await new Promise(resolve=>{const timeout=this.env.setTimeout(resolve,350);this.finish=()=>{this.env.clearTimeout(timeout);resolve();};node.port.postMessage({type:"stop"});});
         try{this.graph.analyser.disconnect(node);node.disconnect();node.port.close();}catch{}
       }
       this.node=null;
@@ -146,16 +256,25 @@
     constructor(root,input,env,monitor,scope){
       this.root=root;this.input=input;this.env=env;this.monitor=monitor;this.scope=scope;
       const get=name=>root.querySelector("[data-pad-"+name+"]");
-      for(const name of ["mode","enable","stop","follow","surface","cursor","pitch","key","status","audio","record","record-stop","download","timer","wave","filter","effect","resonance","feedback","wet","volume","attack","decay","sustain","release","octave","consent"])this[name]=get(name);
+      for(const name of ["mode","enable","stop","follow","surface","cursor","pitch","key","status","audio","record","record-stop","download","timer","wave","filter","effect","resonance","feedback","wet","volume","attack","decay","sustain","release","octave","consent","arp","arp-bpm","arp-division","arp-direction","arp-octaves","arp-gate","loop-play","loop-stop","loop-fx","loop-volume","loop-only","loop-status","overdub","undo"])this[name]=get(name);
       this.graph=null;this.context=null;this.followSession=null;this.following=false;this.micHeld=false;
       this.keyValue=null;this.history=[];this.candidate=null;this.matches=0;this.keyTime=0;
-      this.x=.5;this.y=.55;this.active=false;this.pointer=null;this.generation=0;this.followToken=0;this.blob=null;this.stopping=false;
+      this.x=.5;this.y=.55;this.active=false;this.pointer=null;this.generation=0;this.followToken=0;this.blob=null;this.previousBlob=null;this.takeDuration=0;this.previousDuration=0;this.stopping=false;this.loopPlaying=false;this.loopBusy=false;this.recordPreparing=false;this.held=false;
       this.enable.addEventListener("click",()=>this.start());
       this.stop.addEventListener("click",()=>this.shutdown());
       this.follow.addEventListener("click",()=>this.following?this.stopFollow():this.startFollow());
       this.mode.addEventListener("change",()=>{if(this.mode.value==="microphone"&&this.following)this.stopFollow();this.updateUI();this.apply();});
       this.record.addEventListener("click",()=>this.startRecording());
-      this["record-stop"].addEventListener("click",()=>this.stopRecording());
+      this["record-stop"].addEventListener("click",()=>this.stopRecording(this.recordMode!=="overdub"));
+      this["loop-play"].addEventListener("click",()=>this.playLoop());
+      this["loop-stop"].addEventListener("click",()=>this.stopLoop());
+      this.overdub.addEventListener("click",()=>this.startRecording("overdub"));
+      this.undo.addEventListener("click",()=>this.undoTake());
+      this["loop-fx"].addEventListener("change",()=>{if(!this["loop-fx"].checked)this["loop-only"].checked=false;this.refreshPerformanceMode();this.apply();this.updateUI();});
+      this["loop-volume"].addEventListener("input",()=>this.apply());
+      this["loop-only"].addEventListener("change",()=>{this.refreshPerformanceMode();this.apply();this.updateUI();});
+      this.arp.addEventListener("change",()=>{this.refreshPerformanceMode();this.updateUI();});
+      for(const name of ["arp-bpm","arp-division","arp-direction","arp-octaves","arp-gate"])this[name].addEventListener("change",()=>{this[name].value=name==="arp-bpm"?clamp(Number(this[name].value)||120,40,240):this[name].value;});
       this.download.addEventListener("click",()=>this.save());
       this.consent.addEventListener("change",()=>this.updateUI());
       for(const name of ["wave","filter","effect","resonance","feedback","wet","volume","attack","decay","sustain","release","octave"])this[name].addEventListener("input",()=>this.apply());
@@ -182,16 +301,32 @@
     }
     settings(){return {wave:this.wave.value,filter:this.filter.value,effect:this.effect.value,resonance:+this.resonance.value,feedback:+this.feedback.value/100,wet:+this.wet.value/100,volume:+this.volume.value/100,attack:+this.attack.value,decay:+this.decay.value,sustain:+this.sustain.value/100,release:+this.release.value};}
     note(){return padNote(this.x,this.keyValue,+this.octave.value);}
+    arpSettings(){return {bpm:+this["arp-bpm"].value,division:+this["arp-division"].value,direction:this["arp-direction"].value,octaves:+this["arp-octaves"].value,gate:+this["arp-gate"].value/100};}
+    loopOnly(){return this.loopPlaying&&this["loop-fx"].checked&&this["loop-only"].checked;}
+    refreshPerformanceMode(){
+      if(!this.held||!this.graph)return;
+      this.arpeggiator?.stop();this.graph.release(this.settings());
+      if(!this.loopOnly())this.playHeld();
+    }
+    playHeld(){
+      if(this.loopOnly())return;
+      if(this.mode.value==="synth"&&this.arp.checked){
+        this.arpeggiator??=new Arpeggiator(this.graph,this.env,()=>({base:this.note(),key:this.keyValue,settings:this.settings(),arp:this.arpSettings()}));
+        this.arpeggiator.start();
+      }else this.graph.press(this.note(),this.settings());
+    }
     apply(){
       this.cursor.style.left=this.x*100+"%";this.cursor.style.top=(1-this.y)*100+"%";
       const s=this.settings(),note=this.note(),isMic=this.mode.value==="microphone";
-      this.pitch.textContent=isMic?Math.round(cutoff(this.x))+" Hz":note.label;
-      this.surface.setAttribute("aria-label",isMic?"Effects pad: horizontal cutoff, vertical intensity":"Synthesiser pad: horizontal pitch, vertical cutoff");
-      this.graph?.settings(s,this.x,this.y);this.graph?.move(note,s);
+      const loopOnly=this.loopOnly();this.root.dataset.loopOnly=String(loopOnly);
+      this.pitch.textContent=loopOnly?Math.round(cutoff(this.y))+" Hz":isMic?Math.round(cutoff(this.x))+" Hz":note.label;
+      this.surface.setAttribute("aria-label",loopOnly?"Loop effects pad: horizontal intensity, vertical cutoff":isMic?"Effects pad: horizontal cutoff, vertical intensity":"Synthesiser pad: horizontal pitch, vertical cutoff");
+      this.graph?.settings(s,this.x,this.y,loopOnly);this.graph?.setLoopControls(this["loop-fx"].checked,+this["loop-volume"].value/100);
+      if(!loopOnly)this.graph?.move(note,s);
     }
     position(e){const rect=this.surface.getBoundingClientRect();this.x=clamp((e.clientX-rect.left)/rect.width,0,1);this.y=1-clamp((e.clientY-rect.top)/rect.height,0,1);this.apply();}
-    trigger(){if(!this.active)return;this.graph?.press(this.note(),this.settings());this.root.dataset.padPlaying="true";}
-    releaseNote(){this.pointer=null;this.graph?.release(this.settings());this.root.dataset.padPlaying="false";}
+    trigger(){if(!this.active||this.held)return;this.held=true;this.playHeld();this.root.dataset.padPlaying="true";}
+    releaseNote(){this.pointer=null;this.held=false;this.arpeggiator?.stop();this.graph?.release(this.settings());this.root.dataset.padPlaying="false";}
     updateUI(){
       const mic=this.mode.value==="microphone",busy=Boolean(this.context)||this.starting||this.stopping;
       this.root.dataset.padMode=mic?"microphone":"synth";this.root.dataset.padActive=String(this.active);
@@ -199,9 +334,21 @@
       this.stop.disabled=!busy||this.stopping;
       this.follow.disabled=mic||this.stopping;this.follow.textContent=this.following?"Stop key detection":"Follow input key";
       this.key.textContent=mic?"Microphone FX":this.keyValue?.name|| (this.following?"Estimating key…":"C major · free play");
-      this.record.disabled=!this.active||Boolean(this.recorder)||Boolean(mic&&!this.consent.checked);
-      this["record-stop"].disabled=!this.recorder;this.download.disabled=!this.blob||Boolean(this.recorder);
-      this.consent.disabled=!mic||Boolean(this.recorder);
+      const recording=Boolean(this.recorder)||this.recordPreparing;
+      const permission=!(mic&&!this.consent.checked);
+      this.record.disabled=!this.active||recording||this.loopBusy||!permission;
+      this["record-stop"].disabled=!this.recorder;this["record-stop"].textContent=this.recordMode==="overdub"?"Cancel overdub":"■ Stop recording";
+      this.download.disabled=!this.blob||recording;
+      this.consent.disabled=!mic||recording;
+      this["loop-play"].disabled=!this.active||!this.blob||this.loopPlaying||this.loopBusy||recording;
+      this["loop-stop"].disabled=!this.loopPlaying||this.recordMode==="overdub";
+      this.overdub.disabled=!this.active||!this.blob||this.loopBusy||recording||!permission;
+      this.undo.disabled=!this.previousBlob||recording||this.loopBusy;
+      this["loop-only"].disabled=!this.loopPlaying||!this["loop-fx"].checked;
+      this["loop-status"].textContent=this.blob?(this.loopPlaying?"Loop playing · ":"Saved take · ")+formatTime(this.takeDuration):"No recorded take";
+      this.root.dataset.loopPlaying=String(this.loopPlaying);
+      for(const name of ["arp-bpm","arp-division","arp-direction","arp-octaves","arp-gate"])this[name].disabled=mic||!this.arp.checked;
+      this.arp.disabled=mic;
     }
     async start(){
       if(this.starting||this.active||this.stopping)return;
@@ -291,21 +438,80 @@
       if(this.micHeld||this.mode.value==="microphone")this.shutdown(false);
       else this.stopFollow(false);
     }
-    async startRecording(){
-      if(!this.active||this.recorder||(this.mode.value==="microphone"&&!this.consent.checked))return;
-      this.blob=null;this.timer.textContent="00:00";
-      const recorder=this.recorder=new Recorder(this.graph,this.env,new URL("../assets/kaoss-recorder-worklet.js",this.env.location.href));
-      this.updateUI();this.status.textContent="Preparing WAV recorder…";
-      try{
-        const started=await recorder.start(seconds=>{this.timer.textContent=formatTime(seconds);},()=>this.stopRecording());
-        if(started&&this.recorder===recorder)this.status.textContent="Recording pad output only.";
-      }catch(e){if(this.recorder===recorder){this.recorder=null;this.status.textContent=e.message;this.updateUI();}}
+    async getLoopBuffer(){
+      const context=this.context,blob=this.blob;
+      if(!context||!blob)throw Error("Record a take first.");
+      if(this.loopBuffer?.context===context&&this.loopBuffer.blob===blob)return this.loopBuffer.buffer;
+      const data=await blob.arrayBuffer();const buffer=await context.decodeAudioData(data);
+      if(context!==this.context||blob!==this.blob)throw Error("Take changed before playback.");
+      this.loopBuffer={context,blob,buffer};return buffer;
     }
-    async stopRecording(){
+    beginLoop(buffer,when){
+      this.graph.playLoop(buffer,when);this.loopPlaying=true;
+      this.refreshPerformanceMode();this.apply();this.updateUI();
+    }
+    async playLoop(){
+      if(!this.active||!this.blob||this.loopBusy||this.recorder||this.recordPreparing)return;
+      const token=this.generation;this.loopBusy=true;this.updateUI();
+      try{const buffer=await this.getLoopBuffer();if(token!==this.generation||!this.active)return;this.beginLoop(buffer);this.status.textContent="Playing the saved take on a loop.";}
+      catch(e){if(token===this.generation)this.status.textContent=e.message||"Loop playback could not start.";}
+      finally{if(token===this.generation){this.loopBusy=false;this.updateUI();}}
+    }
+    stopLoop(){
+      if(this.loopOnly())this.releaseNote();
+      this.graph?.stopLoop();this.loopPlaying=false;this["loop-only"].checked=false;
+      this.apply();this.updateUI();
+    }
+    undoTake(){
+      if(!this.previousBlob||this.recorder||this.recordPreparing||this.loopBusy)return;
+      this.stopLoop();this.blob=this.previousBlob;this.takeDuration=this.previousDuration;
+      this.previousBlob=null;this.previousDuration=0;this.loopBuffer=null;
+      this.timer.textContent=formatTime(this.takeDuration);this.status.textContent="Previous take restored.";this.updateUI();
+    }
+    async startRecording(mode="manual"){
+      if(!this.active||this.recorder||this.recordPreparing||this.loopBusy||(this.mode.value==="microphone"&&!this.consent.checked))return;
+      if(mode==="overdub"&&!this.blob)return;
+      const token=this.generation;
+      this.recordPreparing=true;this.recordMode=mode;this.timer.textContent="00:00";
+      this.updateUI();this.status.textContent=mode==="overdub"?"Preparing one-loop overdub…":"Preparing WAV recorder…";
+      let recorder;
+      try{
+        const buffer=mode==="overdub"?await this.getLoopBuffer():null;
+        if(token!==this.generation||!this.active)return;
+        recorder=this.recorder=new Recorder(this.graph,this.env,new URL("../assets/kaoss-recorder-worklet.js",this.env.location.href));
+        this.recordPreparing=false;this.updateUI();
+        const options=buffer?{frames:buffer.length,schedule:when=>{this.beginLoop(buffer,when);}}:{};
+        const started=await recorder.start(seconds=>{this.timer.textContent=formatTime(seconds);},()=>this.stopRecording(true),options);
+        if(started&&this.recorder===recorder)this.status.textContent=buffer?"Overdubbing one full loop. Play or apply effects.":"Recording pad output and any playing loop.";
+      }catch(e){
+        if(token===this.generation){
+          if(recorder&&this.recorder===recorder){await recorder.stop();this.recorder=null;}
+          this.recordMode=null;this.status.textContent=e.message||"Recording could not start.";this.timer.textContent=formatTime(this.takeDuration);
+        }
+      }finally{if(token===this.generation){this.recordPreparing=false;this.updateUI();}}
+    }
+    async stopRecording(commit=true){
       const r=this.recorder;if(!r)return;
       if(this.recordingStop)return this.recordingStop;
-      this.recordingStop=(async()=>{try{this.blob=await r.stop();this.status.textContent=this.blob?"Session ready to download (WAV).":"No audio was recorded.";}
-      finally{this.recorder=null;this.recordingStop=null;this.updateUI();}})();
+      this.recordingStop=(async()=>{
+        try{
+          const next=await r.stop();
+          if(next&&commit){
+            // An interrupted or empty recording does not destroy the previous take.
+            this.stopLoop();
+            this.previousBlob=this.blob;this.previousDuration=this.takeDuration;
+            this.blob=next;this.takeDuration=r.frames/r.graph.context.sampleRate;this.loopBuffer=null;
+            this.status.textContent="New take ready. Play loop, overdub or download (WAV).";
+          }else{
+            if(this.recordMode==="overdub")this.stopLoop();
+            this.status.textContent=commit?"No new audio recorded. Previous take retained.":"Overdub cancelled. Previous take retained.";
+          }
+        }catch(e){
+          this.status.textContent=(e.message||"Recording could not be saved.")+" Previous take retained.";
+        }finally{
+          this.recorder=null;this.recordMode=null;this.recordingStop=null;this.timer.textContent=formatTime(this.takeDuration);this.updateUI();
+        }
+      })();
       return this.recordingStop;
     }
     save(){
@@ -317,7 +523,8 @@
       if(this.stopping)return;
       this.stopping=true;++this.generation;this.active=false;this.starting=false;this.audio.muted=true;this.releaseNote();this.updateUI();
       this.stopFollow(release&&!this.micHeld);if(release)this.input.release(this);this.micHeld=false;
-      await this.stopRecording();
+      await this.stopRecording(this.recordMode!=="overdub");
+      this.recordPreparing=false;this.recordMode=null;this.loopBusy=false;this.stopLoop();this.loopBuffer=null;this.arpeggiator=null;
       if(this.graph)this.scope?.clearPad?.(this.graph.analyser);
       this.audio.pause();this.audio.srcObject=null;
       this.graph?.dispose();this.graph=null;
@@ -327,5 +534,5 @@
   }
   const timeNow=env=>env.performance.now();
   const formatTime=seconds=>String(Math.floor(seconds/60)).padStart(2,"0")+":"+String(Math.floor(seconds%60)).padStart(2,"0");
-  return {Pad,PadGraph,Recorder,padNote,cutoff,encodeWav};
+  return {Pad,PadGraph,Recorder,Arpeggiator,arpNote,arpInterval,padNote,cutoff,encodeWav};
 });

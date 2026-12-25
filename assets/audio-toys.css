@@ -342,3 +342,42 @@
 .kaoss-instrument[data-pad-mode="microphone"] .synth-only,.kaoss-instrument:not([data-pad-mode="microphone"]) .mic-only{display:none}
 @media(max-width:48rem){.pad-layout{grid-template-columns:1fr}.pad-screen{max-width:100%}}
 @media(max-width:26rem){.pad-readouts,.pad-parameters{grid-template-columns:1fr}.pad-adsr{grid-template-columns:1fr 1fr}}
+
+/* Arpeggiator and reusable take deck, in the same recessed amber rack. */
+.pad-arpeggiator{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.7rem;padding:.75rem;border:1px solid #685132;border-radius:.3rem;min-width:0}
+.pad-arpeggiator legend{color:var(--instrument-amber);font:300 .95rem var(--instrument-type);padding:0 .3rem}
+.pad-arpeggiator label,.pad-loop-controls label{display:grid;gap:.35rem;font:300 .85rem/1.3 var(--instrument-type);color:var(--instrument-muted)}
+.pad-arpeggiator .pad-arp-enable,.pad-loop-controls .pad-loop-check{display:flex;align-items:center;gap:.55rem}
+.pad-arp-enable,.pad-arp-gate{grid-column:1/-1}
+.pad-arpeggiator input[type=number]{box-sizing:border-box;width:100%;min-height:2.75rem;background:#17110a;color:var(--instrument-amber);border:1px solid #6e5939;border-radius:.22rem;padding:.45rem .65rem;font:300 1rem var(--instrument-type)}
+.pad-arpeggiator select{width:100%;min-width:0}
+.pad-arpeggiator input,.pad-loop-controls input{accent-color:var(--instrument-bright)}
+.pad-arpeggiator input[type=range],.pad-loop-controls input[type=range]{width:100%}
+.pad-loop-panel{border:1px solid #685132;border-radius:.3rem;padding:.8rem;margin:.8rem 0;background:#110e09}
+.pad-loop-controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:center;gap:.8rem;margin:.8rem 0}
+.pad-loop-axis{display:none}
+.kaoss-instrument[data-loop-only="true"] .pad-normal-axis{display:none}
+.kaoss-instrument[data-loop-only="true"] .pad-loop-axis{display:inline}
+.kaoss-instrument[data-loop-playing="true"] [data-pad-loop-status]{color:#ffdfa1;text-shadow:0 0 .4rem #ffad29}
+@media(max-width:45rem){.pad-loop-controls{grid-template-columns:1fr}.pad-record-heading{flex-wrap:wrap}}
+
+/* Keep the scope visible alongside the playable instrument on desktops,
+   without changing the original single-column arrangement on small screens. */
+.audio-workbench{display:grid;grid-template-columns:minmax(0,1fr);gap:0}
+.audio-workbench > .audio-instrument{min-width:0}
+@media(min-width:75rem){
+  main.audio-toys{max-width:100rem}
+  .audio-toys > h1,.audio-toys > .instrument-source,.audio-toys > [data-key-instrument],.audio-toys > .audio-privacy{max-width:68rem;margin-inline:auto;width:100%;box-sizing:border-box}
+  .audio-workbench{grid-template-columns:minmax(0, .83fr) minmax(0,1.65fr);gap:clamp(1rem,2vw,2rem);align-items:start}
+  .audio-workbench > [data-scope-instrument]{position:sticky;top:1rem;align-self:start}
+  .audio-workbench .scope-screen{aspect-ratio:1.65 / 1}
+  .audio-workbench .pad-layout{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(.7rem,1.3vw,1.3rem)}
+  .audio-workbench .scope-readouts output{font-size:clamp(1rem,1.65vw,1.5rem)}
+  .audio-workbench .scope-controls{width:100%;gap:.5rem}
+  .audio-workbench .scope-controls label{flex:1 1 6rem;min-width:0}
+  .audio-workbench .scope-controls select{width:100%;min-width:0}
+}
+@media(min-width:75rem) and (max-width:87.5rem){
+  .audio-workbench .pad-layout{grid-template-columns:minmax(0,1fr)}
+  .audio-workbench .pad-screen{max-width:28rem}
+}

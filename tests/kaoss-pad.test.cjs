@@ -9,7 +9,7 @@ function harness(){
   function node(kind){const obj={kind,connect(to){edges.push([this,to]);return to;},disconnect(){},start(){},stop(){},gain:param(),frequency:param(),Q:param(),delayTime:param(),threshold:param(),knee:param(),ratio:param(),stream:{getTracks:()=>[]}};n.push(obj);return obj;}
   const context={currentTime:0,sampleRate:48000,state:'running',
     createMediaStreamSource(stream){captured.push(stream);return node('capture');}};
-  for(const type of ['Gain','BiquadFilter','Delay','Oscillator','DynamicsCompressor','Analyser','MediaStreamDestination'])context['create'+type]=()=>node(type);
+  for(const type of ['Gain','BiquadFilter','Delay','Oscillator','DynamicsCompressor','Analyser','MediaStreamDestination','BufferSource'])context['create'+type]=()=>node(type);
   return {context,n,captured,edges};
 }
 const settings={wave:'triangle',filter:'lowpass',effect:'delay',resonance:.7,feedback:.25,wet:.4,volume:.3,attack:.02,decay:.1,sustain:.6,release:.2};
@@ -83,15 +83,19 @@ test('pad UI enables synth without input permission; tab key-follow is input onl
   const {Pad}=require('../assets/kaoss-pad.js');
   const h=harness();
   function el(value=''){return {value,checked:false,disabled:false,textContent:'',style:{},events:{},addEventListener(n,f){this.events[n]=f;},setAttribute(){},setPointerCapture(){},getBoundingClientRect(){return {left:0,top:0,width:100,height:100};}};}
-  const values={mode:'synth',wave:'sine',filter:'lowpass',effect:'none',resonance:'.7',feedback:'25',wet:'45',volume:'30',attack:'.04',decay:'.18',sustain:'65',release:'.3',octave:'3'};
-  const fields={};for(const name of ['mode','enable','stop','follow','surface','cursor','pitch','key','status','audio','record','record-stop','download','timer','wave','filter','effect','resonance','feedback','wet','volume','attack','decay','sustain','release','octave','consent'])fields[name]=el(values[name]);
+  const values={mode:'synth',wave:'sine',filter:'lowpass',effect:'none',resonance:'.7',feedback:'25',wet:'45',volume:'30',attack:'.04',decay:'.18',sustain:'65',release:'.3',octave:'3','arp-bpm':'120','arp-division':'8','arp-direction':'up','arp-octaves':'2','arp-gate':'75','loop-volume':'100'};
+  const fields={};for(const name of ['mode','enable','stop','follow','surface','cursor','pitch','key','status','audio','record','record-stop','download','timer','wave','filter','effect','resonance','feedback','wet','volume','attack','decay','sustain','release','octave','consent','arp','arp-bpm','arp-division','arp-direction','arp-octaves','arp-gate','loop-play','loop-stop','loop-fx','loop-volume','loop-only','loop-status','overdub','undo'])fields[name]=el(values[name]);
   Object.assign(fields.audio,{play:async()=>{},pause(){},setSinkId:async()=>{}});
   const root={dataset:{},querySelector:s=>fields[s.slice(10,-1)]};
   let acquisitions=0,releases=0,shown;
   const sourceAnalyser={fftSize:8192,frequencyBinCount:4096,getFloatTimeDomainData(a){a.fill(0);}};
   const input={mode:'tab',async acquire(){acquisitions++;return {mode:'tab',stream:{},analyser:sourceAnalyser,context:{sampleRate:48000}};},release(){releases++;}};
-  function Context(){return Object.assign(h.context,{async close(){this.state='closed';}});}
-  const env={AudioContext:Context,AudioToysAnalysis:require('../assets/audio-toys-analysis.js'),performance:{now:()=>0},requestAnimationFrame:()=>1,cancelAnimationFrame(){},addEventListener(){}};
+  function Context(){return Object.assign(h.context,{async close(){this.state='closed';},audioWorklet:{async addModule(){}},async decodeAudioData(){return {length:48000,duration:1};}});}
+  class Worklet{
+    constructor(c,n,o){this.options=o;this.port={postMessage:()=>this.port.onmessage({data:{type:'done'}}),close(){}};}
+    connect(){}disconnect(){}
+  }
+  const env={AudioContext:Context,AudioWorkletNode:Worklet,location:{href:'http://localhost/audio-toys/'},setTimeout,clearTimeout,setInterval,clearInterval,AudioToysAnalysis:require('../assets/audio-toys-analysis.js'),performance:{now:()=>0},requestAnimationFrame:()=>1,cancelAnimationFrame(){},addEventListener(){}};
   const pad=new Pad(root,input,env,{sink:'',subscribeOutput(){}},{showPad:s=>shown=s,clearPad(){}});
   await pad.start();
   assert.equal(acquisitions,0);assert.equal(pad.active,true);assert.equal(root.dataset.padActive,'true');
@@ -100,6 +104,86 @@ test('pad UI enables synth without input permission; tab key-follow is input onl
   pad.releaseNote();assert.equal(root.dataset.padPlaying,'false');
   await pad.startFollow();assert.equal(acquisitions,1);assert.equal(pad.followSession.analyser,sourceAnalyser);
   assert.deepEqual(h.captured,[]);
+  // Record, replay, add FX without notes, overdub and undo. The original
+  // tab capture remains outside the playback/recording graph throughout.
+  await pad.startRecording();
+  const firstRecorder=pad.recorder;
+  firstRecorder.node.port.onmessage({data:{type:'pcm',samples:new Int16Array(48000*2).buffer}});
+  await pad.stopRecording();
+  const firstTake=pad.blob;assert.ok(firstTake);assert.equal(pad.takeDuration,1);
+  await pad.playLoop();assert.equal(pad.loopPlaying,true);assert.ok(pad.graph.loopSource.loop);
+  fields['loop-fx'].checked=true;fields['loop-fx'].events.change();
+  fields['loop-only'].checked=true;fields['loop-only'].events.change();pad.trigger();
+  assert.equal(pad.graph.voice,null);assert.equal(root.dataset.loopOnly,'true');pad.releaseNote();
+  await pad.startRecording('overdub');
+  assert.equal(pad.blob,firstTake);assert.equal(pad.recorder.node.options.processorOptions.maxFrames,48000);
+  pad.recorder.node.port.onmessage({data:{type:'pcm',samples:new Int16Array(48000*2).fill(100).buffer}});
+  pad.recorder.node.port.onmessage({data:{type:'done'}});
+  await pad.recordingStop;
+  assert.equal(pad.loopPlaying,false);assert.notEqual(pad.blob,firstTake);assert.equal(pad.previousBlob,firstTake);
+  pad.undoTake();assert.equal(pad.blob,firstTake);assert.equal(pad.previousBlob,null);
+  await pad.startRecording('overdub');await pad.stopRecording(false);assert.equal(pad.blob,firstTake);
+  assert.deepEqual(h.captured,[]);
   await pad.shutdown();assert.equal(pad.active,false);assert.equal(pad.graph,null);assert.ok(releases>0);
   fields.mode.value='microphone';await pad.start();assert.match(fields.status.textContent,/Select Microphone/);assert.equal(h.captured.length,0);
+});
+
+test('arpeggiator builds diatonic triads across octaves and supports reverse and bounce patterns',()=>{
+  const {arpNote,arpInterval}=require('../assets/kaoss-pad.js');
+  const key={tonic:0,mode:'major'},base=padNote(0,key,4);
+  const pattern=(direction,octaves,length)=>Array.from({length},(_,i)=>arpNote(base,key,i,octaves,direction).midi);
+  assert.deepEqual(pattern('up',2,6),[60,64,67,72,76,79]);
+  assert.deepEqual(pattern('down',1,3),[67,64,60]);
+  assert.deepEqual(pattern('updown',1,6),[60,64,67,64,60,64]);
+  const minor={tonic:9,mode:'minor'},a=padNote(0,minor,3);
+  assert.deepEqual(Array.from({length:3},(_,i)=>arpNote(a,minor,i,1,'up').midi),[57,60,64]);
+  assert.equal(arpInterval(120,8),.25);assert.equal(arpInterval(120,16),.125);
+});
+test('audio-clock arp schedules future notes and stops its timer and all queued notes',()=>{
+  const {Arpeggiator}=require('../assets/kaoss-pad.js');
+  const scheduled=[];let callback,cleared=false,stops=0;
+  const graph={context:{currentTime:1},playArpNote(n,s,t,d){scheduled.push({n,t,d});},stopArp(){stops++;}};
+  const clock={setInterval(fn){callback=fn;return 7;},clearInterval(id){assert.equal(id,7);cleared=true;}};
+  const arp=new Arpeggiator(graph,clock,()=>({base:padNote(0,null,3),key:null,settings,arp:{bpm:120,division:8,gate:.8,octaves:1,direction:'up'}}));
+  arp.start();assert.equal(scheduled.length,1);assert.ok(scheduled[0].t>1);
+  graph.context.currentTime=1.2;callback();assert.equal(scheduled.length,2);
+  assert.ok(Math.abs(scheduled[1].t-scheduled[0].t-.25)<1e-9);assert.equal(scheduled[0].d,.2);
+  arp.stop();assert.equal(cleared,true);assert.ok(stops>=2);
+});
+test('loop buffer is internal, repeats and can bypass pad volume or route through separate FX rack',()=>{
+  const h=harness(),g=new PadGraph(h.context,'synth'),buf={duration:1,length:48000};
+  g.setLoopControls(false,1);g.playLoop(buf,.5);
+  const first=g.loopSource;assert.equal(first.buffer,buf);assert.equal(first.loop,true);
+  assert.ok(h.edges.some(([a,b])=>a===first&&b===g.loopRack.input));
+  assert.ok(h.edges.some(([a,b])=>a===g.loopRack.input&&b===g.loopRack.output));
+  assert.ok(h.edges.some(([a,b])=>a===g.loopRack.output&&b===g.limiter));
+  g.setLoopControls(true,.75);
+  assert.ok(h.edges.some(([a,b])=>a===g.loopRack.input&&b===g.loopRack.filter));
+  assert.equal(g.loopRack.fxReturn.gain.value,1);assert.equal(g.loopRack.input.gain.value,.75);
+  g.playLoop(buf,1);assert.notEqual(g.loopSource,first);
+  g.stopLoop();assert.equal(g.loopSource,null);assert.equal(g.loopRack.output.gain.value,0);
+  assert.deepEqual(h.captured,[]);g.dispose();
+});
+test('overdub worklet waits for scheduled audio frame and captures precisely one requested cycle',()=>{
+  let Processor;const messages=[];
+  class Base{constructor(){this.port={postMessage(d){messages.push(d);}};}}
+  const sandbox={AudioWorkletProcessor:Base,registerProcessor(n,p){Processor=p;},Int16Array,Math,currentFrame:100};
+  vm.runInNewContext(fs.readFileSync(require.resolve('../assets/kaoss-recorder-worklet.js'),'utf8'),sandbox);
+  const p=new Processor({processorOptions:{maxFrames:3,startFrame:102}});
+  assert.equal(p.process([[Float32Array.from([0,0,.5,.5])]]),true);
+  sandbox.currentFrame=104;
+  assert.equal(p.process([[Float32Array.from([1,1,1,1])]]),false);
+  assert.equal(messages[0].samples.byteLength,12);
+  assert.deepEqual(Array.from(new Int16Array(messages[0].samples)),[16384,16384,16384,16384,32767,32767]);
+});
+test('overdub recorder schedules the loop and recorder on the same audio frame',async()=>{
+  const h=harness(),graph=new PadGraph(h.context,'synth');h.context.currentTime=3;
+  h.context.audioWorklet={async addModule(){}};
+  let opts,scheduled;
+  class Worklet{constructor(c,n,o){opts=o;this.port={postMessage:()=>this.port.onmessage({data:{type:'done'}}),close(){}};}connect(){}disconnect(){}}
+  const r=new Recorder(graph,{AudioWorkletNode:Worklet,setTimeout,clearTimeout},'local-worklet.js');
+  await r.start(()=>{},()=>{},{frames:48000,schedule:t=>{scheduled=t;graph.playLoop({length:48000},t);}});
+  assert.equal(opts.processorOptions.maxFrames,48000);
+  assert.equal(scheduled,opts.processorOptions.startFrame/48000);
+  assert.ok(scheduled>3);assert.ok(graph.loopSource);await r.stop();
 });
