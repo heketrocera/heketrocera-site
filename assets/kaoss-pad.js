@@ -190,13 +190,43 @@
     const x=time=>(4+232*time/total).toFixed(2),y=(58-50*sustain).toFixed(2);
     return "M4 58 L"+x(a)+" 8 L"+x(a+d)+" "+y+" L"+x(a+d+hold)+" "+y+" L236 58";
   }
-  // The same phase calculation drives both the visible cursor and the pad
-  // coordinates. The last segment closes the loop back to point one.
+  // A curved point has an outgoing tangent vector; its incoming handle
+  // is the opposite tangent. Clip handles along that ray (not separately
+  // by axis) so the curve stays inside the XY surface and remains smooth.
+  function pathHandle(point,sign=1){
+    const handle=point.handle;
+    if(!handle)return {x:point.x,y:point.y};
+    const x=handle.x*sign,y=handle.y*sign;
+    let scale=1;
+    if(x>0)scale=Math.min(scale,(1-point.x)/x);
+    else if(x<0)scale=Math.min(scale,-point.x/x);
+    if(y>0)scale=Math.min(scale,(1-point.y)/y);
+    else if(y<0)scale=Math.min(scale,-point.y/y);
+    return {x:clamp(point.x+x*scale,0,1),y:clamp(point.y+y*scale,0,1)};
+  }
+  function pathSegment(a,b){
+    if(!a.handle&&!b.handle)return null;
+    // At corner points keep the chord's natural straight tangent.
+    const chord={x:(b.x-a.x)/3,y:(b.y-a.y)/3};
+    return [a.handle?pathHandle(a,1):{x:a.x+chord.x,y:a.y+chord.y},
+      b.handle?pathHandle(b,-1):{x:b.x-chord.x,y:b.y-chord.y}];
+  }
+  function pathCoordinates(point){return [point.x*100,(1-point.y)*100].map(n=>n.toFixed(2)).join(",");}
+  function pathSegmentCommand(a,b){
+    const controls=pathSegment(a,b);
+    return controls?"C"+controls.map(pathCoordinates).join(" ")+" "+pathCoordinates(b):"L"+pathCoordinates(b);
+  }
+  // Draw and traverse exactly the same cubic segments, including the return
+  // to point one. Stepped mode still holds the anchor position.
   function pathPosition(points,phase,motion="trace"){
     if(!points.length)return null;
     const position=mod(phase,1)*points.length,index=Math.min(points.length-1,Math.floor(position));
-    const a=points[index],b=points[(index+1)%points.length],fraction=motion==="step"?0:position-index;
-    return {x:a.x+(b.x-a.x)*fraction,y:a.y+(b.y-a.y)*fraction,index};
+    const a=points[index],b=points[(index+1)%points.length],t=motion==="step"?0:position-index;
+    const controls=pathSegment(a,b);
+    if(!controls||t===0)return {x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,index};
+    const [c,d]=controls,u=1-t;
+    const value=k=>clamp(u*u*u*a[k]+3*u*u*t*c[k]+3*u*t*t*d[k]+t*t*t*b[k],0,1);
+    return {x:value("x"),y:value("y"),index};
   }
   const cutoff=v=>80*Math.pow(12000/80,clamp(v,0,1));
   function smooth(param,v,c,t=.025){param.setTargetAtTime(v,c.currentTime,t);}
@@ -626,7 +656,7 @@
       // Plot state lives independently of the audio context: users can edit
       // a path with sound off, and switching modes does not erase it.
       for(const name of ["surface-pad","surface-graph","path-plot","path-line","path-close","path-points","path-controls","path-play","path-undo","path-clear","path-beats","path-motion","path-count","path-help"])this[name]=get(name);
-      this.surfaceMode="pad";this.pathPoints=[];this.pathDrag=null;this.pathPlaying=false;this.pathTimer=null;this.pathPhase=0;this.pathIndex=-1;this.pathLastTime=0;
+      this.surfaceMode="pad";this.pathPoints=[];this.pathDrag=null;this.pathSelected=-1;this.pathDragKind=null;this.pathDragStart=null;this.pathPlaying=false;this.pathTimer=null;this.pathPhase=0;this.pathIndex=-1;this.pathLastTime=0;
       this["surface-pad"]?.addEventListener("click",()=>this.setSurfaceMode("pad"));
       this["surface-graph"]?.addEventListener("click",()=>this.setSurfaceMode("graph"));
       this["path-play"]?.addEventListener("click",()=>this.pathPlaying?this.releaseNote({cancelPending:true}):this.startPath());
@@ -814,7 +844,7 @@
       this.root.dataset.padWaveform=noise?"noise":"pitched";this.octave.disabled=noise;
       this.pitch.textContent=loopOnly?Math.round(cutoff(this.y))+" Hz":isMic?Math.round(cutoff(this.x))+" Hz":noise?noiseName:note.label;
       const axis=loopOnly?"Loop effects: horizontal intensity, vertical cutoff":isMic?"Effects: horizontal cutoff, vertical intensity":noise?noiseName+": vertical filter cutoff; noise has no pitch":"Synthesiser: horizontal pitch, vertical cutoff";
-      this.surface.setAttribute("aria-label",this.surfaceMode==="graph"?"Graph mode. "+axis+". Arrow keys move, Enter plots, Space plays.":axis);
+      this.surface.setAttribute("aria-label",this.surfaceMode==="graph"?"Graph mode. "+axis+". Enter plots, Alt-drag bends points, Space plays.":axis);
       if(updateControls)this.updateSoundControls(s);
       this.graph?.settings(s,this.x,this.y,loopOnly);this.graph?.setLoopControls(this["loop-fx"].checked,+this["loop-volume"].value/100);
       if(!loopOnly)this.graph?.move(note,s);
@@ -843,11 +873,13 @@
     }
     renderPath(){
       const points=this.pathPoints,coord=p=>[p.x*100,(1-p.y)*100];
-      this["path-line"]?.setAttribute("points",points.map(p=>coord(p).map(n=>n.toFixed(2)).join(",")).join(" "));
-      const closing=this["path-close"],first=points[0],last=points[points.length-1];
+      const first=points[0],last=points[points.length-1],closing=this["path-close"];
+      let main=first?"M"+pathCoordinates(first):"";
+      for(let i=1;i<points.length;i++)main+=" "+pathSegmentCommand(points[i-1],points[i]);
+      this["path-line"]?.setAttribute("d",main);
       if(closing){
         closing.setAttribute("visibility",points.length>1?"visible":"hidden");
-        if(first&&last){const [x1,y1]=coord(last),[x2,y2]=coord(first);for(const [name,v] of Object.entries({x1,y1,x2,y2}))closing.setAttribute(name,String(v));}
+        closing.setAttribute("d",points.length>1?"M"+pathCoordinates(last)+" "+pathSegmentCommand(last,first):"");
       }
       const group=this["path-points"],doc=this.surface.ownerDocument;
       if(group&&doc?.createElementNS){
@@ -858,9 +890,19 @@
           if(text)element.textContent=text;
           group.append(element);
         };
+        const selected=points[this.pathSelected];
+        if(!this.pathPlaying&&selected?.handle){
+          const [x1,y1]=coord(selected);
+          for(const sign of [-1,1]){
+            const [x2,y2]=coord(pathHandle(selected,sign));
+            if(Math.hypot(x2-x1,y2-y1)<.25)continue;
+            make("line",{class:"path-handle-line",x1,y1,x2,y2});
+            make("circle",{class:"path-handle",cx:x2,cy:y2,r:1.55});
+          }
+        }
         points.forEach((p,index)=>{
-          const [x,y]=coord(p);
-          make("circle",{cx:x,cy:y,r:2.4});
+          const [x,y]=coord(p),active=!this.pathPlaying&&index===this.pathSelected;
+          make("circle",{class:active?"path-point-selected":"path-point",cx:x,cy:y,r:2.4});
           make("text",{x:clamp(x,2,98),y:clamp(y,2,98)},String(index+1));
         });
       }
@@ -868,32 +910,78 @@
     }
     addPathPoint(x=this.x,y=this.y){
       if(this.pathPlaying||this.pathPoints.length>=32)return false;
-      this.pathPoints.push({x:clamp(x,0,1),y:clamp(y,0,1)});this.renderPath();return true;
+      this.pathPoints.push({x:clamp(x,0,1),y:clamp(y,0,1)});
+      this.pathSelected=this.pathPoints.length-1;this.renderPath();return true;
     }
     undoPath(){
       if(this.pathPlaying||!this.pathPoints.length)return;
-      this.pathPoints.pop();this.renderPath();
+      this.pathPoints.pop();this.pathSelected=Math.min(this.pathSelected,this.pathPoints.length-1);this.renderPath();
     }
     clearPath(){
       if(this.pathPlaying)return;
-      this.pathPoints=[];this.renderPath();
+      this.pathPoints=[];this.pathSelected=-1;this.renderPath();
+    }
+    pathEventPosition(e,rect=this.surface.getBoundingClientRect()){
+      return {x:clamp((e.clientX-rect.left)/rect.width,0,1),y:1-clamp((e.clientY-rect.top)/rect.height,0,1)};
+    }
+    setPathHandle(index,x,y){
+      const point=this.pathPoints[index];if(!point)return;
+      if(Math.hypot(x,y)<.005)delete point.handle;
+      else point.handle={x:clamp(x,-1,1),y:clamp(y,-1,1)};
+      this.renderPath();
     }
     pathPointerDown(e){
       if(this.pathPlaying||this.pointer!==null||e.isPrimary===false||(e.button!==undefined&&e.button!==0))return;
       e.preventDefault();this.pointer=e.pointerId;this.surface.setPointerCapture(e.pointerId);
-      this.position(e);const rect=this.surface.getBoundingClientRect();
+      const rect=this.surface.getBoundingClientRect(),xy=this.pathEventPosition(e,rect);
+      this.pathDragKind=null;this.pathDragStart={x:e.clientX,y:e.clientY,moved:false};
+      const distanceTo=p=>Math.hypot((p.x-xy.x)*rect.width,(p.y-xy.y)*rect.height);
       let nearest=-1,distance=13;
       this.pathPoints.forEach((p,i)=>{
-        const d=Math.hypot((p.x-this.x)*rect.width,(p.y-this.y)*rect.height);
-        if(d<distance){nearest=i;distance=d;}
+        const d=distanceTo(p);if(d<distance){nearest=i;distance=d;}
       });
-      this.pathDrag=nearest>=0?nearest:this.addPathPoint()?this.pathPoints.length-1:null;
-      // Preserve an existing point until the user actually drags it.
-      if(nearest>=0){const point=this.pathPoints[nearest];this.x=point.x;this.y=point.y;this.apply(false);}
+      // Once visible, the handle tips can also be dragged directly.
+      const selected=this.pathPoints[this.pathSelected];
+      if(!e.altKey&&selected?.handle){
+        for(const sign of [-1,1]){
+          const d=distanceTo(pathHandle(selected,sign));
+          if(d<Math.min(11,distance)){
+            nearest=this.pathSelected;distance=d;this.pathDragKind="handle";this.pathDragSign=sign;
+          }
+        }
+      }
+      if(nearest>=0){
+        this.pathDrag=this.pathSelected=nearest;
+        if(!this.pathDragKind){this.pathDragKind=e.altKey?"bend":"point";this.pathDragSign=1;}
+        const point=this.pathPoints[nearest];this.x=point.x;this.y=point.y;this.apply(false);this.renderPath();
+      }else if(!e.altKey){
+        this.x=xy.x;this.y=xy.y;this.apply(false);
+        this.pathDrag=this.addPathPoint()?this.pathPoints.length-1:null;this.pathDragKind="point";
+      }else{
+        this.pathDrag=null;
+      }
     }
     pathPointerMove(e){
       if(this.pathPlaying||this.pointer!==e.pointerId||this.pathDrag===null)return;
-      this.position(e);this.pathPoints[this.pathDrag]={x:this.x,y:this.y};this.renderPath();
+      const xy=this.pathEventPosition(e),start=this.pathDragStart,point=this.pathPoints[this.pathDrag];
+      if(!point||!start)return;
+      if(Math.hypot(e.clientX-start.x,e.clientY-start.y)>2)start.moved=true;
+      if(!start.moved)return;
+      if(this.pathDragKind==="bend"||this.pathDragKind==="handle"){
+        const sign=this.pathDragSign||1;
+        this.setPathHandle(this.pathDrag,(xy.x-point.x)*sign,(xy.y-point.y)*sign);
+      }else{
+        this.x=xy.x;this.y=xy.y;this.apply(false);
+        // Preserve the tangent when moving an already curved anchor.
+        point.x=xy.x;point.y=xy.y;this.renderPath();
+      }
+    }
+    finishPathDrag(){
+      // Alt-click without moving restores a corner.
+      if(this.pathDragKind==="bend"&&this.pathDragStart&&!this.pathDragStart.moved&&this.pathDrag!==null){
+        this.setPathHandle(this.pathDrag,0,0);
+      }
+      this.pointer=null;this.pathDrag=null;this.pathDragKind=null;this.pathDragStart=null;
     }
     pathKey(e){
       if(!["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","Enter"," ","Delete","Backspace","Escape"].includes(e.key))return;
@@ -902,7 +990,15 @@
       if(e.key===" "){if(!e.repeat){if(this.pathPlaying)this.releaseNote({cancelPending:true});else this.startPath();}return;}
       if(this.pathPlaying)return;
       if(e.key==="Enter"){if(!e.repeat)this.addPathPoint();return;}
-      if(e.key==="Delete"||e.key==="Backspace"){if(!e.repeat)this.undoPath();return;}
+      if(e.key==="Delete"||e.key==="Backspace"){
+        if(!e.repeat){if(e.altKey&&this.pathSelected>=0)this.setPathHandle(this.pathSelected,0,0);else this.undoPath();}
+        return;
+      }
+      if(e.altKey&&this.pathSelected>=0){
+        const handle=this.pathPoints[this.pathSelected].handle||{x:0,y:0};
+        this.setPathHandle(this.pathSelected,handle.x+(e.key==="ArrowRight"?.05:e.key==="ArrowLeft"?-.05:0),
+          handle.y+(e.key==="ArrowUp"?.05:e.key==="ArrowDown"?-.05:0));return;
+      }
       this.x=clamp(this.x+(e.key==="ArrowRight"?.05:e.key==="ArrowLeft"?-.05:0),0,1);
       this.y=clamp(this.y+(e.key==="ArrowUp"?.05:e.key==="ArrowDown"?-.05:0),0,1);this.apply(false);
     }
@@ -917,7 +1013,7 @@
       this.pathPlaying=true;this.pathPhase=0;this.pathIndex=0;
       this.pathLastTime=this.mode.value==="synth"?this.noteStart(this.arp.checked?+this["arp-division"].value:null):this.context.currentTime;
       this.trigger(this.pathLastTime);this.pathTimer=this.env.setInterval(()=>this.tickPath(),25);
-      this.updatePathControls();
+      this.renderPath();
     }
     tickPath(){
       if(!this.pathPlaying||!this.active||!this.context)return;
@@ -933,7 +1029,7 @@
     }
     stopPath(){
       if(this.pathTimer!==null)this.env.clearInterval(this.pathTimer);
-      this.pathTimer=null;this.pathPlaying=false;this.pathIndex=-1;this.pathDrag=null;this.updatePathControls();
+      this.pathTimer=null;this.pathPlaying=false;this.pathIndex=-1;this.pathDrag=null;this.pathDragKind=null;this.pathDragStart=null;this.renderPath();
     }
     position(e){const rect=this.surface.getBoundingClientRect();this.x=clamp((e.clientX-rect.left)/rect.width,0,1);this.y=1-clamp((e.clientY-rect.top)/rect.height,0,1);this.apply();}
     eventTime(e){return Number.isFinite(e.timeStamp)?e.timeStamp:this.env.performance.now();}
@@ -954,7 +1050,7 @@
     }
     pointerUp(e){
       if(this.pointer!==e.pointerId)return;
-      if(this.surfaceMode==="graph"){this.pointer=null;this.pathDrag=null;return;}
+      if(this.surfaceMode==="graph"){this.finishPathDrag();return;}
       const gesture=this.gesture,now=this.eventTime(e);
       this.pointer=null;this.gesture=null;
       const tap=gesture&&!gesture.moved&&now-gesture.at<=350&&Math.hypot(e.clientX-gesture.x,e.clientY-gesture.y)<=12;
@@ -981,13 +1077,13 @@
     }
     trigger(when=null){if(!this.active||this.held)return;this.held=true;this.playHeld(when);this.root.dataset.padPlaying="true";}
     releaseMomentary(cancelPending=false){
-      this.pointer=null;this.gesture=null;this.lastTap=null;this.pathDrag=null;
+      this.pointer=null;this.gesture=null;this.lastTap=null;this.pathDrag=null;this.pathDragKind=null;this.pathDragStart=null;
       if(this.pathPlaying)return;
       if(!this.latched)this.releaseNote({cancelPending});
     }
     releaseNote({preserveTap=false,cancelPending=false}={}){
       if(this.pathPlaying)this.stopPath();
-      this.pointer=null;this.gesture=null;this.pathDrag=null;if(!preserveTap)this.lastTap=null;
+      this.pointer=null;this.gesture=null;this.pathDrag=null;this.pathDragKind=null;this.pathDragStart=null;if(!preserveTap)this.lastTap=null;
       this.held=false;this.latched=false;this.arpeggiator?.stop();this.graph?.release(this.settings(),cancelPending);
       this.root.dataset.padPlaying="false";this.updateLatch();
     }
@@ -1495,5 +1591,5 @@
   const timeNow=env=>env.performance.now();
   const formatLoopTime=seconds=>seconds<60?Math.max(0,seconds).toFixed(2)+" s":formatTime(seconds);
   const formatTime=seconds=>String(Math.floor(seconds/60)).padStart(2,"0")+":"+String(Math.floor(seconds%60)).padStart(2,"0");
-  return {Pad,PadGraph,Recorder,Arpeggiator,Metronome,envelopeBlend,pinkNoise,fmParameters,adsrCurve,pathPosition,arpNote,arpInterval,padNote,manualKey,cutoff,encodeWav,tempoGrid,barLength,gridTime,gridPosition,loopPosition,loopBoundary,reverseAudioBuffer};
+  return {Pad,PadGraph,Recorder,Arpeggiator,Metronome,envelopeBlend,pinkNoise,fmParameters,adsrCurve,pathHandle,pathSegment,pathSegmentCommand,pathPosition,arpNote,arpInterval,padNote,manualKey,cutoff,encodeWav,tempoGrid,barLength,gridTime,gridPosition,loopPosition,loopBoundary,reverseAudioBuffer};
 });

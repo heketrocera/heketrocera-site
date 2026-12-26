@@ -26,7 +26,9 @@ Open this folder in VS Code and launch Live Server from the root `index.html`. Y
   example hold; the independent pitch envelope bends each new pitched or FM
   note up to 24 semitones back to its selected pitch.
 - The Stridulator's Graph mode plots up to 32 ordered XY waypoints, editable
-  by dragging or with the keyboard. Play them as a closed continuous trace
+  by dragging or with the keyboard. Alt/Option-drag bends a point with
+  paired Bézier handles; drag a visible handle to refine it or Alt-click
+  the point to restore a corner. Play the path as a closed continuous trace
   or retriggered steps over 1–32 beats, referenced to the session or active
   loop tempo. Editing works with audio disabled, and switching modes retains
   the plotted points until the page closes.

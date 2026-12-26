@@ -248,8 +248,8 @@
                             <div class="pad-surface" data-pad-surface tabindex="0" role="application" aria-label="Synthesiser XY pad">
                               <div class="pad-grid" aria-hidden="true"></div>
                               <svg class="pad-path-plot" data-pad-path-plot viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" hidden>
-                                <polyline data-pad-path-line points="" fill="none" vector-effect="non-scaling-stroke"></polyline>
-                                <line data-pad-path-close x1="0" y1="0" x2="0" y2="0" vector-effect="non-scaling-stroke"></line>
+                                <path data-pad-path-line d="" fill="none" vector-effect="non-scaling-stroke"></path>
+                                <path data-pad-path-close d="" fill="none" vector-effect="non-scaling-stroke"></path>
                                 <g data-pad-path-points></g>
                               </svg>
                               <div class="pad-crosshair" data-pad-cursor aria-hidden="true"></div>
@@ -268,7 +268,7 @@
                             <label>Motion
                               <select data-pad-path-motion><option value="trace">Continuous trace</option><option value="step">Stepped notes</option></select>
                             </label>
-                            <p class="pad-instruction" data-pad-path-help>Tap to plot (up to 32); drag to move points. The path loops in order. Arrow keys move the cursor; Enter plots, Delete undoes, Space plays or stops.</p>
+                            <p class="pad-instruction" data-pad-path-help>Tap to plot; drag to move. Alt/Option-drag a point to bend the path; Alt-click resets its curve. Arrow keys move the cursor, Enter plots, Delete undoes, Space plays or stops.</p>
                           </div>
                           <div class="pad-readouts">
                             <div class="instrument-readout"><span class="instrument-label">Key</span><output data-pad-key>C major · free play</output></div>

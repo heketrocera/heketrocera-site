@@ -85,7 +85,10 @@ test('pad UI enables synth without input permission; tab key-follow is input onl
   const h=harness();
   function el(value=''){return {value,checked:false,disabled:false,textContent:'',dataset:{},attributes:{},style:{setProperty(name,value){this[name]=value;}},events:{},addEventListener(n,f){this.events[n]=f;},setAttribute(n,v){this.attributes[n]=v;},setPointerCapture(){},getBoundingClientRect(){return {left:0,top:0,width:100,height:100};}};}
   const values={'pitch-amount':'0','pitch-decay':'.15','path-beats':'4','path-motion':'trace','env-a-shape':'flat','env-a-rate':'2','env-b-shape':'triangle','env-b-rate':'2','env-mix':'0','fm-wave':'sine','fm-ratio':'2','fm-index':'2','fm-high':'0','fm-low':'100','fm-trim':'6','arp-steps':'0','arp-pattern':'triad','metronome-volume':'40','loop-rate':'1','loop-seek':'0','grid-bpm':'120','grid-bars':'1','grid-division':'16','record-boundary':'grid','crusher-bits':'8','crusher-rate':'4','crusher-mix':'100',mode:'synth','manual-key':'0:major',wave:'sine',filter:'lowpass',effect:'none',resonance:'.7',feedback:'25',wet:'45',volume:'30',attack:'.04',decay:'.18',sustain:'65',release:'.3',octave:'3','arp-bpm':'120','arp-division':'8','arp-direction':'up','arp-octaves':'2','arp-gate':'75','loop-volume':'100'};
-  const fields={};for(const name of ['pitch-amount','pitch-amount-value','pitch-decay','pitch-decay-value','adsr-curve','attack-value','decay-value','sustain-value','release-value','surface-pad','surface-graph','path-plot','path-line','path-close','path-controls','path-play','path-undo','path-clear','path-beats','path-motion','path-count','path-help','env-a-shape','env-a-rate','env-a-rate-value','env-b-shape','env-b-rate','env-b-rate-value','env-mix','env-mix-value','fm-controls','fm-wave','fm-ratio','fm-ratio-value','fm-index','fm-index-value','fm-high','fm-high-value','fm-low','fm-low-value','fm-trim','fm-trim-value','arp-steps','arp-pattern','metronome','metronome-volume','metronome-volume-value','loop-rate','loop-rate-value','loop-reverse','loop-seek','loop-position-value','loop-restart','loop-fit','loop-tempo-value','record-phase','snap-record','record-boundary','quantise','grid-bpm','grid-bars','grid-duration','grid-division','note-grid','grid-source','grid-position','grid-bar','grid-target','grid-progress','grid-fill','align-overdub','overdub-quantise','crusher-toggle','crusher-bits','crusher-rate','crusher-mix','crusher-bits-value','crusher-rate-value','crusher-mix-value','crusher-status','manual-key','mode','enable','stop','follow','surface','cursor','pitch','key','status','audio','record','record-stop','download','timer','wave','filter','effect','resonance','feedback','wet','volume','attack','decay','sustain','release','octave','consent','arp','arp-bpm','arp-division','arp-direction','arp-octaves','arp-gate','loop-play','loop-stop','loop-fx','loop-volume','loop-only','loop-status','overdub','undo','latch'])fields[name]=el(values[name]);
+  const fields={};for(const name of ['pitch-amount','pitch-amount-value','pitch-decay','pitch-decay-value','adsr-curve','attack-value','decay-value','sustain-value','release-value','surface-pad','surface-graph','path-plot','path-line','path-close','path-points','path-controls','path-play','path-undo','path-clear','path-beats','path-motion','path-count','path-help','env-a-shape','env-a-rate','env-a-rate-value','env-b-shape','env-b-rate','env-b-rate-value','env-mix','env-mix-value','fm-controls','fm-wave','fm-ratio','fm-ratio-value','fm-index','fm-index-value','fm-high','fm-high-value','fm-low','fm-low-value','fm-trim','fm-trim-value','arp-steps','arp-pattern','metronome','metronome-volume','metronome-volume-value','loop-rate','loop-rate-value','loop-reverse','loop-seek','loop-position-value','loop-restart','loop-fit','loop-tempo-value','record-phase','snap-record','record-boundary','quantise','grid-bpm','grid-bars','grid-duration','grid-division','note-grid','grid-source','grid-position','grid-bar','grid-target','grid-progress','grid-fill','align-overdub','overdub-quantise','crusher-toggle','crusher-bits','crusher-rate','crusher-mix','crusher-bits-value','crusher-rate-value','crusher-mix-value','crusher-status','manual-key','mode','enable','stop','follow','surface','cursor','pitch','key','status','audio','record','record-stop','download','timer','wave','filter','effect','resonance','feedback','wet','volume','attack','decay','sustain','release','octave','consent','arp','arp-bpm','arp-division','arp-direction','arp-octaves','arp-gate','loop-play','loop-stop','loop-fx','loop-volume','loop-only','loop-status','overdub','undo','latch'])fields[name]=el(values[name]);
+  const svgGroup=fields['path-points'];
+  svgGroup.children=[];svgGroup.replaceChildren=()=>{svgGroup.children=[];};svgGroup.append=node=>svgGroup.children.push(node);
+  fields.surface.ownerDocument={createElementNS(namespace,tag){assert.equal(namespace,'http://www.w3.org/2000/svg');return {...el(),tag};}};
   const gridCells=Array.from({length:32},()=>el());
   fields['note-grid'].querySelectorAll=()=>gridCells;
   Object.assign(fields.audio,{play:async()=>{},pause(){},setSinkId:async()=>{}});
@@ -105,21 +108,48 @@ test('pad UI enables synth without input permission; tab key-follow is input onl
   // in sequence; dragging a nearby point edits rather than duplicating it.
   fields['surface-graph'].events.click();
   assert.equal(root.dataset.padSurfaceMode,'graph');assert.equal(fields['path-controls'].hidden,false);
-  const plot=(type,x,y)=>fields.surface.events[type]({pointerId:3,clientX:x,clientY:y,button:0,isPrimary:true,preventDefault(){}});
+  const plot=(type,x,y,altKey=false)=>fields.surface.events[type]({pointerId:3,clientX:x,clientY:y,button:0,isPrimary:true,altKey,preventDefault(){}});
   plot('pointerdown',10,10);plot('pointerup',10,10);
   plot('pointerdown',90,90);plot('pointerup',90,90);
   assert.equal(pad.pathPoints.length,2);assert.equal(fields['path-count'].textContent,'2 points');
   assert.equal(fields['path-play'].disabled,true);
   plot('pointerdown',10,10);plot('pointermove',20,20);plot('pointerup',20,20);
   assert.deepEqual(pad.pathPoints.map(p=>[p.x,Number(p.y.toFixed(2))]),[[.2,.8],[.9,.1]]);
-  assert.equal(fields['path-line'].attributes.points,'20.00,20.00 90.00,90.00');
+  assert.equal(fields['path-line'].attributes.d,'M20.00,20.00 L90.00,90.00');
   assert.equal(fields['path-close'].attributes.visibility,'visible');
+  // Alt-drag bends the tangent while keeping the anchor in place.
+  plot('pointerdown',20,20,true);plot('pointermove',25,40,true);plot('pointerup',25,40,true);
+  const anchor=pad.pathPoints[0];
+  assert.equal(anchor.x,.2);assert.equal(anchor.y,.8);
+  assert.ok(Math.abs(anchor.handle.x-.05)<1e-9);assert.ok(Math.abs(anchor.handle.y+.2)<1e-9);
+  assert.equal(fields['path-line'].attributes.d,'M20.00,20.00 C25.00,40.00 66.67,66.67 90.00,90.00');
+  assert.match(fields['path-close'].attributes.d,/ C/);
+  assert.equal(svgGroup.children.filter(n=>n.attributes.class==='path-handle').length,2);
+  assert.equal(svgGroup.children.filter(n=>n.attributes.class==='path-handle-line').length,2);
+  // The visible control tips are draggable, and ordinary anchor dragging
+  // preserves the tangent rather than deleting it.
+  plot('pointerdown',25,40);plot('pointermove',35,35);plot('pointerup',35,35);
+  assert.ok(Math.abs(anchor.handle.x-.15)<1e-9);assert.ok(Math.abs(anchor.handle.y+.15)<1e-9);
+  const oldHandle={...anchor.handle};
+  plot('pointerdown',20,20);plot('pointermove',30,25);plot('pointerup',30,25);
+  assert.equal(anchor.x,.3);assert.equal(anchor.y,.75);assert.deepEqual(anchor.handle,oldHandle);
+  plot('pointerdown',30,25);plot('pointermove',20,20);plot('pointerup',20,20);
+  assert.deepEqual(anchor.handle,oldHandle);
+  // Alt-click restores the corner; then create a curve for the playback test.
+  plot('pointerdown',20,20,true);plot('pointerup',20,20,true);
+  assert.equal(anchor.handle,undefined);assert.equal(fields['path-line'].attributes.d,'M20.00,20.00 L90.00,90.00');
+  plot('pointerdown',20,20,true);plot('pointermove',20,50,true);plot('pointerup',20,50,true);
+  assert.equal(anchor.x,.2);assert.equal(anchor.y,.8);assert.ok(Math.abs(anchor.handle.y+.3)<1e-9);
   await pad.start();
   assert.equal(fields['path-play'].disabled,false);
   fields['path-play'].events.click();
   assert.equal(root.dataset.padPathPlaying,'true');assert.equal(pad.held,true);
+  assert.equal(svgGroup.children.filter(n=>n.attributes.class==='path-handle').length,0);
   assert.equal(fields['path-undo'].disabled,true);assert.equal(pad.x,.2);
-  pad.context.currentTime=.5;pad.tickPath();assert.ok(Math.abs(pad.x-.55)<1e-7);assert.ok(Math.abs(pad.y-.45)<1e-7);
+  pad.context.currentTime=.5;pad.tickPath();
+  const curvePoint=require('../assets/kaoss-pad.js').pathPosition(pad.pathPoints,.25);
+  assert.ok(Math.abs(pad.x-curvePoint.x)<1e-7);assert.ok(Math.abs(pad.y-curvePoint.y)<1e-7);
+  assert.ok(Math.abs(pad.x-.55)>.01,'Trace follows the cubic rather than a straight chord');
   const tracedVoice=pad.graph.voice;fields['path-motion'].value='step';
   pad.context.currentTime=1.01;pad.tickPath();assert.equal(pad.pathIndex,1);assert.equal(pad.x,.9);
   assert.notEqual(pad.graph.voice,tracedVoice,'Stepped playback retriggers the voice');
@@ -135,6 +165,11 @@ test('pad UI enables synth without input permission; tab key-follow is input onl
   fields.quantise.checked=false;fields.quantise.events.change();
   pad.context.currentTime=0;pad.updateNoteGrid();
   fields['surface-graph'].events.click();
+  assert.ok(pad.pathPoints[0].handle,'Curvature survives switching modes');
+  fields.surface.events.keydown({key:'ArrowRight',altKey:true,preventDefault(){}});
+  assert.ok(pad.pathPoints[0].handle.x>.04,'Alt-arrow adjusts the selected tangent');
+  fields.surface.events.keydown({key:'Delete',altKey:true,preventDefault(){}});
+  assert.equal(pad.pathPoints[0].handle,undefined);
   fields['path-undo'].events.click();assert.equal(pad.pathPoints.length,1);
   fields.surface.events.keydown({key:'Enter',preventDefault(){}});assert.equal(pad.pathPoints.length,2);
   fields['path-clear'].events.click();assert.equal(fields['path-count'].textContent,'0 points');
@@ -730,4 +765,26 @@ test('graph path interpolates equal-time segments, loops back to first and holds
   assert.deepEqual(pathPosition(points,.875),{x:0,y:.5,index:3});
   assert.deepEqual(pathPosition(points,1.125),{x:.5,y:0,index:0});
   assert.deepEqual(pathPosition(points,.375,'step'),{x:1,y:0,index:1});
+});
+
+test('Bézier graph geometry drives the same closed path during trace playback; stepped anchors are unchanged',()=>{
+  const {pathPosition,pathSegment,pathSegmentCommand,pathHandle}=require('../assets/kaoss-pad.js');
+  const a={x:.2,y:.2,handle:{x:0,y:.4}},b={x:.8,y:.2,handle:{x:0,y:-.4}},points=[a,b];
+  const [out,incoming]=pathSegment(a,b);
+  assert.ok(Math.abs(out.y-.6)<1e-9);assert.ok(Math.abs(incoming.y-.6)<1e-9);
+  assert.equal(pathSegmentCommand(a,b),'C20.00,40.00 80.00,40.00 80.00,80.00');
+  const mid=pathPosition(points,.25);
+  assert.ok(Math.abs(mid.x-.5)<1e-9);assert.ok(Math.abs(mid.y-.5)<1e-9);
+  const closing=pathPosition(points,.75);
+  assert.ok(Math.abs(closing.x-.5)<1e-9);assert.ok(Math.abs(closing.y-.05)<1e-9);
+  assert.deepEqual(pathPosition(points,.25,'step'),{x:.2,y:.2,index:0});
+  assert.deepEqual(pathPosition(points,.75,'step'),{x:.8,y:.2,index:1});
+  const clipped=pathHandle({x:.95,y:.5,handle:{x:.2,y:.2}},1);
+  assert.ok(Math.abs(clipped.x-1)<1e-9);assert.ok(Math.abs(clipped.y-.55)<1e-9);
+  // Moving a curved anchor to a boundary must not allow the path to leave
+  // the usable pitch/cutoff grid, including the return segment.
+  for(let i=0;i<100;i++){
+    const p=pathPosition([{x:0,y:1,handle:{x:-1,y:.8}},{x:1,y:0,handle:{x:-.4,y:-1}}],i/100);
+    assert.ok(p.x>=0&&p.x<=1&&p.y>=0&&p.y<=1);
+  }
 });
