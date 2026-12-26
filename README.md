@@ -12,6 +12,7 @@ Open this folder in VS Code and launch Live Server from the root `index.html`. Y
 - `/heketroceran-songs/` and `/musical-tele-visions/` give the former homepage sections their own pages.
 - `/kafkatron/` is the intro. Its eleven scenes are direct subfolders and follow the existing adventure branches. Exhibition material belongs at `/kafkatron/about/`.
 - `/leahs-cv/`, `/audio-toys/`, `/zines/` and `/ccsources/` keep their current paths.
+- `/image-toys/` is the new visual synthesis and animation workstation.
 
 ## Audio Toys · Stridulator
 
@@ -43,6 +44,44 @@ Open this folder in VS Code and launch Live Server from the root `index.html`. Y
   prevent microphone pickup.
 
 Run the audio tests with `node --test tests/kaoss-pad.test.cjs tests/audio-*.test.cjs`.
+
+## Image Toys
+
+The first visual workstation runs locally in the browser, without a build
+step or an uploaded input. Open `/image-toys/` from the homepage or Audio Toys.
+
+- Two independent procedural channels generate interference, stripes, radial
+  waves, spirals, grids, checkers, fractal noise, grain or a solid colour.
+  Either channel can instead use an imported local image or typography.
+  Compositing supports crossfade, multiplication, screen, difference,
+  luminance masking and displacement.
+- The Typographic Generator changes word, font and text colour independently.
+  Enter your own text; the font remains the same until Font is clicked again.
+  The local default uses Schelter Antiqua. Font shuffling chooses from a bundled
+  selection of Google Fonts families and loads the actual typeface on demand;
+  no API key or full library download is needed. Failed requests retain the
+  previous font. The linked specimen page opens only when requested.
+- Text Animator is a separate movable panel with 11 animation modes, scope,
+  amount, character phase, tracking and loop cycles. Route text to either
+  generator and apply the same visual effects.
+- The four reorderable effects have independent bypass and wet/dry controls.
+  Dual waveform modulation can target either generator, blending, text
+  animation or any effect amount. The XY pad maps two parameters; Graph mode
+  plays a closed path with up to 32 points, editable while running. Alt-drag
+  bends an anchor; dragging a handle adjusts its tangent. Arrow keys, Enter,
+  Delete and Alt+arrows support graph editing.
+- Arrange windows to reorder panels using the grips or arrow buttons. Layout
+  stays in memory for the page session. The default respects reduced-motion
+  preferences.
+- PNG exports the displayed image. GIF renders the selected loop offline
+  using a 256-colour palette and a 25-million-frame-pixel budget. WebM uses
+  browser MediaRecorder and runs in real time, where supported. Generator,
+  path and modulation phases repeat at the chosen loop length; recursive
+  feedback depends on previous frames and may leave a visible seam.
+  Preview and WebM frame rates depend on device and browser performance.
+
+Run the image tests with `node --test tests/image-toys.test.cjs` and the
+existing audio tests with `node --test tests/kaoss-pad.test.cjs tests/audio-*.test.cjs`.
 
 ## Migration status
 
