@@ -84,8 +84,8 @@ test('pad UI enables synth without input permission; tab key-follow is input onl
   const {Pad}=require('../assets/kaoss-pad.js');
   const h=harness();
   function el(value=''){return {value,checked:false,disabled:false,textContent:'',dataset:{},style:{setProperty(name,value){this[name]=value;}},events:{},addEventListener(n,f){this.events[n]=f;},setAttribute(){},setPointerCapture(){},getBoundingClientRect(){return {left:0,top:0,width:100,height:100};}};}
-  const values={'env-a-shape':'flat','env-a-rate':'2','env-b-shape':'triangle','env-b-rate':'2','env-mix':'0','fm-wave':'sine','fm-ratio':'2','fm-index':'2','fm-high':'0','fm-low':'100','arp-steps':'0','arp-pattern':'triad','metronome-volume':'40','loop-rate':'1','loop-seek':'0','grid-bpm':'120','grid-bars':'1','grid-division':'16','record-boundary':'grid','crusher-bits':'8','crusher-rate':'4','crusher-mix':'100',mode:'synth','manual-key':'0:major',wave:'sine',filter:'lowpass',effect:'none',resonance:'.7',feedback:'25',wet:'45',volume:'30',attack:'.04',decay:'.18',sustain:'65',release:'.3',octave:'3','arp-bpm':'120','arp-division':'8','arp-direction':'up','arp-octaves':'2','arp-gate':'75','loop-volume':'100'};
-  const fields={};for(const name of ['env-a-shape','env-a-rate','env-a-rate-value','env-b-shape','env-b-rate','env-b-rate-value','env-mix','env-mix-value','fm-controls','fm-wave','fm-ratio','fm-ratio-value','fm-index','fm-index-value','fm-high','fm-high-value','fm-low','fm-low-value','arp-steps','arp-pattern','metronome','metronome-volume','metronome-volume-value','loop-rate','loop-rate-value','loop-reverse','loop-seek','loop-position-value','loop-restart','loop-fit','loop-tempo-value','record-phase','snap-record','record-boundary','quantise','grid-bpm','grid-bars','grid-duration','grid-division','note-grid','grid-source','grid-position','grid-bar','grid-target','grid-progress','grid-fill','align-overdub','overdub-quantise','crusher-toggle','crusher-bits','crusher-rate','crusher-mix','crusher-bits-value','crusher-rate-value','crusher-mix-value','crusher-status','manual-key','mode','enable','stop','follow','surface','cursor','pitch','key','status','audio','record','record-stop','download','timer','wave','filter','effect','resonance','feedback','wet','volume','attack','decay','sustain','release','octave','consent','arp','arp-bpm','arp-division','arp-direction','arp-octaves','arp-gate','loop-play','loop-stop','loop-fx','loop-volume','loop-only','loop-status','overdub','undo','latch'])fields[name]=el(values[name]);
+  const values={'env-a-shape':'flat','env-a-rate':'2','env-b-shape':'triangle','env-b-rate':'2','env-mix':'0','fm-wave':'sine','fm-ratio':'2','fm-index':'2','fm-high':'0','fm-low':'100','fm-trim':'6','arp-steps':'0','arp-pattern':'triad','metronome-volume':'40','loop-rate':'1','loop-seek':'0','grid-bpm':'120','grid-bars':'1','grid-division':'16','record-boundary':'grid','crusher-bits':'8','crusher-rate':'4','crusher-mix':'100',mode:'synth','manual-key':'0:major',wave:'sine',filter:'lowpass',effect:'none',resonance:'.7',feedback:'25',wet:'45',volume:'30',attack:'.04',decay:'.18',sustain:'65',release:'.3',octave:'3','arp-bpm':'120','arp-division':'8','arp-direction':'up','arp-octaves':'2','arp-gate':'75','loop-volume':'100'};
+  const fields={};for(const name of ['env-a-shape','env-a-rate','env-a-rate-value','env-b-shape','env-b-rate','env-b-rate-value','env-mix','env-mix-value','fm-controls','fm-wave','fm-ratio','fm-ratio-value','fm-index','fm-index-value','fm-high','fm-high-value','fm-low','fm-low-value','fm-trim','fm-trim-value','arp-steps','arp-pattern','metronome','metronome-volume','metronome-volume-value','loop-rate','loop-rate-value','loop-reverse','loop-seek','loop-position-value','loop-restart','loop-fit','loop-tempo-value','record-phase','snap-record','record-boundary','quantise','grid-bpm','grid-bars','grid-duration','grid-division','note-grid','grid-source','grid-position','grid-bar','grid-target','grid-progress','grid-fill','align-overdub','overdub-quantise','crusher-toggle','crusher-bits','crusher-rate','crusher-mix','crusher-bits-value','crusher-rate-value','crusher-mix-value','crusher-status','manual-key','mode','enable','stop','follow','surface','cursor','pitch','key','status','audio','record','record-stop','download','timer','wave','filter','effect','resonance','feedback','wet','volume','attack','decay','sustain','release','octave','consent','arp','arp-bpm','arp-division','arp-direction','arp-octaves','arp-gate','loop-play','loop-stop','loop-fx','loop-volume','loop-only','loop-status','overdub','undo','latch'])fields[name]=el(values[name]);
   const gridCells=Array.from({length:32},()=>el());
   fields['note-grid'].querySelectorAll=()=>gridCells;
   Object.assign(fields.audio,{play:async()=>{},pause(){},setSinkId:async()=>{}});
@@ -132,6 +132,9 @@ test('pad UI enables synth without input permission; tab key-follow is input onl
   fields.wave.value='fm';fields.wave.events.input();assert.equal(fields['fm-controls'].hidden,false);
   fields['fm-ratio'].value='3';fields['fm-ratio'].events.input();assert.equal(fields['fm-ratio-value'].textContent,'3.00×');
   pad.trigger();assert.equal(pad.graph.voice.wave,'fm');assert.equal(pad.graph.voice.modulator.frequency.value,pad.graph.voice.osc.frequency.value*3);
+  assert.equal(pad.graph.voice.fmGain.gain.value,Math.pow(10,6/20));
+  fields['fm-trim'].value='9';fields['fm-trim'].events.input();assert.equal(fields['fm-trim-value'].textContent,'+9 dB');
+  assert.equal(pad.graph.voice.fmGain.gain.value,Math.pow(10,9/20));
   fields.wave.value='pink-noise';fields.wave.events.input();assert.equal(fields.pitch.textContent,'Pink noise');
   assert.equal(fields['fm-controls'].hidden,true);assert.equal(fields.octave.disabled,true);assert.equal(pad.graph.voice.wave,'pink-noise');
   pad.releaseNote();fields.wave.value='sine';fields.wave.events.input();
@@ -607,14 +610,16 @@ test('FM voices use carrier pitch, modulator, independent cutoff pair and coordi
   assert.ok(edge(v.modulator,v.modDepth)&&edge(v.modDepth,v.osc.frequency));
   assert.equal(v.highpass.type,'highpass');assert.equal(v.highpass.frequency.value,200);
   assert.equal(v.lowpass.type,'lowpass');assert.equal(v.lowpass.frequency.value,5000);
-  assert.ok(edge(v.osc,v.highpass)&&edge(v.highpass,v.lowpass)&&edge(v.lowpass,v.env)&&edge(v.env,g.bus));
+  assert.equal(v.fmGain.gain.value,Math.pow(10,6/20));
+  assert.ok(edge(v.osc,v.highpass)&&edge(v.highpass,v.lowpass)&&edge(v.lowpass,v.fmGain)&&edge(v.fmGain,v.env)&&edge(v.env,g.bus));
   assert.deepEqual(v.osc.started,v.modulator.started);
-  g.move({frequency:330},{...s,fmWave:'square',fmIndex:0,fmHigh:100});
+  g.move({frequency:330},{...s,fmWave:'square',fmIndex:0,fmHigh:100,fmTrimDb:0});
   assert.equal(g.voice,v);assert.equal(v.modulator.type,'square');assert.equal(v.modulator.frequency.value,660);
-  assert.equal(v.modDepth.gain.value,0);assert.equal(v.highpass.frequency.value,100);
+  assert.equal(v.modDepth.gain.value,0);assert.equal(v.highpass.frequency.value,100);assert.equal(v.fmGain.gain.value,1);
   g.move(note,settings);assert.notEqual(g.voice,v);assert.deepEqual(v.osc.stopped,v.modulator.stopped);
-  v.osc.onended();assert.ok(!edge(v.modulator,v.modDepth));
+  v.osc.onended();assert.ok(!edge(v.modulator,v.modDepth));assert.ok(!edge(v.fmGain,v.env));
   g.playArpNote(note,s,1,.2);const arp=[...g.arpVoices][0];
+  assert.equal(arp.fmGain.gain.value,Math.pow(10,6/20));
   assert.deepEqual(arp.osc.started,arp.modulator.started);assert.deepEqual(arp.osc.stopped,arp.modulator.stopped);
   g.stopArp();assert.equal(arp.modulator.stopped[0],0);
   g.dispose();

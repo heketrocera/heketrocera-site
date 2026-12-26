@@ -286,7 +286,8 @@
                   <label>FM index <output data-pad-fm-index-value>2.0</output><input type="range" data-pad-fm-index min="0" max="8" step=".1" value="2"></label>
                   <label>High-pass cutoff <output data-pad-fm-high-value>20 Hz</output><input type="range" data-pad-fm-high min="0" max="100" step="1" value="0"></label>
                   <label>Low-pass cutoff <output data-pad-fm-low-value>18,000 Hz</output><input type="range" data-pad-fm-low min="0" max="100" step="1" value="100"></label>
-                  <p class="pad-instruction">A sine carrier follows the pad pitch. The modulator adds sidebands; the cutoff pair shapes the FM signal before the pad filter.</p>
+                  <label>FM output trim <output data-pad-fm-trim-value>+6 dB</output><input type="range" data-pad-fm-trim min="-12" max="12" step="1" value="6"></label>
+                  <p class="pad-instruction">A sine carrier follows the pad pitch. The cutoff pair shapes the FM sidebands before the pad filter. Output trim balances the FM source against the other waveforms.</p>
                 </fieldset>
                 <fieldset class="pad-envelope-blend synth-only pad-control-group">
                   <legend>Modulation envelopes</legend>

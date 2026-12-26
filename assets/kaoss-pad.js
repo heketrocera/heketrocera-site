@@ -179,7 +179,8 @@
     const ratio=clamp(Number(s.fmRatio)||2,.25,8);
     const index=clamp(Number(s.fmIndex??2)||0,0,8);
     const frequency=Math.min(limit,note.frequency*ratio);
-    return {wave:oscillatorShape(s.fmWave),frequency,depth:Math.min(limit,frequency*index),
+    const trimDb=clamp(Number(s.fmTrimDb??6)||0,-12,12);
+    return {gain:Math.pow(10,trimDb/20),wave:oscillatorShape(s.fmWave),frequency,depth:Math.min(limit,frequency*index),
       high:clamp(Number(s.fmHigh)||20,20,limit),low:clamp(Number(s.fmLow)||18000,20,limit)};
   }
   const cutoff=v=>80*Math.pow(12000/80,clamp(v,0,1));
@@ -406,11 +407,11 @@
       const c=this.context,osc=this.makeVoiceSource(note,s.wave),env=c.createGain();
       const v={osc,env,wave:s.wave};env.gain.value=0;
       if(s.wave==="fm"){
-        const modulator=c.createOscillator(),modDepth=c.createGain(),highpass=c.createBiquadFilter(),lowpass=c.createBiquadFilter();
-        Object.assign(v,{modulator,modDepth,highpass,lowpass});
+        const modulator=c.createOscillator(),modDepth=c.createGain(),highpass=c.createBiquadFilter(),lowpass=c.createBiquadFilter(),fmGain=c.createGain();
+        Object.assign(v,{modulator,modDepth,highpass,lowpass,fmGain});
         highpass.type="highpass";lowpass.type="lowpass";highpass.Q.value=lowpass.Q.value=.707;
         modulator.connect(modDepth);modDepth.connect(osc.frequency);
-        osc.connect(highpass);highpass.connect(lowpass);lowpass.connect(env);
+        osc.connect(highpass);highpass.connect(lowpass);lowpass.connect(fmGain);fmGain.connect(env);
         this.updateFM(v,note,s,true);
       }else osc.connect(env);
       env.connect(this.bus);return v;
@@ -421,6 +422,7 @@
       const set=(param,value)=>initial?param.value=value:smooth(param,value,this.context,.018);
       set(v.osc.frequency,note.frequency);set(v.modulator.frequency,p.frequency);
       set(v.modDepth.gain,p.depth);set(v.highpass.frequency,p.high);set(v.lowpass.frequency,p.low);
+      set(v.fmGain.gain,p.gain);
     }
     startVoice(v,when){
       v.modulator?.start(when);v.osc.start(when);
@@ -430,7 +432,7 @@
       try{v.modulator?.stop(when);}catch{}
     }
     disconnectVoice(v){
-      for(const node of [v.osc,v.env,v.modulator,v.modDepth,v.highpass,v.lowpass])try{node?.disconnect();}catch{}
+      for(const node of [v.osc,v.env,v.modulator,v.modDepth,v.highpass,v.lowpass,v.fmGain])try{node?.disconnect();}catch{}
     }
     playArpNote(note,s,when,duration){
       const c=this.context,voice=this.makeVoice(note,s),{osc,env}=voice;
@@ -581,11 +583,11 @@
       const get=name=>root.querySelector("[data-pad-"+name+"]");
       for(const name of ["mode","enable","stop","follow","surface","cursor","pitch","key","status","audio","record","record-stop","download","timer","wave","filter","effect","resonance","feedback","wet","volume","attack","decay","sustain","release","octave","consent","arp","arp-bpm","arp-division","arp-direction","arp-octaves","arp-gate","loop-play","loop-stop","loop-fx","loop-volume","loop-only","loop-status","overdub","undo","latch"])this[name]=get(name);
       this.graph=null;this.context=null;this.followSession=null;this.following=false;this.micHeld=false;
-      for(const name of ["env-a-shape","env-a-rate","env-a-rate-value","env-b-shape","env-b-rate","env-b-rate-value","env-mix","env-mix-value","fm-controls","fm-wave","fm-ratio","fm-ratio-value","fm-index","fm-index-value","fm-high","fm-high-value","fm-low","fm-low-value","arp-pattern","arp-steps","metronome-volume","metronome-volume-value"])this[name]=get(name);
+      for(const name of ["env-a-shape","env-a-rate","env-a-rate-value","env-b-shape","env-b-rate","env-b-rate-value","env-mix","env-mix-value","fm-controls","fm-wave","fm-ratio","fm-ratio-value","fm-index","fm-index-value","fm-high","fm-high-value","fm-low","fm-low-value","fm-trim","fm-trim-value","arp-pattern","arp-steps","metronome-volume","metronome-volume-value"])this[name]=get(name);
       this.metronomeToggle=get("metronome");this.metronome=null;
       this.metronomeToggle?.addEventListener("change",()=>this.syncMetronome());
       this["metronome-volume"]?.addEventListener("input",()=>this.syncMetronome());
-      for(const name of ["env-a-shape","env-a-rate","env-b-shape","env-b-rate","env-mix","fm-wave","fm-ratio","fm-index","fm-high","fm-low"])this[name]?.addEventListener("input",()=>this.apply());
+      for(const name of ["env-a-shape","env-a-rate","env-b-shape","env-b-rate","env-mix","fm-wave","fm-ratio","fm-index","fm-high","fm-low","fm-trim"])this[name]?.addEventListener("input",()=>this.apply());
       this.crusherToggle=get("crusher-toggle");
       this.crusherBits=get("crusher-bits");this.crusherRate=get("crusher-rate");this.crusherMix=get("crusher-mix");
       this.crusherBitsValue=get("crusher-bits-value");this.crusherRateValue=get("crusher-rate-value");this.crusherMixValue=get("crusher-mix-value");
@@ -681,7 +683,7 @@
         envBShape:this["env-b-shape"]?.value||"triangle",envBRate:Number(this["env-b-rate"]?.value)||2,
         envMix:clamp(Number(this["env-mix"]?.value||0)/100,0,1),
         fmWave:this["fm-wave"]?.value||"sine",fmRatio:Number(this["fm-ratio"]?.value)||2,
-        fmIndex:Number(this["fm-index"]?.value??2),fmHigh:fmCutoff(this["fm-high"]?.value??0),fmLow:fmCutoff(this["fm-low"]?.value??100)};
+        fmIndex:Number(this["fm-index"]?.value??2),fmHigh:fmCutoff(this["fm-high"]?.value??0),fmLow:fmCutoff(this["fm-low"]?.value??100),fmTrimDb:clamp(Number(this["fm-trim"]?.value??6)||0,-12,12)};
     }
     updateSoundControls(s){
       const text=(name,value)=>{if(this[name])this[name].textContent=value;};
@@ -693,6 +695,7 @@
       if(this["fm-controls"])this["fm-controls"].hidden=s.wave!=="fm";
       text("fm-ratio-value",s.fmRatio.toFixed(2)+"×");text("fm-index-value",s.fmIndex.toFixed(1));
       text("fm-high-value",s.fmHigh.toLocaleString("en-GB")+" Hz");text("fm-low-value",s.fmLow.toLocaleString("en-GB")+" Hz");
+      text("fm-trim-value",(s.fmTrimDb>0?"+":"")+s.fmTrimDb+" dB");
     }
     syncMetronome(){
       const checked=Boolean(this.metronomeToggle?.checked),level=clamp(Number(this["metronome-volume"]?.value??40)/100,0,1);

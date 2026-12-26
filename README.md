@@ -18,7 +18,7 @@ Open this folder in VS Code and launch Live Server from the root `index.html`. Y
 - The waveform selector includes unpitched white and pink noise and a frequency
   modulation (FM) source. FM uses a sine carrier, a selectable modulator shape,
   a carrier-relative frequency ratio, modulation index and dedicated high/low
-  cutoff filters before the shared pad effects.
+  cutoff filters and independent output trim (default +6 dB) before the shared pad effects.
 - The two repeating amplitude envelopes are separate from the note ADSR.
   Channel A is the dry side and Channel B is the wet side. The blend is a linear
   crossfade; Flat / bypass supplies constant amplitude. LFO rates are independent.
