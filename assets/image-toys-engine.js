@@ -13,13 +13,52 @@
   // Snapshot of Latin-script Google Fonts families. Load the chosen family,
   // not the complete library, and only after an explicit font request.
   const FONTS=("Abril Fatface|Alegreya|Alegreya Sans|Alfa Slab One|Amatic SC|Anonymous Pro|Anton|Archivo|Archivo Black|Arvo|Astloch|Barlow|Bebas Neue|Berkshire Swash|Bitter|Black Ops One|Bodoni Moda|Bowlby One SC|Bricolage Grotesque|Cabin|Cairo|Cantarell|Cardo|Chakra Petch|Chivo|Caveat|Cinzel|Cinzel Decorative|Cormorant Garamond|Cormorant Unicase|Creepster|Crimson Pro|DM Mono|DM Sans|DM Serif Display|Dancing Script|Dela Gothic One|Didact Gothic|DotGothic16|EB Garamond|Eczar|Exo 2|Fascinate|Figtree|Fira Code|Fira Sans|Fraunces|Fredericka the Great|Gloock|Gravitas One|Great Vibes|Grenze Gotisch|Hahmlet|Hanken Grotesk|IBM Plex Mono|IBM Plex Sans|IBM Plex Serif|IM Fell English|IM Fell English SC|Inconsolata|Instrument Serif|Inter|Italiana|Jost|Josefin Sans|Josefin Slab|Kanit|Karla|Khand|Koulen|Krona One|Libre Baskerville|Libre Bodoni|Libre Caslon Display|Lilita One|Limelight|Lobster|Lora|Manrope|Marcellus|Merriweather|Monoton|Montserrat|Nanum Myeongjo|Newsreader|Noto Sans|Noto Serif|Nunito|Old Standard TT|Orbitron|Oswald|Outfit|Pacifico|Passion One|Pathway Gothic One|Permanent Marker|Playfair Display|Playfair Display SC|Plus Jakarta Sans|Poiret One|Poppins|Prata|Press Start 2P|Prosto One|Quattrocento|Raleway|Righteous|Roboto|Roboto Mono|Roboto Slab|Rock Salt|Rubik|Russo One|Saira|Satisfy|Share Tech Mono|Silkscreen|Space Grotesk|Space Mono|Spectral|Spline Sans|Staatliches|Syne|Teko|Tinos|Titillium Web|Trirong|Ubuntu|Unbounded|Uncial Antiqua|Vollkorn|Work Sans|Yatra One|Yeseva One|Zilla Slab").split("|");
-  const TARGETS={
-    "a.frequency":["A · Frequency",1,24],"a.distortion":["A · Distortion",0,100],
-    "b.frequency":["B · Frequency",1,24],"b.distortion":["B · Distortion",0,100],
-    blend:["Channel blend",0,100],"text.amount":["Text animation amount",0,100],
+  const CHANNEL_IDS=["a","b","c","d"];
+  const BLEND_MODES=[
+    ["normal","Normal"],["multiply","Multiply"],["screen","Screen"],["overlay","Overlay"],
+    ["difference","Difference"],["exclusion","Exclusion"],["darken","Darken"],["lighten","Lighten"],
+    ["add","Add"],["subtract","Subtract"],["hard-light","Hard light"],["soft-light","Soft light"],
+    ["mask","Luminance mask"],["displace","Displace layers below"]
+  ];
+  const CHANNEL_TARGETS=Object.fromEntries(CHANNEL_IDS.flatMap(id=>[
+    [id+".frequency",[id.toUpperCase()+" · Frequency",1,24]],
+    [id+".distortion",[id.toUpperCase()+" · Distortion",0,100]],
+    [id+".opacity",[id.toUpperCase()+" · Opacity",0,100]]
+  ]));
+  const GLOBAL_TARGETS={
+    "text.amount":["Text animation amount",0,100],
     "effects.displacement.amount":["Displacement amount",0,100],"effects.rgb.amount":["RGB split amount",0,100],
     "effects.dither.amount":["Dither amount",0,100],"effects.feedback.amount":["Feedback amount",0,100]
   };
+  const TARGETS={...CHANNEL_TARGETS,...GLOBAL_TARGETS};
+  function activeTargets(state){
+    return {...Object.fromEntries(state.layerOrder.flatMap(id=>["frequency","distortion","opacity"].map(key=>[id+"."+key,CHANNEL_TARGETS[id+"."+key]]))),...GLOBAL_TARGETS};
+  }
+  function repairTargets(state){
+    const targets=activeTargets(state),top=state.layerOrder[0];
+    if(!targets[state.mod.target])state.mod.target=top+".distortion";
+    if(!targets[state.xy.targetX])state.xy.targetX=top+".frequency";
+    if(!targets[state.xy.targetY])state.xy.targetY=top+".opacity";
+  }
+  function channelDefaults(id){
+    const common={visible:true,transparent:false,frequency:8,distortion:34,angle:18,cycles:1,opacity:100,blendMode:"normal",low:"#100D14",high:"#FAE5A4"};
+    const source={
+      a:{source:"interference",opacity:65,blendMode:"difference"},
+      b:{source:"noise",frequency:6,distortion:42,angle:0,low:"#0C1220",high:"#ACA0D0"},
+      c:{source:"radial",frequency:5,distortion:24,angle:0,opacity:50,blendMode:"screen",low:"#10291B",high:"#E7C15F"},
+      d:{source:"spiral",frequency:4,distortion:20,angle:40,opacity:50,blendMode:"screen",low:"#191126",high:"#78C7D7"}
+    };
+    return {...common,...source[id]};
+  }
+  function addLayer(state){
+    const id=CHANNEL_IDS.find(id=>!state.layerOrder.includes(id));
+    if(!id)return null;
+    state[id]=channelDefaults(id);state.layerOrder.unshift(id);return id;
+  }
+  function removeLayer(state,id){
+    if(state.layerOrder.length<=1||!state.layerOrder.includes(id))return false;
+    state.layerOrder=state.layerOrder.filter(layer=>layer!==id);repairTargets(state);return true;
+  }
   const randomOther=(items,current,rng=Math.random)=>{
     const choices=items.filter(v=>v!==current);return choices[Math.min(choices.length-1,Math.floor(rng()*choices.length))]??current;
   };
@@ -47,9 +86,8 @@
   }
   function defaults(){
     return {
-      a:{source:"interference",frequency:8,distortion:34,angle:18,cycles:1,low:"#100D14",high:"#FAE5A4"},
-      b:{source:"noise",frequency:6,distortion:42,angle:0,cycles:1,low:"#0C1220",high:"#ACA0D0"},
-      blendMode:"difference",blend:45,
+      ...Object.fromEntries(CHANNEL_IDS.map(id=>[id,channelDefaults(id)])),
+      layerOrder:["a","b"],
       text:{word:"Chrysalis",font:"WF Schelter Antiqua",colour:"#F4D997",background:"#100D14",size:80,mode:"wave",scope:"character",amount:55,cycles:1,offset:18,tracking:0,enabled:true},
       effects:{displacement:{enabled:false,amount:35,mix:100,param:5},rgb:{enabled:false,amount:35,mix:100,param:0},
         dither:{enabled:false,amount:50,mix:100,param:4},feedback:{enabled:false,amount:65,mix:65,param:6}},
@@ -66,15 +104,15 @@
     return shape==="square"?(t<.5?1:-1):shape==="triangle"?1-4*Math.abs(t-.5):shape==="saw"?2*t-1:shape==="flat"?0:Math.sin(t*TAU);
   }
   function parameters(state,phase){
-    const s=JSON.parse(JSON.stringify(state)),xy=s.xy,m=s.mod;
+    const s=JSON.parse(JSON.stringify(state)),xy=s.xy,m=s.mod,targets=activeTargets(s);
     if(xy.enabled){
       const p=xy.mode==="graph"?path.pathPosition(xy.points,phase,xy.motion):xy;
       if(p)for(const [key,v] of [[xy.targetX,p.x],[xy.targetY,p.y]]){
-        const range=TARGETS[key];if(range)set(s,key,range[1]+clamp(v)*(range[2]-range[1]));
+        const range=targets[key];if(range)set(s,key,range[1]+clamp(v)*(range[2]-range[1]));
       }
     }
-    if(m.enabled&&TARGETS[m.target]){
-      const [,lo,hi]=TARGETS[m.target],v=wave(m.shapeA,phase*m.cyclesA)*(1-m.mix/100)+wave(m.shapeB,phase*m.cyclesB)*m.mix/100;
+    if(m.enabled&&targets[m.target]){
+      const [,lo,hi]=targets[m.target],v=wave(m.shapeA,phase*m.cyclesA)*(1-m.mix/100)+wave(m.shapeB,phase*m.cyclesB)*m.mix/100;
       set(s,m.target,clamp(get(s,m.target)+v*(m.depth/100)*(hi-lo)*.5,lo,hi));
     }
     return s;
@@ -110,16 +148,18 @@
     }
     return out;
   }
-  function imageFit(ctx,image,w,h,background){
-    ctx.fillStyle=background;ctx.fillRect(0,0,w,h);
+  function imageFit(ctx,image,w,h,background,transparent=false){
+    ctx.clearRect(0,0,w,h);
+    if(!transparent){ctx.fillStyle=background;ctx.fillRect(0,0,w,h);}
     if(!image)return;
     const iw=image.naturalWidth||image.width,ih=image.naturalHeight||image.height;
     if(!iw||!ih)return;
     const scale=Math.min(w/iw,h/ih),dw=iw*scale,dh=ih*scale;ctx.drawImage(image,(w-dw)/2,(h-dh)/2,dw,dh);
   }
   function fontString(s,size){return size+'px "'+s.font.replace(/["\\]/g,"")+'", Georgia, serif';}
-  function paintText(ctx,w,h,s,phase,animated=true){
-    ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle=s.background;ctx.fillRect(0,0,w,h);
+  function paintText(ctx,w,h,s,phase,animated=true,transparent=false){
+    ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,w,h);
+    if(!transparent){ctx.fillStyle=s.background;ctx.fillRect(0,0,w,h);}
     const lines=String(s.word).slice(0,160).split(/\n/).slice(0,5),enabled=animated&&s.enabled,scope=animated?s.scope:"line",trackingControl=animated?s.tracking:0;
     let size=Math.min(h*.48,w*.29)*s.size/100;
     ctx.font=fontString(s,size);const longest=Math.max(1,...lines.map(line=>ctx.measureText(line).width));
@@ -159,21 +199,53 @@
   }
   function luminance(data,i){return .2126*data[i]+.7152*data[i+1]+.0722*data[i+2];}
   function sample(w,h,x,y,wrap=true){return ((wrap?mod(Math.round(y),h):clamp(Math.round(y),0,h-1))*w+(wrap?mod(Math.round(x),w):clamp(Math.round(x),0,w-1)))*4;}
-  function composite(a,b,out,w,h,mode,mix){
-    const m=clamp(mix/100);
-    for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i+=4){
-      let j=i;
-      if(mode==="displace"){const offset=(luminance(b,i)/255-.5)*m;j=sample(w,h,x+offset*w*.28,y+offset*h*.28);}
-      for(let c=0;c<3;c++){
-        const v=a[i+c],k=b[i+c];let wet=k;
-        if(mode==="multiply")wet=v*k/255;
-        else if(mode==="screen")wet=255-(255-v)*(255-k)/255;
-        else if(mode==="difference")wet=Math.abs(v-k);
-        else if(mode==="mask")wet=v*luminance(b,i)/255;
-        if(mode==="displace")out[i+c]=a[j+c];
-        else out[i+c]=v+(wet-v)*m;
+  function blendValue(back,front,mode,light,displaced){
+    switch(mode){
+      case "multiply":return back*front/255;
+      case "screen":return 255-(255-back)*(255-front)/255;
+      case "overlay":return back<127.5?2*back*front/255:255-2*(255-back)*(255-front)/255;
+      case "hard-light":return front<127.5?2*back*front/255:255-2*(255-back)*(255-front)/255;
+      case "soft-light":{
+        const b=back/255,f=front/255,d=b<=.25?((16*b-12)*b+4)*b:Math.sqrt(b);
+        return 255*(f<=.5?b-(1-2*f)*b*(1-b):b+(2*f-1)*(d-b));
       }
-      out[i+3]=255;
+      case "difference":return Math.abs(back-front);
+      case "exclusion":return back+front-2*back*front/255;
+      case "darken":return Math.min(back,front);
+      case "lighten":return Math.max(back,front);
+      case "add":return Math.min(255,back+front);
+      case "subtract":return Math.max(0,back-front);
+      case "mask":return back*light/255;
+      case "displace":return displaced;
+      default:return front;
+    }
+  }
+  // Composite an upper layer over the accumulated lower layers. RGB is
+  // stored unassociated with alpha so a transparent backdrop never makes
+  // a bottom layer disappear merely because of its blend mode.
+  function composite(a,b,out,w,h,mode,opacity){
+    const m=clamp(opacity/100);
+    if(!m){out.set(a);return;}
+    for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i+=4){
+      const sourceAlpha=b[i+3]/255*m,backAlpha=a[i+3]/255;
+      if(!sourceAlpha){out[i]=a[i];out[i+1]=a[i+1];out[i+2]=a[i+2];out[i+3]=a[i+3];continue;}
+      if(!backAlpha){out[i]=b[i];out[i+1]=b[i+1];out[i+2]=b[i+2];out[i+3]=sourceAlpha*255;continue;}
+      const light=mode==="mask"||mode==="displace"?luminance(b,i):0;
+      let j=i;
+      if(mode==="displace"){const offset=(light/255-.5)*m;j=sample(w,h,x+offset*w*.28,y+offset*h*.28);}
+      const alpha=sourceAlpha+backAlpha*(1-sourceAlpha);
+      for(let c=0;c<3;c++){
+        const back=a[i+c],front=b[i+c],wet=blendValue(back,front,mode,light,a[j+c]);
+        // Full-opacity backdrops are the common, fast path.
+        out[i+c]=backAlpha===1?back+(wet-back)*sourceAlpha:
+          (sourceAlpha*((1-backAlpha)*front+backAlpha*wet)+(1-sourceAlpha)*backAlpha*back)/alpha;
+      }
+      out[i+3]=alpha*255;
+    }
+  }
+  function flattenBlack(data){
+    for(let i=0;i<data.length;i+=4)if(data[i+3]!==255){
+      const alpha=data[i+3]/255;data[i]*=alpha;data[i+1]*=alpha;data[i+2]*=alpha;data[i+3]=255;
     }
   }
   const BAYER=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
@@ -205,25 +277,35 @@
     constructor(canvas,createCanvas){
       this.canvas=canvas;this.ctx=canvas.getContext("2d",{willReadFrequently:true});
       this.source=createCanvas();this.sourceCtx=this.source.getContext("2d",{willReadFrequently:true});
-      this.uploads={a:null,b:null};this.previous=null;this.buffers=null;
+      this.uploads=Object.fromEntries(CHANNEL_IDS.map(id=>[id,null]));this.previous=null;this.buffers=null;
     }
     reset(){this.previous=null;}
     resize(w,h){
       if(this.buffers&&this.canvas.width===w&&this.canvas.height===h)return;
       this.canvas.width=this.source.width=w;this.canvas.height=this.source.height=h;
-      this.buffers=Array.from({length:4},()=>new Uint8ClampedArray(w*h*4));this.frame=this.ctx.createImageData(w,h);this.reset();
+      this.buffers=Array.from({length:3},()=>new Uint8ClampedArray(w*h*4));this.frame=this.ctx.createImageData(w,h);this.reset();
     }
     channel(out,w,h,s,text,phase,id){
       if(s.source==="text"||s.source==="image"){
-        if(s.source==="text")paintText(this.sourceCtx,w,h,text,phase);
-        else imageFit(this.sourceCtx,this.uploads[id],w,h,s.low);
+        if(s.source==="text")paintText(this.sourceCtx,w,h,text,phase,true,s.transparent);
+        else imageFit(this.sourceCtx,this.uploads[id],w,h,s.low,s.transparent);
         out.set(this.sourceCtx.getImageData(0,0,w,h).data);
       }else procedural(out,w,h,s,phase);
     }
     render(state,phase,advance=true){
       const s=parameters(state,phase),w=this.canvas.width,h=this.canvas.height;if(!this.buffers)this.resize(w,h);
-      const [a,b,c,d]=this.buffers;this.channel(a,w,h,s.a,s.text,phase,"a");this.channel(b,w,h,s.b,s.text,phase,"b");
-      composite(a,b,c,w,h,s.blendMode,s.blend);let src=c,out=d,feedback=false;
+      const [layer,first,second]=this.buffers;let src=first,out=second,feedback=false;
+      src.fill(0);
+      // UI order is top-first; render in reverse so each layer sits above
+      // the complete lower stack. Skip muted and fully transparent layers.
+      for(let i=s.layerOrder.length-1;i>=0;i--){
+        const id=s.layerOrder[i],cfg=s[id];
+        if(!cfg.visible||cfg.opacity<=0)continue;
+        this.channel(layer,w,h,cfg,s.text,phase,id);
+        composite(src,layer,out,w,h,cfg.blendMode,cfg.opacity);[src,out]=[out,src];
+      }
+      flattenBlack(src);
+
       for(const name of s.order){
         const cfg=s.effects[name];if(!cfg?.enabled||!cfg.mix)continue;
         effect(name,src,out,w,h,cfg,phase,this.previous);[src,out]=[out,src];feedback||=name==="feedback";
@@ -265,5 +347,5 @@
     }
     finish(){if(!this.frames)throw Error("No GIF frames");return new Blob([...this.parts,Uint8Array.of(0x3b)],{type:"image/gif"});}
   }
-  return {defaults,WORDS,FONTS,TARGETS,randomOther,randomColour,contrastRatio,randomContrastPair,get,set,parameters,wave,procedural,paintText,composite,effect,Renderer,GifWriter,clamp,mod,path};
+  return {defaults,WORDS,FONTS,CHANNEL_IDS,BLEND_MODES,TARGETS,channelDefaults,activeTargets,repairTargets,addLayer,removeLayer,randomOther,randomColour,contrastRatio,randomContrastPair,get,set,parameters,wave,procedural,paintText,composite,effect,Renderer,GifWriter,clamp,mod,path};
 });

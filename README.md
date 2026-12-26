@@ -50,11 +50,15 @@ Run the audio tests with `node --test tests/kaoss-pad.test.cjs tests/audio-*.tes
 The first visual workstation runs locally in the browser, without a build
 step or an uploaded input. Open `/image-toys/` from the homepage or Audio Toys.
 
-- Two independent procedural channels generate interference, stripes, radial
-  waves, spirals, grids, checkers, fractal noise, grain or a solid colour.
-  Either channel can instead use an imported local image or typography.
-  Compositing supports crossfade, multiplication, screen, difference,
-  luminance masking and displacement.
+- The generator layer stack starts with A above B and supports one to four
+  active channels. Add a channel above the stack; reorder using the grip or
+  arrows, remove layers, and adjust their individual visibility, opacity and
+  blend mode. Normal, multiply, screen, overlay, difference, exclusion,
+  darken, lighten, add, subtract, hard/soft light, luminance mask and
+  displacement are available. Each layer can generate a procedural pattern,
+  use an imported local image or receive typography. Imported images and text
+  can optionally have transparent backgrounds for compositing; the final
+  output is flattened onto black before the effects rack.
 - The Typographic Generator changes word, font and the text/background colour
   pair independently. Colour shuffling selects contrasting pairs of at least
   4.5:1 luminance contrast; manual colour pickers remain unrestricted.
@@ -64,17 +68,21 @@ step or an uploaded input. Open `/image-toys/` from the homepage or Audio Toys.
   no API key or full library download is needed. Failed requests retain the
   previous font. The linked specimen page opens only when requested.
 - Text Animator is a separate movable panel with 11 animation modes, scope,
-  amount, character phase, tracking and loop cycles. Route text to either
-  generator and apply the same visual effects.
+  amount, character phase, tracking and loop cycles. Route text to any
+  active generator layer without changing that layer's opacity or blend.
 - The four reorderable effects have independent bypass and wet/dry controls.
-  Dual waveform modulation can target either generator, blending, text
-  animation or any effect amount. The XY pad maps two parameters; Graph mode
+  Dual waveform modulation can target any active generator's frequency,
+  distortion or opacity, text animation or any effect amount. The XY pad maps two parameters; Graph mode
   plays a closed path with up to 32 points, editable while running. Alt-drag
   bends an anchor; dragging a handle adjusts its tangent. Arrow keys, Enter,
   Delete and Alt+arrows support graph editing.
-- Arrange windows to reorder panels using the grips or arrow buttons. Layout
-  stays in memory for the page session. The default respects reduced-motion
-  preferences.
+- Arrange windows to reorder panels using the grips or arrow buttons.
+  Free drag (desktop widths of at least 1024 px) uses the same position and
+  resize geometry as Audio Toys. Move by the grip, resize with ↔, or use
+  the arrow keys; click a window to raise it. Switch back to the normal
+  grid without losing either arrangement. Both layouts stay in memory for
+  the page session. Narrow screens fall back to the grid. The default
+  respects reduced-motion preferences.
 - PNG exports the displayed image. GIF renders the selected loop offline
   using a 256-colour palette and a 25-million-frame-pixel budget. WebM uses
   browser MediaRecorder and runs in real time, where supported. Generator,
@@ -82,7 +90,7 @@ step or an uploaded input. Open `/image-toys/` from the homepage or Audio Toys.
   feedback depends on previous frames and may leave a visible seam.
   Preview and WebM frame rates depend on device and browser performance.
 
-Run the image tests with `node --test tests/image-toys.test.cjs` and the
+Run the image tests with `node --test tests/image-*.test.cjs` and the
 existing audio tests with `node --test tests/kaoss-pad.test.cjs tests/audio-*.test.cjs`.
 
 ## Migration status

@@ -9,7 +9,7 @@ test('all page controls map to a defined state, and the independent typography w
   const html=fs.readFileSync(require.resolve('../image-toys/index.html'),'utf8'),s=E.defaults();
   for(const match of html.matchAll(/<(?:input|select|textarea)\b[^>]*data-key="([^"]+)"/g))assert.notEqual(E.get(s,match[1]),undefined,match[1]);
   for(const id of ['preview','sources','typography','animator','effects','modulation','xy'])assert.match(html,new RegExp('data-panel="'+id+'"'));
-  for(const action of ['word','font','colour','text-a','text-b','png','gif','webm','arrange'])assert.match(html,new RegExp('data-action="'+action+'"'));
+  for(const action of ['word','font','colour','route-text','add-layer','layer-up','layer-down','remove-layer','png','gif','webm','arrange','free-drag'])assert.match(html,new RegExp('data-action="'+action+'"'));
   assert.equal(new Set(E.FONTS).size,E.FONTS.length);assert.ok(E.FONTS.length>=100);
   assert.equal(new Set(E.WORDS).size,E.WORDS.length);assert.doesNotMatch(html,/<link[^>]+fonts\.googleapis\.com/);
 });
@@ -113,7 +113,7 @@ test('graph anchors and Bezier handles remain editable with the playhead running
 
 function fakeCanvas(w=1,h=1){
   const ctx={createImageData:(w,h)=>({data:pixels(w,h)}),putImageData(im){this.image=new Uint8ClampedArray(im.data);},
-    save(){},restore(){},setTransform(){},fillRect(){},drawImage(){},translate(){},rotate(){},scale(){},fillText(){},measureText(t){return {width:t.length*5};},
+    save(){},restore(){},setTransform(){},clearRect(){},fillRect(){},drawImage(){},translate(){},rotate(){},scale(){},fillText(){},measureText(t){return {width:t.length*5};},
     getImageData:(x,y,w,h)=>({data:pixels(w,h)})};
   return {width:w,height:h,getContext:()=>ctx,ctx};
 }
@@ -173,4 +173,105 @@ test('rack and window ordering moves exactly one item and keeps boundary moves s
   assert.deepEqual(UI.moveItem(['a','b','c'],'b',-1),['b','a','c']);
   assert.deepEqual(UI.moveItem(['a','b','c'],'a',-1),['a','b','c']);
   assert.deepEqual(UI.moveItem(['a','b','c'],'c',1),['a','b','c']);
+});
+
+test('layer stack starts with A above B, adds only four channels, and keeps stable channel IDs',()=>{
+  const s=E.defaults();assert.deepEqual(s.layerOrder,['a','b']);
+  assert.equal(s.a.blendMode,'difference');assert.equal(s.b.blendMode,'normal');
+  assert.equal(E.addLayer(s),'c');assert.deepEqual(s.layerOrder,['c','a','b']);
+  assert.equal(E.addLayer(s),'d');assert.deepEqual(s.layerOrder,['d','c','a','b']);
+  assert.equal(E.addLayer(s),null);assert.equal(s.layerOrder.length,4);
+  s.xy.targetX='d.opacity';s.xy.targetY='c.frequency';s.mod.target='d.distortion';
+  assert.ok(E.activeTargets(s)['d.opacity']);
+  s.d.source='text';assert.equal(E.removeLayer(s,'d'),true);assert.equal(E.activeTargets(s)['d.opacity'],undefined);
+  assert.ok(E.activeTargets(s)[s.xy.targetX]);assert.ok(E.activeTargets(s)[s.mod.target]);assert.equal(s.xy.targetY,'c.frequency');
+  assert.equal(E.addLayer(s),'d');assert.notEqual(s.d.source,'text');assert.equal(s.layerOrder[0],'d');
+  for(const id of ['a','b','c'])assert.equal(E.removeLayer(s,id),true);
+  assert.equal(E.removeLayer(s,'d'),false);assert.deepEqual(s.layerOrder,['d']);
+  assert.deepEqual(UI.reorderLayer(['a','b','c','d'],'d','a'),['d','a','b','c']);
+  assert.deepEqual(UI.reorderLayer(['a','b','c','d'],'a','c',true),['b','c','a','d']);
+  assert.deepEqual(UI.reorderLayer(['a','b'],'x','a'),['a','b']);
+});
+
+test('each active layer has independent opacity and oscillator modulation targets',()=>{
+  const s=E.defaults();E.addLayer(s);E.addLayer(s);
+  const base=s.c.opacity;s.xy.enabled=true;s.xy.mode='pad';s.xy.targetX='c.opacity';s.xy.targetY='d.frequency';s.xy.x=.25;s.xy.y=1;
+  const mod=E.parameters(s,.3);assert.equal(mod.c.opacity,25);assert.equal(mod.d.frequency,24);assert.equal(s.c.opacity,base);
+  s.mod.enabled=true;s.mod.target='b.opacity';s.mod.shapeA='square';s.mod.depth=100;s.mod.mix=0;
+  assert.equal(E.parameters(s,.75).b.opacity,50);
+  E.removeLayer(s,'c');assert.notEqual(s.xy.targetX,'c.opacity');assert.ok(E.activeTargets(s)[s.xy.targetX]);
+});
+
+test('layer render order, opacity, visibility and bottom blend behave as true compositing',()=>{
+  const s=E.defaults(),r=new E.Renderer(fakeCanvas(2,1),fakeCanvas);r.resize(2,1);
+  const setup=(id,high)=>Object.assign(s[id],{source:'solid',high,opacity:100,visible:true,blendMode:'normal'});
+  setup('a','#FF0000');setup('b','#0000FF');
+  const rgb=()=>Array.from(r.render(s,0).data.slice(0,4));
+  assert.deepEqual(rgb(),[255,0,0,255]);
+  s.layerOrder=['b','a'];assert.deepEqual(rgb(),[0,0,255,255]);
+  s.layerOrder=['a','b'];s.a.opacity=50;assert.deepEqual(rgb(),[128,0,128,255]);
+  s.a.visible=false;assert.deepEqual(rgb(),[0,0,255,255]);
+  s.a.visible=true;s.a.opacity=100;s.a.blendMode='multiply';assert.deepEqual(rgb(),[0,0,0,255]);
+  const c=E.addLayer(s),d=E.addLayer(s);setup(c,'#00FF00');setup(d,'#FFFFFF');s.d.opacity=50;
+  assert.deepEqual(rgb(),[128,255,128,255]);s.d.visible=false;assert.deepEqual(rgb(),[0,255,0,255]);
+  s.layerOrder=['a'];s.a.opacity=50;s.a.blendMode='multiply';assert.deepEqual(rgb(),[128,0,0,255]);
+  s.a.visible=false;assert.deepEqual(rgb(),[0,0,0,255]);
+});
+
+test('blend modes and alpha correctly handle opaque, translucent and transparent layers',()=>{
+  const a=Uint8ClampedArray.of(100,150,200,255),b=Uint8ClampedArray.of(200,50,100,255),out=pixels(1,1);
+  const modes={normal:[200,50,100],multiply:[78,29,78],screen:[222,171,222],difference:[100,100,100],
+    darken:[100,50,100],lighten:[200,150,200],add:[255,200,255],subtract:[0,100,100],exclusion:[143,141,143]};
+  for(const [mode,rgb] of Object.entries(modes)){E.composite(a,b,out,1,1,mode,100);assert.deepEqual(Array.from(out),[...rgb,255],mode);}
+  for(const [mode] of E.BLEND_MODES){E.composite(a,b,out,1,1,mode,0);assert.deepEqual(out,a,mode);}
+  const transparent=Uint8ClampedArray.of(0,0,0,0),half=Uint8ClampedArray.of(240,40,20,128);
+  E.composite(transparent,half,out,1,1,'multiply',50);assert.deepEqual(Array.from(out),[240,40,20,64]);
+  E.composite(a,transparent,out,1,1,'normal',100);assert.deepEqual(out,a);
+  E.composite(a,half,out,1,1,'normal',100);assert.deepEqual(Array.from(out),[170,95,110,255]);
+});
+
+test('layer cards expose source, blend, opacity and controls for every possible channel',()=>{
+  const html=fs.readFileSync(require.resolve('../image-toys/index.html'),'utf8');
+  for(const id of E.CHANNEL_IDS){
+    assert.match(html,new RegExp('data-layer="'+id+'"'));
+    for(const key of ['source','blendMode','opacity','visible','transparent'])assert.match(html,new RegExp('data-key="'+id+'\\.'+key+'"'));
+    const select=html.match(new RegExp('data-key="'+id+'\\.blendMode">([\\s\\S]*?)</select>'))[1];
+    assert.deepEqual(Array.from(select.matchAll(/<option value="([^"]+)"/g),m=>m[1]),E.BLEND_MODES.map(m=>m[0]));
+  }
+  assert.match(html,/data-layer="c" hidden/);assert.match(html,/data-layer="d" hidden/);
+  assert.doesNotMatch(html,/data-key="blendMode"|data-key="blend"/);
+});
+
+test('layer controls are shown in compositing order, and routing options follow the active channels',()=>{
+  const state=E.defaults(),fields={},keys=new Map(),option=()=>({value:'',textContent:''});
+  const select={value:'a',children:[],replaceChildren(){this.children=[];},append(o){this.children.push(o);}};
+  const targetSelects=Array.from({length:3},()=>({...select,children:[]}));
+  const stack={children:[],append(card){this.children=this.children.filter(c=>c!==card);this.children.push(card);}};
+  const cards=new Map();
+  const element=()=>({hidden:false,disabled:false,textContent:'',value:''});
+  for(const id of E.CHANNEL_IDS){
+    const sub=new Map(),card={dataset:{layer:id},hidden:false,querySelector(s){if(!sub.has(s))sub.set(s,element());return sub.get(s);}};
+    cards.set(id,card);stack.children.push(card);
+    for(const attr of ['data-layer-position','data-upload-wrap','data-transparent-wrap'])fields['['+attr+'="'+id+'"]']=element();
+    for(const key of ['frequency','distortion','angle','cycles'])fields['[data-key="'+id+'.'+key+'"]']=element();
+  }
+  fields['[data-layer-count]']=element();fields['[data-action="add-layer"]']=element();fields['[data-text-route]']=select;
+  const ws={state,layerStack:stack,layerCards:cards,exporting:null,q:s=>fields[s],all:s=>targetSelects,doc:{createElement:option}};
+  const sync=()=>{UI.Workspace.prototype.syncTargets.call(ws);UI.Workspace.prototype.syncLayers.call(ws);};
+  sync();assert.deepEqual(stack.children.filter(c=>!c.hidden).map(c=>c.dataset.layer),['a','b']);
+  assert.equal(fields['[data-layer-position="a"]'].textContent,'Top');assert.equal(cards.get('a').querySelector('[data-action="layer-up"]').disabled,true);
+  select.value='b';E.addLayer(state);E.addLayer(state);sync();
+  assert.deepEqual(stack.children.map(c=>c.dataset.layer),['d','c','a','b']);assert.equal(fields['[data-action="add-layer"]'].disabled,true);
+  assert.equal(select.value,'b');assert.deepEqual(select.children.map(o=>o.value),['d','c','a','b']);
+  assert.ok(targetSelects.every(s=>s.children.some(o=>o.value==='d.opacity')));
+  state.d.source='text';sync();assert.equal(fields['[data-transparent-wrap="d"]'].hidden,false);
+  E.removeLayer(state,'b');sync();assert.equal(select.value,'d');assert.equal(cards.get('b').hidden,true);assert.equal(fields['[data-action="add-layer"]'].disabled,false);
+  assert.ok(targetSelects.every(s=>!s.children.some(o=>o.value==='b.opacity')));
+});
+
+test('routing typography into a new channel leaves its compositing and other channels unchanged',()=>{
+  const state=E.defaults();E.addLayer(state);const oldA={...state.a},before={...state.c};
+  const ws={state,exporting:null,q:()=>({value:'c'}),status(){},sync(){}};
+  UI.Workspace.prototype.onClick.call(ws,{target:{closest:()=>({disabled:false,dataset:{action:'route-text'}})}});
+  assert.equal(state.c.source,'text');assert.deepEqual({...state.c,source:before.source},before);assert.deepEqual(state.a,oldA);
 });

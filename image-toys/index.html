@@ -11,6 +11,8 @@
   <script src="../assets/cookie-consent.js" defer></script>
   <script src="../assets/kaoss-pad.js" defer></script>
   <script src="../assets/image-toys-engine.js" defer></script>
+  <script src="../assets/audio-workspace.js" defer></script>
+  <script src="../assets/image-workspace.js" defer></script>
   <script src="../assets/image-toys.js" defer></script>
 </head>
 <body class="image-toys-page">
@@ -44,17 +46,20 @@
       </div>
       <div class="it-transport">
         <button type="button" data-action="arrange" aria-pressed="false">Arrange windows</button>
+        <button type="button" data-action="free-drag" aria-pressed="false">Free drag</button>
         <button type="button" data-action="reset-layout">Reset layout</button>
       </div>
     </div>
-    <div class="it-grid" data-panels>
+    <p class="it-note it-layout-help" data-layout-help hidden>Drag window grips or use the arrow buttons to arrange windows.</p>
+    <div class="it-grid" data-panels data-layout-mode="docked">
       <section class="it-panel it-preview" data-panel="preview" aria-labelledby="preview-title">
         <header class="it-panel-header">
           <h2 id="preview-title">Output</h2>
           <div class="it-panel-tools" hidden>
             <button type="button" data-action="panel-up" aria-label="Move Output earlier">↑</button>
             <button type="button" data-action="panel-down" aria-label="Move Output later">↓</button>
-            <span class="it-grip" title="Drag window" aria-hidden="true">⠿</span>
+            <button type="button" class="it-grip" data-free-move aria-label="Move Output window" title="Drag window or move with arrow keys">⠿</button>
+            <button type="button" class="it-resize" data-free-resize hidden aria-label="Resize Output window" title="Drag horizontally or use left and right arrow keys">↔</button>
           </div>
         </header>
         <div class="it-panel-body">
@@ -113,123 +118,325 @@
       </section>
       <section class="it-panel it-sources" data-panel="sources" aria-labelledby="sources-title">
         <header class="it-panel-header">
-          <h2 id="sources-title">Generators</h2>
+          <h2 id="sources-title">Generator layers</h2>
           <div class="it-panel-tools" hidden>
             <button type="button" data-action="panel-up" aria-label="Move Generators earlier">↑</button>
             <button type="button" data-action="panel-down" aria-label="Move Generators later">↓</button>
-            <span class="it-grip" title="Drag window" aria-hidden="true">⠿</span>
+            <button type="button" class="it-grip" data-free-move aria-label="Move Generator layers window" title="Drag window or move with arrow keys">⠿</button>
+            <button type="button" class="it-resize" data-free-resize hidden aria-label="Resize Generator layers window" title="Drag horizontally or use left and right arrow keys">↔</button>
           </div>
         </header>
         <div class="it-panel-body">
-          <div class="it-source-grid">
-            <fieldset class="it-channel">
-              <legend>Channel A</legend>
-              <label>Source<select data-key="a.source">
-                  <option value="interference" selected>Wave interference</option>
-                  <option value="stripes">Sine stripes</option>
-                  <option value="radial">Radial waves</option>
-                  <option value="spiral">Spiral</option>
-                  <option value="grid">Geometric grid</option>
-                  <option value="checker">Checkerboard</option>
-                  <option value="noise">Fractal noise</option>
-                  <option value="grain">Grain</option>
-                  <option value="solid">Solid colour</option>
-                  <option value="text">Typography</option>
-                  <option value="image">Imported image</option>
-                </select>
+          <div class="it-layer-toolbar">
+            <span data-layer-count aria-live="polite">2 / 4 channels</span>
+            <button type="button" data-action="add-layer">+ Add channel</button>
+          </div>
+          <p class="it-note">Top layer first. Drag the grip or use the arrows to reorder.</p>
+          <div class="it-source-grid" data-layer-stack>
+            <fieldset class="it-channel" data-layer="a">
+              <legend>Channel A <span class="it-layer-position" data-layer-position="a">Top</span></legend>
+              <div class="it-layer-header">
+                <label class="it-check"><input type="checkbox" data-key="a.visible" checked> Visible</label>
+                <div class="it-layer-order">
+                  <button type="button" data-layer-grip draggable="true" aria-label="Reorder channel A" title="Drag to reorder channel A">⠿</button>
+                  <button type="button" data-action="layer-up" aria-label="Move channel A up">↑</button>
+                  <button type="button" data-action="layer-down" aria-label="Move channel A down">↓</button>
+                  <button type="button" data-action="remove-layer" aria-label="Remove channel A" title="Remove channel A">×</button>
+                </div>
+              </div>
+              <div class="it-pair">
+                <label>Source<select data-key="a.source">
+                    <option value="interference" selected>Wave interference</option>
+                    <option value="stripes">Sine stripes</option>
+                    <option value="radial">Radial waves</option>
+                    <option value="spiral">Spiral</option>
+                    <option value="grid">Geometric grid</option>
+                    <option value="checker">Checkerboard</option>
+                    <option value="noise">Fractal noise</option>
+                    <option value="grain">Grain</option>
+                    <option value="solid">Solid colour</option>
+                    <option value="text">Typography</option>
+                    <option value="image">Imported image</option>
+                  </select>
+                </label>
+                <label>Blend mode<select data-key="a.blendMode">
+                    <option value="normal">Normal</option>
+                    <option value="multiply">Multiply</option>
+                    <option value="screen">Screen</option>
+                    <option value="overlay">Overlay</option>
+                    <option value="difference" selected>Difference</option>
+                    <option value="exclusion">Exclusion</option>
+                    <option value="darken">Darken</option>
+                    <option value="lighten">Lighten</option>
+                    <option value="add">Add</option>
+                    <option value="subtract">Subtract</option>
+                    <option value="hard-light">Hard light</option>
+                    <option value="soft-light">Soft light</option>
+                    <option value="mask">Luminance mask</option>
+                    <option value="displace">Displace layers below</option>
+                  </select>
+                </label>
+              </div>
+              <label class="it-slider">
+                <span>Opacity <output data-value="a.opacity">65%</output></span>
+                <input type="range" data-key="a.opacity" min="0" max="100" step="1" value="65" data-unit="%">
               </label>
               <label class="it-upload" data-upload-wrap="a" hidden>Import image<input type="file" accept="image/*" data-upload="a">
                 <small data-upload-name="a">No file selected</small>
               </label>
-              <label class="it-slider">
-                <span>Spatial frequency <output data-value="a.frequency">8</output>
-                </span>
-                <input type="range" data-key="a.frequency" min="1" max="24" step="0.25" value="8" data-unit="">
-              </label>
-              <label class="it-slider">
-                <span>Distortion <output data-value="a.distortion">34%</output>
-                </span>
-                <input type="range" data-key="a.distortion" min="0" max="100" step="1" value="34" data-unit="%">
-              </label>
-              <label class="it-slider">
-                <span>Angle <output data-value="a.angle">18°</output>
-                </span>
-                <input type="range" data-key="a.angle" min="0" max="360" step="1" value="18" data-unit="°">
-              </label>
-              <label class="it-slider">
-                <span>Cycles per loop <output data-value="a.cycles">1</output>
-                </span>
-                <input type="range" data-key="a.cycles" min="0" max="8" step="1" value="1" data-unit="">
-              </label>
+              <label class="it-check" data-transparent-wrap="a" hidden><input type="checkbox" data-key="a.transparent"> Transparent background</label>
+              <details class="it-layer-details" open>
+                <summary>Source controls</summary>
+                <div class="it-pair">
+                  <label class="it-slider">
+                    <span>Spatial frequency <output data-value="a.frequency">8</output></span>
+                    <input type="range" data-key="a.frequency" min="1" max="24" step="0.25" value="8" data-unit="">
+                  </label>
+                  <label class="it-slider">
+                    <span>Distortion <output data-value="a.distortion">34%</output></span>
+                    <input type="range" data-key="a.distortion" min="0" max="100" step="1" value="34" data-unit="%">
+                  </label>
+                  <label class="it-slider">
+                    <span>Angle <output data-value="a.angle">18°</output></span>
+                    <input type="range" data-key="a.angle" min="0" max="360" step="1" value="18" data-unit="°">
+                  </label>
+                  <label class="it-slider">
+                    <span>Cycles per loop <output data-value="a.cycles">1</output></span>
+                    <input type="range" data-key="a.cycles" min="0" max="8" step="1" value="1" data-unit="">
+                  </label>
+                  <label class="it-colour">Shadow<input type="color" data-key="a.low" value="#100D14"></label>
+                  <label class="it-colour">Highlight<input type="color" data-key="a.high" value="#FAE5A4"></label>
+                </div>
+              </details>
+            </fieldset>
+            <fieldset class="it-channel" data-layer="b">
+              <legend>Channel B <span class="it-layer-position" data-layer-position="b">Bottom</span></legend>
+              <div class="it-layer-header">
+                <label class="it-check"><input type="checkbox" data-key="b.visible" checked> Visible</label>
+                <div class="it-layer-order">
+                  <button type="button" data-layer-grip draggable="true" aria-label="Reorder channel B" title="Drag to reorder channel B">⠿</button>
+                  <button type="button" data-action="layer-up" aria-label="Move channel B up">↑</button>
+                  <button type="button" data-action="layer-down" aria-label="Move channel B down">↓</button>
+                  <button type="button" data-action="remove-layer" aria-label="Remove channel B" title="Remove channel B">×</button>
+                </div>
+              </div>
               <div class="it-pair">
-                <label class="it-colour">Shadow<input type="color" data-key="a.low" value="#100D14">
+                <label>Source<select data-key="b.source">
+                    <option value="interference">Wave interference</option>
+                    <option value="stripes">Sine stripes</option>
+                    <option value="radial">Radial waves</option>
+                    <option value="spiral">Spiral</option>
+                    <option value="grid">Geometric grid</option>
+                    <option value="checker">Checkerboard</option>
+                    <option value="noise" selected>Fractal noise</option>
+                    <option value="grain">Grain</option>
+                    <option value="solid">Solid colour</option>
+                    <option value="text">Typography</option>
+                    <option value="image">Imported image</option>
+                  </select>
                 </label>
-                <label class="it-colour">Highlight<input type="color" data-key="a.high" value="#FAE5A4">
+                <label>Blend mode<select data-key="b.blendMode">
+                    <option value="normal" selected>Normal</option>
+                    <option value="multiply">Multiply</option>
+                    <option value="screen">Screen</option>
+                    <option value="overlay">Overlay</option>
+                    <option value="difference">Difference</option>
+                    <option value="exclusion">Exclusion</option>
+                    <option value="darken">Darken</option>
+                    <option value="lighten">Lighten</option>
+                    <option value="add">Add</option>
+                    <option value="subtract">Subtract</option>
+                    <option value="hard-light">Hard light</option>
+                    <option value="soft-light">Soft light</option>
+                    <option value="mask">Luminance mask</option>
+                    <option value="displace">Displace layers below</option>
+                  </select>
                 </label>
               </div>
-            </fieldset>
-            <fieldset class="it-channel">
-              <legend>Channel B</legend>
-              <label>Source<select data-key="b.source">
-                  <option value="interference">Wave interference</option>
-                  <option value="stripes">Sine stripes</option>
-                  <option value="radial">Radial waves</option>
-                  <option value="spiral">Spiral</option>
-                  <option value="grid">Geometric grid</option>
-                  <option value="checker">Checkerboard</option>
-                  <option value="noise" selected>Fractal noise</option>
-                  <option value="grain">Grain</option>
-                  <option value="solid">Solid colour</option>
-                  <option value="text">Typography</option>
-                  <option value="image">Imported image</option>
-                </select>
+              <label class="it-slider">
+                <span>Opacity <output data-value="b.opacity">100%</output></span>
+                <input type="range" data-key="b.opacity" min="0" max="100" step="1" value="100" data-unit="%">
               </label>
               <label class="it-upload" data-upload-wrap="b" hidden>Import image<input type="file" accept="image/*" data-upload="b">
                 <small data-upload-name="b">No file selected</small>
               </label>
-              <label class="it-slider">
-                <span>Spatial frequency <output data-value="b.frequency">6</output>
-                </span>
-                <input type="range" data-key="b.frequency" min="1" max="24" step="0.25" value="6" data-unit="">
-              </label>
-              <label class="it-slider">
-                <span>Distortion <output data-value="b.distortion">42%</output>
-                </span>
-                <input type="range" data-key="b.distortion" min="0" max="100" step="1" value="42" data-unit="%">
-              </label>
-              <label class="it-slider">
-                <span>Angle <output data-value="b.angle">0°</output>
-                </span>
-                <input type="range" data-key="b.angle" min="0" max="360" step="1" value="0" data-unit="°">
-              </label>
-              <label class="it-slider">
-                <span>Cycles per loop <output data-value="b.cycles">1</output>
-                </span>
-                <input type="range" data-key="b.cycles" min="0" max="8" step="1" value="1" data-unit="">
-              </label>
+              <label class="it-check" data-transparent-wrap="b" hidden><input type="checkbox" data-key="b.transparent"> Transparent background</label>
+              <details class="it-layer-details">
+                <summary>Source controls</summary>
+                <div class="it-pair">
+                  <label class="it-slider">
+                    <span>Spatial frequency <output data-value="b.frequency">6</output></span>
+                    <input type="range" data-key="b.frequency" min="1" max="24" step="0.25" value="6" data-unit="">
+                  </label>
+                  <label class="it-slider">
+                    <span>Distortion <output data-value="b.distortion">42%</output></span>
+                    <input type="range" data-key="b.distortion" min="0" max="100" step="1" value="42" data-unit="%">
+                  </label>
+                  <label class="it-slider">
+                    <span>Angle <output data-value="b.angle">0°</output></span>
+                    <input type="range" data-key="b.angle" min="0" max="360" step="1" value="0" data-unit="°">
+                  </label>
+                  <label class="it-slider">
+                    <span>Cycles per loop <output data-value="b.cycles">1</output></span>
+                    <input type="range" data-key="b.cycles" min="0" max="8" step="1" value="1" data-unit="">
+                  </label>
+                  <label class="it-colour">Shadow<input type="color" data-key="b.low" value="#0C1220"></label>
+                  <label class="it-colour">Highlight<input type="color" data-key="b.high" value="#ACA0D0"></label>
+                </div>
+              </details>
+            </fieldset>
+            <fieldset class="it-channel" data-layer="c" hidden>
+              <legend>Channel C <span class="it-layer-position" data-layer-position="c"></span></legend>
+              <div class="it-layer-header">
+                <label class="it-check"><input type="checkbox" data-key="c.visible" checked> Visible</label>
+                <div class="it-layer-order">
+                  <button type="button" data-layer-grip draggable="true" aria-label="Reorder channel C" title="Drag to reorder channel C">⠿</button>
+                  <button type="button" data-action="layer-up" aria-label="Move channel C up">↑</button>
+                  <button type="button" data-action="layer-down" aria-label="Move channel C down">↓</button>
+                  <button type="button" data-action="remove-layer" aria-label="Remove channel C" title="Remove channel C">×</button>
+                </div>
+              </div>
               <div class="it-pair">
-                <label class="it-colour">Shadow<input type="color" data-key="b.low" value="#0C1220">
+                <label>Source<select data-key="c.source">
+                    <option value="interference">Wave interference</option>
+                    <option value="stripes">Sine stripes</option>
+                    <option value="radial" selected>Radial waves</option>
+                    <option value="spiral">Spiral</option>
+                    <option value="grid">Geometric grid</option>
+                    <option value="checker">Checkerboard</option>
+                    <option value="noise">Fractal noise</option>
+                    <option value="grain">Grain</option>
+                    <option value="solid">Solid colour</option>
+                    <option value="text">Typography</option>
+                    <option value="image">Imported image</option>
+                  </select>
                 </label>
-                <label class="it-colour">Highlight<input type="color" data-key="b.high" value="#ACA0D0">
+                <label>Blend mode<select data-key="c.blendMode">
+                    <option value="normal">Normal</option>
+                    <option value="multiply">Multiply</option>
+                    <option value="screen" selected>Screen</option>
+                    <option value="overlay">Overlay</option>
+                    <option value="difference">Difference</option>
+                    <option value="exclusion">Exclusion</option>
+                    <option value="darken">Darken</option>
+                    <option value="lighten">Lighten</option>
+                    <option value="add">Add</option>
+                    <option value="subtract">Subtract</option>
+                    <option value="hard-light">Hard light</option>
+                    <option value="soft-light">Soft light</option>
+                    <option value="mask">Luminance mask</option>
+                    <option value="displace">Displace layers below</option>
+                  </select>
                 </label>
               </div>
+              <label class="it-slider">
+                <span>Opacity <output data-value="c.opacity">50%</output></span>
+                <input type="range" data-key="c.opacity" min="0" max="100" step="1" value="50" data-unit="%">
+              </label>
+              <label class="it-upload" data-upload-wrap="c" hidden>Import image<input type="file" accept="image/*" data-upload="c">
+                <small data-upload-name="c">No file selected</small>
+              </label>
+              <label class="it-check" data-transparent-wrap="c" hidden><input type="checkbox" data-key="c.transparent"> Transparent background</label>
+              <details class="it-layer-details">
+                <summary>Source controls</summary>
+                <div class="it-pair">
+                  <label class="it-slider">
+                    <span>Spatial frequency <output data-value="c.frequency">5</output></span>
+                    <input type="range" data-key="c.frequency" min="1" max="24" step="0.25" value="5" data-unit="">
+                  </label>
+                  <label class="it-slider">
+                    <span>Distortion <output data-value="c.distortion">24%</output></span>
+                    <input type="range" data-key="c.distortion" min="0" max="100" step="1" value="24" data-unit="%">
+                  </label>
+                  <label class="it-slider">
+                    <span>Angle <output data-value="c.angle">0°</output></span>
+                    <input type="range" data-key="c.angle" min="0" max="360" step="1" value="0" data-unit="°">
+                  </label>
+                  <label class="it-slider">
+                    <span>Cycles per loop <output data-value="c.cycles">1</output></span>
+                    <input type="range" data-key="c.cycles" min="0" max="8" step="1" value="1" data-unit="">
+                  </label>
+                  <label class="it-colour">Shadow<input type="color" data-key="c.low" value="#10291B"></label>
+                  <label class="it-colour">Highlight<input type="color" data-key="c.high" value="#E7C15F"></label>
+                </div>
+              </details>
             </fieldset>
-          </div>
-          <div class="it-pair">
-            <label>Combine<select data-key="blendMode">
-                <option value="mix">Crossfade</option>
-                <option value="multiply">Multiply</option>
-                <option value="screen">Screen</option>
-                <option value="difference" selected>Difference</option>
-                <option value="mask">Luminance mask</option>
-                <option value="displace">Displace A with B</option>
-              </select>
-            </label>
-            <label class="it-slider">
-              <span>Channel B blend <output data-value="blend">45%</output>
-              </span>
-              <input type="range" data-key="blend" min="0" max="100" step="1" value="45" data-unit="%">
-            </label>
+            <fieldset class="it-channel" data-layer="d" hidden>
+              <legend>Channel D <span class="it-layer-position" data-layer-position="d"></span></legend>
+              <div class="it-layer-header">
+                <label class="it-check"><input type="checkbox" data-key="d.visible" checked> Visible</label>
+                <div class="it-layer-order">
+                  <button type="button" data-layer-grip draggable="true" aria-label="Reorder channel D" title="Drag to reorder channel D">⠿</button>
+                  <button type="button" data-action="layer-up" aria-label="Move channel D up">↑</button>
+                  <button type="button" data-action="layer-down" aria-label="Move channel D down">↓</button>
+                  <button type="button" data-action="remove-layer" aria-label="Remove channel D" title="Remove channel D">×</button>
+                </div>
+              </div>
+              <div class="it-pair">
+                <label>Source<select data-key="d.source">
+                    <option value="interference">Wave interference</option>
+                    <option value="stripes">Sine stripes</option>
+                    <option value="radial">Radial waves</option>
+                    <option value="spiral" selected>Spiral</option>
+                    <option value="grid">Geometric grid</option>
+                    <option value="checker">Checkerboard</option>
+                    <option value="noise">Fractal noise</option>
+                    <option value="grain">Grain</option>
+                    <option value="solid">Solid colour</option>
+                    <option value="text">Typography</option>
+                    <option value="image">Imported image</option>
+                  </select>
+                </label>
+                <label>Blend mode<select data-key="d.blendMode">
+                    <option value="normal">Normal</option>
+                    <option value="multiply">Multiply</option>
+                    <option value="screen" selected>Screen</option>
+                    <option value="overlay">Overlay</option>
+                    <option value="difference">Difference</option>
+                    <option value="exclusion">Exclusion</option>
+                    <option value="darken">Darken</option>
+                    <option value="lighten">Lighten</option>
+                    <option value="add">Add</option>
+                    <option value="subtract">Subtract</option>
+                    <option value="hard-light">Hard light</option>
+                    <option value="soft-light">Soft light</option>
+                    <option value="mask">Luminance mask</option>
+                    <option value="displace">Displace layers below</option>
+                  </select>
+                </label>
+              </div>
+              <label class="it-slider">
+                <span>Opacity <output data-value="d.opacity">50%</output></span>
+                <input type="range" data-key="d.opacity" min="0" max="100" step="1" value="50" data-unit="%">
+              </label>
+              <label class="it-upload" data-upload-wrap="d" hidden>Import image<input type="file" accept="image/*" data-upload="d">
+                <small data-upload-name="d">No file selected</small>
+              </label>
+              <label class="it-check" data-transparent-wrap="d" hidden><input type="checkbox" data-key="d.transparent"> Transparent background</label>
+              <details class="it-layer-details">
+                <summary>Source controls</summary>
+                <div class="it-pair">
+                  <label class="it-slider">
+                    <span>Spatial frequency <output data-value="d.frequency">4</output></span>
+                    <input type="range" data-key="d.frequency" min="1" max="24" step="0.25" value="4" data-unit="">
+                  </label>
+                  <label class="it-slider">
+                    <span>Distortion <output data-value="d.distortion">20%</output></span>
+                    <input type="range" data-key="d.distortion" min="0" max="100" step="1" value="20" data-unit="%">
+                  </label>
+                  <label class="it-slider">
+                    <span>Angle <output data-value="d.angle">40°</output></span>
+                    <input type="range" data-key="d.angle" min="0" max="360" step="1" value="40" data-unit="°">
+                  </label>
+                  <label class="it-slider">
+                    <span>Cycles per loop <output data-value="d.cycles">1</output></span>
+                    <input type="range" data-key="d.cycles" min="0" max="8" step="1" value="1" data-unit="">
+                  </label>
+                  <label class="it-colour">Shadow<input type="color" data-key="d.low" value="#191126"></label>
+                  <label class="it-colour">Highlight<input type="color" data-key="d.high" value="#78C7D7"></label>
+                </div>
+              </details>
+            </fieldset>
           </div>
         </div>
       </section>
@@ -239,7 +446,8 @@
           <div class="it-panel-tools" hidden>
             <button type="button" data-action="panel-up" aria-label="Move Typographic Generator earlier">↑</button>
             <button type="button" data-action="panel-down" aria-label="Move Typographic Generator later">↓</button>
-            <span class="it-grip" title="Drag window" aria-hidden="true">⠿</span>
+            <button type="button" class="it-grip" data-free-move aria-label="Move Typographic Generator window" title="Drag window or move with arrow keys">⠿</button>
+            <button type="button" class="it-resize" data-free-resize hidden aria-label="Resize Typographic Generator window" title="Drag horizontally or use left and right arrow keys">↔</button>
           </div>
         </header>
         <div class="it-panel-body">
@@ -265,9 +473,9 @@
             <label class="it-colour">Background<input type="color" data-key="text.background" value="#100D14">
             </label>
           </div>
-          <div class="it-triple">
-            <button type="button" data-action="text-a" >Use text in A</button>
-            <button type="button" data-action="text-b" >Use text in B</button>
+          <div class="it-triple it-text-route">
+            <label>Route text to<select data-text-route aria-label="Typography destination channel"><option value="a">Channel A</option><option value="b">Channel B</option></select></label>
+            <button type="button" data-action="route-text">Use text in channel</button>
             <label class="it-slider">
               <span>Text size <output data-value="text.size">80%</output>
               </span>
@@ -282,7 +490,8 @@
           <div class="it-panel-tools" hidden>
             <button type="button" data-action="panel-up" aria-label="Move Text Animator earlier">↑</button>
             <button type="button" data-action="panel-down" aria-label="Move Text Animator later">↓</button>
-            <span class="it-grip" title="Drag window" aria-hidden="true">⠿</span>
+            <button type="button" class="it-grip" data-free-move aria-label="Move Text Animator window" title="Drag window or move with arrow keys">⠿</button>
+            <button type="button" class="it-resize" data-free-resize hidden aria-label="Resize Text Animator window" title="Drag horizontally or use left and right arrow keys">↔</button>
           </div>
         </header>
         <div class="it-panel-body">
@@ -346,7 +555,8 @@
           <div class="it-panel-tools" hidden>
             <button type="button" data-action="panel-up" aria-label="Move Effects Rack earlier">↑</button>
             <button type="button" data-action="panel-down" aria-label="Move Effects Rack later">↓</button>
-            <span class="it-grip" title="Drag window" aria-hidden="true">⠿</span>
+            <button type="button" class="it-grip" data-free-move aria-label="Move Effects Rack window" title="Drag window or move with arrow keys">⠿</button>
+            <button type="button" class="it-resize" data-free-resize hidden aria-label="Resize Effects Rack window" title="Drag horizontally or use left and right arrow keys">↔</button>
           </div>
         </header>
         <div class="it-panel-body">
@@ -473,7 +683,8 @@
           <div class="it-panel-tools" hidden>
             <button type="button" data-action="panel-up" aria-label="Move Dual Modulation earlier">↑</button>
             <button type="button" data-action="panel-down" aria-label="Move Dual Modulation later">↓</button>
-            <span class="it-grip" title="Drag window" aria-hidden="true">⠿</span>
+            <button type="button" class="it-grip" data-free-move aria-label="Move Dual Modulation window" title="Drag window or move with arrow keys">⠿</button>
+            <button type="button" class="it-resize" data-free-resize hidden aria-label="Resize Dual Modulation window" title="Drag horizontally or use left and right arrow keys">↔</button>
           </div>
         </header>
         <div class="it-panel-body">
@@ -540,7 +751,8 @@
           <div class="it-panel-tools" hidden>
             <button type="button" data-action="panel-up" aria-label="Move XY Modulator earlier">↑</button>
             <button type="button" data-action="panel-down" aria-label="Move XY Modulator later">↓</button>
-            <span class="it-grip" title="Drag window" aria-hidden="true">⠿</span>
+            <button type="button" class="it-grip" data-free-move aria-label="Move XY Modulator window" title="Drag window or move with arrow keys">⠿</button>
+            <button type="button" class="it-resize" data-free-resize hidden aria-label="Resize XY Modulator window" title="Drag horizontally or use left and right arrow keys">↔</button>
           </div>
         </header>
         <div class="it-panel-body">
