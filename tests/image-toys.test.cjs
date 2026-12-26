@@ -85,6 +85,107 @@ test('channel blend and every effect have dry bypasses, and mix endpoints are ex
   }
 });
 
+test('RGB smooth sampling interpolates fractional horizontal and diagonal offsets, and preserves green',()=>{
+  const w=4,h=4,src=pixels(w,h),out=pixels(w,h);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=(y*w+x)*4;src.set([[0,100,200,250][x],y*50+x,[0,100,200,250][x],255],i);}
+  const cfg={amount:78.125,mix:100,param:0,sampling:'smooth',edge:'clamp',feather:0};
+  const plane=c=>Array.from({length:w},(_,x)=>out[x*4+c]);
+  E.effect('rgb',src,out,w,h,cfg,0);
+  assert.deepEqual(plane(0),[50,150,225,250]);assert.deepEqual(plane(2),[0,50,150,225]);
+  assert.ok(out.every((v,i)=>i%4!==1||v===src[i]));
+  cfg.edge='wrap';E.effect('rgb',src,out,w,h,cfg,0);
+  assert.deepEqual(plane(0),[50,150,225,125]);assert.deepEqual(plane(2),[125,50,150,225]);
+  const n=5,diag=pixels(n,n),dst=pixels(n,n);
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++)diag.set([x*10+y*20,0,x*10+y*20,255],(y*n+x)*4);
+  Object.assign(cfg,{param:45,amount:Math.SQRT1_2/(n*.16)*100,edge:'clamp'});
+  E.effect('rgb',diag,dst,n,n,cfg,0);
+  const i=(2*n+2)*4;assert.deepEqual(Array.from(dst.slice(i,i+4)),[75,0,45,255]);
+});
+
+test('RGB Pixel with Wrap and zero feather matches the previous nearest-neighbour calculation',()=>{
+  const w=8,h=7,src=pixels(w,h),out=pixels(w,h);
+  for(let i=0;i<src.length;i++)src[i]=i%4===3?255:(i*57)%256;
+  const cfg={amount:70,mix:100,param:123,sampling:'pixel',edge:'wrap',feather:0};
+  E.effect('rgb',src,out,w,h,cfg,.3);
+  const d=cfg.amount/100*Math.min(w,h)*.16,angle=cfg.param*Math.PI/180,dx=d*Math.cos(angle),dy=d*Math.sin(angle);
+  const sample=(x,y)=>E.mod(Math.round(y),h)*w*4+E.mod(Math.round(x),w)*4;
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    const i=(y*w+x)*4;assert.equal(out[i],src[sample(x+dx,y+dy)]);assert.equal(out[i+1],src[i+1]);assert.equal(out[i+2],src[sample(x-dx,y-dy)+2]);
+  }
+});
+
+test('RGB feather produces a softer colour fringe without altering green, flat colour or dry bypass',()=>{
+  const w=64,h=32,src=pixels(w,h),hard=pixels(w,h),soft=pixels(w,h),wet=pixels(w,h);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const j=(y*w+x)*4,v=x<w/2?0:255;src.set([v,v,v,255],j);}
+  const cfg={amount:10,mix:100,param:0,sampling:'smooth',edge:'clamp',feather:0};
+  E.effect('rgb',src,hard,w,h,cfg,0);cfg.feather=5;E.effect('rgb',src,soft,w,h,cfg,0);
+  const maxStep=(data,c)=>Math.max(...Array.from({length:w-1},(_,x)=>Math.abs(data[4*(x+1)+c]-data[4*x+c])));
+  for(const c of [0,2])assert.ok(maxStep(soft,c)<maxStep(hard,c));
+  assert.ok(soft.every((v,i)=>i%4!==1||v===src[i]));
+  assert.equal(soft[0],0);assert.equal(soft[(w-1)*4],255);
+  cfg.mix=50;E.effect('rgb',src,wet,w,h,cfg,0);
+  for(let i=0;i<wet.length;i++)assert.ok(Math.abs(wet[i]-(src[i]+soft[i])/2)<=1);
+  cfg.mix=0;E.effect('rgb',src,wet,w,h,cfg,0);assert.deepEqual(wet,src);
+  cfg.mix=100;cfg.amount=0;E.effect('rgb',src,wet,w,h,cfg,0);assert.deepEqual(wet,src);
+  cfg.amount=100;for(let i=0;i<src.length;i+=4)src.set([12,123,240,255],i);
+  for(const edge of ['clamp','wrap']){cfg.edge=edge;E.effect('rgb',src,wet,w,h,cfg,0);assert.deepEqual(wet,src);}
+});
+
+test('fractional feather agrees with direct convolution for larger radii and both boundaries',()=>{
+  const w=80,h=60,src=pixels(w,h),out=pixels(w,h);
+  for(let i=0;i<src.length;i++)src[i]=i%4===3?255:(i*37+(i>>7)*59)%256;
+  const cfg={amount:.001,mix:100,param:0,sampling:'pixel',feather:5,edge:'clamp'};
+  const radius=cfg.feather*Math.min(w,h)/200,r=Math.floor(radius),f=radius-r;
+  for(const wrap of [false,true]){
+    cfg.edge=wrap?'wrap':'clamp';
+    let reference=Float64Array.from(src);
+    const bound=(x,n)=>wrap?E.mod(x,n):E.clamp(x,0,n-1);
+    for(const vertical of [false,false,true,true]){
+      const next=Float64Array.from(reference);
+      for(let y=0;y<h;y++)for(let x=0;x<w;x++)for(const c of [0,2]){
+        let sum=0;
+        for(let k=-r-1;k<=r+1;k++){
+          const weight=Math.abs(k)>r?f:1;
+          sum+=weight*reference[(bound(y+(vertical?k:0),h)*w+bound(x+(vertical?0:k),w))*4+c];
+        }
+        next[(y*w+x)*4+c]=sum/(2*r+1+2*f);
+      }
+      reference=next;
+    }
+    E.effect('rgb',src,out,w,h,cfg,0);
+    assert.ok(out.every((v,i)=>Math.abs(v-reference[i])<=.5001));
+  }
+});
+
+test('bitcrusher quantises individual channels and independently reduces spatial sampling',()=>{
+  const w=5,h=3,src=pixels(w,h),out=pixels(w,h);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++)src.set([20+x*45+y*5,128+y*25,240-x*40,255],(y*w+x)*4);
+  const cfg={mix:100,bits:1,block:1};
+  E.effect('bitcrusher',src,out,w,h,cfg,0);
+  for(let i=0;i<out.length;i++)assert.equal(out[i],i%4===3?255:(src[i]>=128?255:0));
+  cfg.bits=4;E.effect('bitcrusher',src,out,w,h,cfg,0);assert.ok(out.every((v,i)=>i%4===3||v%17===0));
+  cfg.bits=8;cfg.block=2;E.effect('bitcrusher',src,out,w,h,cfg,0);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    const bx=Math.floor(x/2)*2,by=Math.floor(y/2)*2,i=(y*w+x)*4,j=(by*w+bx)*4;
+    assert.deepEqual(Array.from(out.slice(i,i+4)),Array.from(src.slice(j,j+4)));
+  }
+  cfg.mix=50;E.effect('bitcrusher',src,out,w,h,cfg,0);
+  assert.equal(out[4],42); // 65 dry and 20 held; clamped-array round-to-even
+  cfg.mix=0;E.effect('bitcrusher',src,out,w,h,cfg,0);assert.deepEqual(src,out);
+  cfg.mix=100;cfg.block=1;E.effect('bitcrusher',src,out,w,h,cfg,0);assert.deepEqual(src,out);
+});
+
+test('the five rack panels match the engine order, and RGB feather and crusher are available modulation targets',()=>{
+  const s=E.defaults(),html=fs.readFileSync(require.resolve('../image-toys/index.html'),'utf8');
+  assert.deepEqual(Array.from(html.matchAll(/data-effect="([^"]+)"/g),m=>m[1]),s.order);
+  assert.equal(s.effects.bitcrusher.enabled,false);
+  for(const [key,target] of [['effects.rgb.feather',[0,5]],['effects.bitcrusher.bits',[1,8]],['effects.bitcrusher.block',[1,32]]]){
+    assert.deepEqual(E.activeTargets(s)[key].slice(1),target);
+    Object.assign(s.xy,{enabled:true,held:true,targetX:key,x:.5});
+    assert.equal(E.get(E.parameters(s,.3),key),(target[0]+target[1])/2);
+  }
+});
+
 test('dual modulation and graph map live parameters without changing base settings',()=>{
   const s=E.defaults();s.xy.enabled=true;s.xy.mode='graph';s.xy.points=[{x:0,y:.1},{x:1,y:.9}];
   const base=JSON.stringify(s),p=E.parameters(s,.25);assert.equal(p.a.frequency,12.5);assert.equal(p.a.distortion,50);

@@ -74,7 +74,17 @@ step or an uploaded input. Open `/image-toys/` from the homepage or Audio Toys.
 - Text Animator is a separate movable panel with 11 animation modes, scope,
   amount, character phase, tracking and loop cycles. Route text to any
   active generator layer without changing that layer's opacity or blend.
-- The four reorderable effects have independent bypass and wet/dry controls.
+- The five reorderable effects have independent bypass and wet/dry controls.
+  RGB separation defaults to smooth bilinear sub-pixel sampling with
+  a 0.5% feather of the shorter image dimension; soften only the shifted
+  red and blue planes (green stays sharp), adjust feather from 0–5%, and
+  choose Clamp or Wrap boundaries. Pixel sampling, Wrap and zero feather
+  reproduce the original hard-edged shift. Feather is also a modulation
+  target. GIF's fixed 256-colour palette can still introduce colour bands;
+  use PNG or WebM for more continuous colour. The Bitcrusher quantises
+  each colour channel to 1–8 bits and samples one colour per 1–32 px
+  block, independently. It supports wet/dry mixing, bypass, rack
+  reordering and both controls as modulation targets.
   Dual waveform modulation can target any active generator's frequency,
   distortion or opacity, text animation or any effect amount. Enable XY
   modulation and hold/drag the pad to control two parameters temporarily;

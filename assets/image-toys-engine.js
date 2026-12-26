@@ -27,8 +27,8 @@
   ]));
   const GLOBAL_TARGETS={
     "text.amount":["Text animation amount",0,100],
-    "effects.displacement.amount":["Displacement amount",0,100],"effects.rgb.amount":["RGB split amount",0,100],
-    "effects.dither.amount":["Dither amount",0,100],"effects.feedback.amount":["Feedback amount",0,100]
+    "effects.displacement.amount":["Displacement amount",0,100],"effects.rgb.amount":["RGB split amount",0,100],"effects.rgb.feather":["RGB feather",0,5],
+    "effects.dither.amount":["Dither amount",0,100],"effects.bitcrusher.bits":["Bitcrusher · Bit depth",1,8],"effects.bitcrusher.block":["Bitcrusher · Pixel size",1,32],"effects.feedback.amount":["Feedback amount",0,100]
   };
   const TARGETS={...CHANNEL_TARGETS,...GLOBAL_TARGETS};
   function activeTargets(state){
@@ -89,9 +89,9 @@
       ...Object.fromEntries(CHANNEL_IDS.map(id=>[id,channelDefaults(id)])),
       layerOrder:["a","b"],
       text:{word:"Chrysalis",font:"WF Schelter Antiqua",colour:"#F4D997",background:"#100D14",noFill:false,size:80,mode:"wave",scope:"character",amount:55,cycles:1,offset:18,tracking:0,enabled:true},
-      effects:{displacement:{enabled:false,amount:35,mix:100,param:5},rgb:{enabled:false,amount:35,mix:100,param:0},
-        dither:{enabled:false,amount:50,mix:100,param:4},feedback:{enabled:false,amount:65,mix:65,param:6}},
-      order:["displacement","rgb","dither","feedback"],
+      effects:{displacement:{enabled:false,amount:35,mix:100,param:5},rgb:{enabled:false,amount:35,mix:100,param:0,sampling:"smooth",feather:.5,edge:"clamp"},
+        dither:{enabled:false,amount:50,mix:100,param:4},bitcrusher:{enabled:false,bits:4,block:4,mix:100},feedback:{enabled:false,amount:65,mix:65,param:6}},
+      order:["displacement","rgb","dither","bitcrusher","feedback"],
       mod:{enabled:false,target:"a.distortion",shapeA:"sine",shapeB:"triangle",cyclesA:1,cyclesB:2,mix:0,depth:50},
       xy:{enabled:false,mode:"pad",x:.4,y:.5,targetX:"a.frequency",targetY:"a.distortion",motion:"trace",points:[],
         held:false,latched:false,graphPlaying:true,
@@ -282,14 +282,121 @@
       const alpha=data[i+3]/255;data[i]*=alpha;data[i+1]*=alpha;data[i+2]*=alpha;data[i+3]=255;
     }
   }
+  // Constant-translation sampling maps are computed once per axis, rather
+  // than rounding every pixel. Clamp avoids a discontinuity at the canvas
+  // edge; wrap retains the original tileable, glitch-like behaviour.
+  function edgeIndex(i,size,wrap){return wrap?mod(i,size):clamp(i,0,size-1);}
+  function shiftMap(size,shift,stride,smooth,wrap){
+    const offset=smooth?Math.floor(shift):Math.round(shift),fraction=smooth?shift-offset:0;
+    const lo=new Int32Array(size),hi=new Int32Array(size);
+    for(let i=0;i<size;i++){
+      lo[i]=edgeIndex(i+offset,size,wrap)*stride;
+      hi[i]=edgeIndex(i+offset+1,size,wrap)*stride;
+    }
+    return {lo,hi,fraction};
+  }
+  // Fractional running box filter over packed R/B pairs. Two passes along
+  // each axis make a smooth tent-shaped feather with bounded work even
+  // for large radii. Fractional end weights prevent abrupt radius changes.
+  function boxFeather(input,out,w,h,radius,vertical,wrap){
+    const r=Math.floor(radius),f=radius-r,weight=1/(2*r+1+2*f);
+    if(vertical){
+      // Visit complete rows contiguously, keeping a running sum per column.
+      // This avoids cache-unfriendly column strides at larger resolutions.
+      const width=w*2,sums=new Float64Array(width);
+      for(let k=-r;k<=r;k++){
+        const row=edgeIndex(k,h,wrap)*width;
+        for(let x=0;x<width;x++)sums[x]+=input[row+x];
+      }
+      for(let y=0;y<h;y++){
+        const l=edgeIndex(y-r-1,h,wrap)*width,q=edgeIndex(y+r+1,h,wrap)*width,
+          remove=edgeIndex(y-r,h,wrap)*width,p=y*width;
+        for(let x=0;x<width;x++){
+          out[p+x]=(sums[x]+f*(input[l+x]+input[q+x]))*weight;
+          sums[x]+=input[q+x]-input[remove+x];
+        }
+      }
+      return;
+    }
+    const left=new Int32Array(w),right=new Int32Array(w),remove=new Int32Array(w);
+    for(let i=0;i<w;i++){
+      left[i]=edgeIndex(i-r-1,w,wrap)*2;
+      right[i]=edgeIndex(i+r+1,w,wrap)*2;
+      remove[i]=edgeIndex(i-r,w,wrap)*2;
+    }
+    for(let y=0;y<h;y++){
+      const start=y*w*2;let red=0,blue=0;
+      for(let k=-r;k<=r;k++){const j=start+edgeIndex(k,w,wrap)*2;red+=input[j];blue+=input[j+1];}
+      for(let i=0;i<w;i++){
+        const l=start+left[i],q=start+right[i],p=start+i*2;
+        out[p]=(red+f*(input[l]+input[q]))*weight;
+        out[p+1]=(blue+f*(input[l+1]+input[q+1]))*weight;
+        const b=start+remove[i];red+=input[q]-input[b];blue+=input[q+1]-input[b+1];
+      }
+    }
+  }
+  function rgbSeparation(src,out,w,h,s,co,si,scratch){
+    const d=s.amount/100*Math.min(w,h)*.16,m=s.mix/100,smooth=s.sampling!=="pixel",wrap=s.edge==="wrap";
+    const radius=clamp(Number(s.feather)||0,0,5)*Math.min(w,h)/200;
+    let data=src,stride=4;
+    if(radius>0){
+      // Only the separated chromatic planes are softened. Green stays at
+      // its original resolution and the dry signal is never filtered.
+      const size=w*h*2,buf=scratch||{};
+      if(buf.a?.length!==size){buf.a=new Float32Array(size);buf.b=new Float32Array(size);}
+      const {a,b}=buf;
+      for(let i=0,j=0;i<src.length;i+=4,j+=2){a[j]=src[i];a[j+1]=src[i+2];}
+      boxFeather(a,b,w,h,radius,false,wrap);boxFeather(b,a,w,h,radius,false,wrap);
+      boxFeather(a,b,w,h,radius,true,wrap);boxFeather(b,a,w,h,radius,true,wrap);
+      data=a;stride=2;
+    }
+    out.set(src);
+    for(const c of [0,2]){
+      const sign=c===0?1:-1,channel=stride===2?c/2:c;
+      const x=shiftMap(w,sign*d*co,stride,smooth,wrap),y=shiftMap(h,sign*d*si,w*stride,smooth,wrap);
+      const fx=x.fraction,fy=y.fraction;
+      for(let row=0,i=c;row<h;row++){
+        const top=y.lo[row]+channel,bottom=y.hi[row]+channel;
+        for(let col=0;col<w;col++,i+=4){
+          const l=x.lo[col],r=x.hi[col];
+          let wet=data[top+l];
+          if(fx)wet+=(data[top+r]-wet)*fx;
+          if(fy){
+            let lower=data[bottom+l];if(fx)lower+=(data[bottom+r]-lower)*fx;
+            wet+=(lower-wet)*fy;
+          }
+          out[i]=src[i]+(wet-src[i])*m;
+        }
+      }
+    }
+  }
+  // Spatial sample-and-hold plus quantisation of each colour component.
+  // Bits=8 and block=1 are transparent, and wet=0 is always exact bypass.
+  function bitcrusher(src,out,w,h,s){
+    const m=clamp(s.mix/100),bits=clamp(Math.round(Number(s.bits)||8),1,8),block=clamp(Math.round(Number(s.block)||1),1,32);
+    if(!m||(bits===8&&block===1)){out.set(src);return;}
+    const levels=(1<<bits)-1,quantise=v=>Math.round(v*levels/255)*255/levels;
+    for(let y=0;y<h;y+=block)for(let x=0;x<w;x+=block){
+      const bottom=Math.min(y+block,h),right=Math.min(x+block,w);
+      const sample=(Math.floor((y+bottom-1)/2)*w+Math.floor((x+right-1)/2))*4;
+      const r=quantise(src[sample]),g=quantise(src[sample+1]),b=quantise(src[sample+2]);
+      for(let row=y;row<bottom;row++)for(let col=x,i=(row*w+x)*4;col<right;col++,i+=4){
+        out[i]=src[i]+(r-src[i])*m;
+        out[i+1]=src[i+1]+(g-src[i+1])*m;
+        out[i+2]=src[i+2]+(b-src[i+2])*m;
+        out[i+3]=src[i+3];
+      }
+    }
+  }
   const BAYER=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
-  function effect(name,src,out,w,h,s,phase,previous){
+  function effect(name,src,out,w,h,s,phase,previous,rgbScratch){
+    if(name==="bitcrusher"){bitcrusher(src,out,w,h,s);return;}
     const a=s.amount/100,m=s.mix/100,t=TAU*mod(phase),theta=s.param*Math.PI/180,co=Math.cos(theta),si=Math.sin(theta);
     if(!a||!m){out.set(src);return;}
+    if(name==="rgb"){rgbSeparation(src,out,w,h,s,co,si,rgbScratch);return;}
     for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i+=4){
-      let j=i,k=i,l=i;
+      let j=i;
       if(name==="displacement"){const d=a*Math.min(w,h)*.22;j=sample(w,h,x+Math.sin(y/h*s.param*TAU+t)*d,y+Math.cos(x/w*s.param*TAU-t)*d*.6);}
-      else if(name==="rgb"){const d=a*Math.min(w,h)*.16;k=sample(w,h,x+d*co,y+d*si);l=sample(w,h,x-d*co,y-d*si);}
       else if(name==="feedback"&&previous){
         const zoom=1+a*.07,px=(x-w/2)/zoom,py=(y-h/2)/zoom;
         j=sample(w,h,px*co-py*si+w/2,px*si+py*co+h/2,false);
@@ -297,7 +404,6 @@
       for(let c=0;c<3;c++){
         let wet=src[i+c];
         if(name==="displacement")wet=src[j+c];
-        else if(name==="rgb")wet=src[(c===0?k:c===2?l:i)+c];
         else if(name==="dither"){
           const levels=Math.max(2,Math.round(s.param)),v=src[i+c]/255;
           wet=clamp(Math.floor(v*(levels-1)+(BAYER[(y%4)*4+x%4]+.5)/16*a)/(levels-1))*255;
@@ -311,13 +417,13 @@
     constructor(canvas,createCanvas){
       this.canvas=canvas;this.ctx=canvas.getContext("2d",{willReadFrequently:true});
       this.source=createCanvas();this.sourceCtx=this.source.getContext("2d",{willReadFrequently:true});
-      this.uploads=Object.fromEntries(CHANNEL_IDS.map(id=>[id,null]));this.previous=null;this.buffers=null;
+      this.uploads=Object.fromEntries(CHANNEL_IDS.map(id=>[id,null]));this.previous=null;this.buffers=null;this.rgbScratch={};
     }
     reset(){this.previous=null;}
     resize(w,h){
       if(this.buffers&&this.canvas.width===w&&this.canvas.height===h)return;
       this.canvas.width=this.source.width=w;this.canvas.height=this.source.height=h;
-      this.buffers=Array.from({length:3},()=>new Uint8ClampedArray(w*h*4));this.frame=this.ctx.createImageData(w,h);this.reset();
+      this.buffers=Array.from({length:3},()=>new Uint8ClampedArray(w*h*4));this.frame=this.ctx.createImageData(w,h);this.rgbScratch={};this.reset();
     }
     channel(out,w,h,s,text,phase,id){
       if(s.source==="text"||s.source==="image"){
@@ -342,7 +448,7 @@
 
       for(const name of s.order){
         const cfg=s.effects[name];if(!cfg?.enabled||!cfg.mix)continue;
-        effect(name,src,out,w,h,cfg,phase,this.previous);[src,out]=[out,src];feedback||=name==="feedback";
+        effect(name,src,out,w,h,cfg,phase,this.previous,this.rgbScratch);[src,out]=[out,src];feedback||=name==="feedback";
       }
       if(advance){
         if(feedback){this.previous??=new Uint8ClampedArray(src.length);this.previous.set(src);}
