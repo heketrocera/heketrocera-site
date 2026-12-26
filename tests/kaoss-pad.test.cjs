@@ -769,6 +769,41 @@ test('arpeggiator supports step counts, scale/fifth/octave patterns and wider di
   assert.equal(arpInterval(120,2),1);assert.equal(arpInterval(120,32),.0625);
 });
 
+test('arpeggiator exposes one to eight octaves, preserving the default and complete patterns',()=>{
+  const {arpNote}=require('../assets/kaoss-pad.js');
+  const html=require('node:fs').readFileSync(require('node:path').join(__dirname,'../audio-toys/index.html'),'utf8');
+  const select=html.match(/<select data-pad-arp-octaves\b[^>]*>(.*?)<\/select>/s)[1];
+  assert.deepEqual([...select.matchAll(/<option value="(\d+)"/g)].map(m=>Number(m[1])),[1,2,3,4,5,6,7,8]);
+  assert.match(select,/<option value="2" selected>/);
+  const base=padNote(0,null,2);
+  for(let octaves=1;octaves<=8;octaves++){
+    const seq=Array.from({length:octaves+1},(_,i)=>arpNote(base,null,i,octaves,'up','octaves').midi);
+    assert.equal(seq.at(-1),seq[0]);
+    assert.equal(seq.at(-2)-seq[0],12*(octaves-1));
+  }
+  const triad=Array.from({length:25},(_,i)=>arpNote(base,null,i,8,'up','triad').midi);
+  assert.equal(triad[24],triad[0]);assert.equal(triad[21]-triad[0],84);
+  const steps=Array.from({length:5},(_,i)=>arpNote(base,null,i,8,'up','octaves',4).midi);
+  assert.deepEqual(steps,[triad[0],triad[0]+12,triad[0]+24,triad[0]+36,triad[0]]);
+});
+
+test('wide arpeggios fit the existing pitch ceiling without folding high notes or reversing direction',()=>{
+  const {arpNote}=require('../assets/kaoss-pad.js');
+  for(const mode of ['major','minor'])for(let tonic=0;tonic<12;tonic++){
+    const key={tonic,mode};
+    for(const x of [0,.2,.5,.9,1])for(const [pattern,size] of [['triad',3],['scale',7],['fifths',2],['octaves',1]]){
+      const base=padNote(x,key,5),count=8*size;
+      const seq=direction=>Array.from({length:direction==='updown'?2*count-2:count},(_,i)=>arpNote(base,key,i,8,direction,pattern).midi);
+      const up=seq('up');
+      assert.ok(up.every((n,i)=>n>=0&&n<=119&&(i===0||n>up[i-1])));
+      assert.equal((base.midi-up[0])%12,0);
+      assert.equal(up[count-size]-up[0],84);
+      assert.deepEqual(seq('down'),[...up].reverse());
+      assert.deepEqual(seq('updown'),[...up,...up.slice(1,-1).reverse()]);
+    }
+  }
+});
+
 test('ADSR preview uses relative durations and a fixed illustrative sustain hold',()=>{
   const {adsrCurve}=require('../assets/kaoss-pad.js');
   const curve=adsrCurve({attack:.1,decay:.2,sustain:.5,release:.35});

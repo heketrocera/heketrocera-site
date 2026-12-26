@@ -26,15 +26,20 @@
     const scale=key?.mode==="minor"?MINOR:MAJOR,tonic=key?.tonic??0;
     const degree=Math.max(0,scale.indexOf(((base.midi-tonic)%12+12)%12));
     const intervals=({triad:[0,2,4],scale:[0,1,2,3,4,5,6],fifths:[0,4],octaves:[0]})[pattern]||[0,2,4];
-    const count=intervals.length*clamp(Math.round(octaves),1,3);
+    const count=intervals.length*clamp(Math.round(Number(octaves)||1),1,8);
     const cycle=direction==="updown"?Math.max(1,2*count-2):count;
     const length=steps>0?clamp(Math.round(steps),1,16):cycle;
     let i=mod(mod(index,length),cycle);
     if(direction==="down")i=count-1-i;
     else if(direction==="updown"&&i>=count)i=2*count-2-i;
-    const offset=degree+intervals[i%intervals.length];
-    let midi=base.midi+scale[offset%7]+12*Math.floor(offset/7)-scale[degree]+12*Math.floor(i/intervals.length);
-    while(midi>119)midi-=12;
+    const semitones=n=>{
+      const offset=degree+intervals[n%intervals.length];
+      return scale[offset%7]+12*Math.floor(offset/7)-scale[degree]+12*Math.floor(n/intervals.length);
+    };
+    // Fit the whole pattern below the existing pitch ceiling rather than
+    // folding individual high notes down and breaking the chosen direction.
+    const transpose=12*Math.max(0,Math.ceil((base.midi+semitones(count-1)-119)/12));
+    const midi=base.midi+semitones(i)-transpose;
     return {midi,frequency:440*Math.pow(2,(midi-69)/12),label:noteNames[midi%12]+(Math.floor(midi/12)-1)};
   }
   function arpInterval(bpm,division){return 60/clamp(Number(bpm)||120,40,240)*4/clamp(Number(division)||8,2,32);}

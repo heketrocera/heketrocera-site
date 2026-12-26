@@ -34,7 +34,9 @@ Open this folder in VS Code and launch Live Server from the root `index.html`. Y
   cycle, or with audio disabled. Clearing the path stops playback; one
   remaining point holds its position. Switching modes retains
   the plotted points until the page closes.
-- The arpeggiator can repeat a full interval pattern or reset after 1–16 steps.
+- The arpeggiator spans 1–8 octaves and can repeat a full interval pattern
+  or reset after 1–16 steps. Patterns that exceed the upper pitch limit
+  shift down by whole octaves, preserving their intervals and direction.
   Its tempo follows the recording grid when quantisation is enabled.
 - The metronome uses the session or active loop's audio clock, with a distinct
   downbeat. Its click is routed to playback, not the WAV recorder; headphones
