@@ -236,14 +236,40 @@
                         </div>
                       </div>
               <div class="pad-surface-column">
+                          <div class="pad-surface-toolbar">
+                            <div class="instrument-modes" role="group" aria-label="Stridulator interaction mode">
+                              <button type="button" data-pad-surface-pad aria-pressed="true">Pad mode</button>
+                              <button type="button" data-pad-surface-graph aria-pressed="false">Graph mode</button>
+                            </div>
+                            <output data-pad-path-count hidden>0 points</output>
+                          </div>
                           <div class="pad-axis pad-axis-y"><span class="pad-normal-axis synth-only">Filter cutoff</span><span class="pad-normal-axis mic-only">Effect intensity</span><span class="pad-loop-axis">Filter cutoff</span></div>
                           <div class="instrument-screen pad-screen">
                             <div class="pad-surface" data-pad-surface tabindex="0" role="application" aria-label="Synthesiser XY pad">
                               <div class="pad-grid" aria-hidden="true"></div>
+                              <svg class="pad-path-plot" data-pad-path-plot viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" hidden>
+                                <polyline data-pad-path-line points="" fill="none" vector-effect="non-scaling-stroke"></polyline>
+                                <line data-pad-path-close x1="0" y1="0" x2="0" y2="0" vector-effect="non-scaling-stroke"></line>
+                                <g data-pad-path-points></g>
+                              </svg>
                               <div class="pad-crosshair" data-pad-cursor aria-hidden="true"></div>
                             </div>
                           </div>
                           <div class="pad-axis"><span class="pad-normal-axis synth-only pitch-axis">Pitch / octave</span><span class="pad-normal-axis synth-only noise-axis">Noise · unpitched</span><span class="pad-normal-axis mic-only">Filter cutoff</span><span class="pad-loop-axis">Effect intensity</span></div>
+                          <div class="pad-path-controls" data-pad-path-controls hidden>
+                            <div class="pad-path-transport" role="group" aria-label="Graph path playback">
+                              <button type="button" data-pad-path-play aria-pressed="false" disabled>▶ Play path</button>
+                              <button type="button" data-pad-path-undo disabled>Undo point</button>
+                              <button type="button" data-pad-path-clear disabled>Clear</button>
+                            </div>
+                            <label>Cycle length
+                              <select data-pad-path-beats><option value="1">1 beat</option><option value="2">2 beats</option><option value="4" selected>4 beats</option><option value="8">8 beats</option><option value="16">16 beats</option><option value="32">32 beats</option></select>
+                            </label>
+                            <label>Motion
+                              <select data-pad-path-motion><option value="trace">Continuous trace</option><option value="step">Stepped notes</option></select>
+                            </label>
+                            <p class="pad-instruction" data-pad-path-help>Tap to plot (up to 32); drag to move points. The path loops in order. Arrow keys move the cursor; Enter plots, Delete undoes, Space plays or stops.</p>
+                          </div>
                           <div class="pad-readouts">
                             <div class="instrument-readout"><span class="instrument-label">Key</span><output data-pad-key>C major · free play</output></div>
                             <div class="instrument-readout"><span class="instrument-label">Pad position</span><output data-pad-pitch>—</output></div>
@@ -270,13 +296,28 @@
                                 <label class="synth-only">Wet level<input data-pad-wet type="range" min="0" max="85" value="45"></label>
                                 <label>Pad volume<input data-pad-volume type="range" min="0" max="60" value="30"></label>
                               </fieldset>
-                <fieldset class="pad-adsr synth-only pad-control-group">
-                                <legend>Note envelope · ADSR</legend>
-                                <label>Attack (s)<input data-pad-attack type="range" min=".005" max="1" step=".005" value=".04"></label>
-                                <label>Decay (s)<input data-pad-decay type="range" min=".005" max="1" step=".005" value=".18"></label>
-                                <label>Sustain<input data-pad-sustain type="range" min="0" max="100" value="65"></label>
-                                <label>Release (s)<input data-pad-release type="range" min=".02" max="2" step=".02" value=".3"></label>
-                              </fieldset>
+                <div class="pad-note-shaping synth-only">
+                  <fieldset class="pad-adsr pad-control-group">
+                    <legend>Note envelope · ADSR</legend>
+                    <div class="adsr-preview" aria-label="ADSR envelope preview">
+                      <svg viewBox="0 0 240 70" role="img" aria-label="Illustrative envelope with a fixed sustain interval">
+                        <path class="adsr-grid" d="M4 8 H236 M4 33 H236 M4 58 H236 M4 8 V58 M62 8 V58 M120 8 V58 M178 8 V58 M236 8 V58"></path>
+                        <path class="adsr-curve" data-pad-adsr-curve d="M4 58 L15 8 L67 25.5 L150 25.5 L236 58"></path>
+                      </svg>
+                      <span class="adsr-preview-note">Envelope shape · hold shown as 0.35 s</span>
+                    </div>
+                    <label>Attack <output data-pad-attack-value>0.04 s</output><input data-pad-attack type="range" min=".005" max="1" step=".005" value=".04"></label>
+                    <label>Decay <output data-pad-decay-value>0.18 s</output><input data-pad-decay type="range" min=".005" max="1" step=".005" value=".18"></label>
+                    <label>Sustain <output data-pad-sustain-value>65%</output><input data-pad-sustain type="range" min="0" max="100" value="65"></label>
+                    <label>Release <output data-pad-release-value>0.30 s</output><input data-pad-release type="range" min=".02" max="2" step=".02" value=".3"></label>
+                  </fieldset>
+                  <fieldset class="pad-pitch-envelope pad-control-group">
+                    <legend>Pitch envelope</legend>
+                    <label>Start pitch <output data-pad-pitch-amount-value>0 st</output><input type="range" data-pad-pitch-amount min="-24" max="24" step="1" value="0"></label>
+                    <label>Decay <output data-pad-pitch-decay-value>0.15 s</output><input type="range" data-pad-pitch-decay min=".005" max="2" step=".005" value=".15"></label>
+                    <p class="pad-instruction">Bends each new note back to its selected pitch. Positive values fall; negative values rise.</p>
+                  </fieldset>
+                </div>
                 <fieldset class="pad-fm synth-only pad-control-group" data-pad-fm-controls hidden>
                   <legend>Frequency modulation</legend>
                   <label>Modulator shape<select data-pad-fm-wave>

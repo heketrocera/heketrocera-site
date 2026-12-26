@@ -183,6 +183,21 @@
     return {gain:Math.pow(10,trimDb/20),wave:oscillatorShape(s.fmWave),frequency,depth:Math.min(limit,frequency*index),
       high:clamp(Number(s.fmHigh)||20,20,limit),low:clamp(Number(s.fmLow)||18000,20,limit)};
   }
+  // Plot ADSR in actual relative time, using a fixed illustrative hold.
+  function adsrCurve(s,hold=.35){
+    const a=Math.max(.005,Number(s.attack)||.005),d=Math.max(.005,Number(s.decay)||.005),r=Math.max(.02,Number(s.release)||.02);
+    const sustain=clamp(Number(s.sustain)||0,0,1),total=a+d+hold+r;
+    const x=time=>(4+232*time/total).toFixed(2),y=(58-50*sustain).toFixed(2);
+    return "M4 58 L"+x(a)+" 8 L"+x(a+d)+" "+y+" L"+x(a+d+hold)+" "+y+" L236 58";
+  }
+  // The same phase calculation drives both the visible cursor and the pad
+  // coordinates. The last segment closes the loop back to point one.
+  function pathPosition(points,phase,motion="trace"){
+    if(!points.length)return null;
+    const position=mod(phase,1)*points.length,index=Math.min(points.length-1,Math.floor(position));
+    const a=points[index],b=points[(index+1)%points.length],fraction=motion==="step"?0:position-index;
+    return {x:a.x+(b.x-a.x)*fraction,y:a.y+(b.y-a.y)*fraction,index};
+  }
   const cutoff=v=>80*Math.pow(12000/80,clamp(v,0,1));
   function smooth(param,v,c,t=.025){param.setTargetAtTime(v,c.currentTime,t);}
   function ramp(param,v,c,seconds){
@@ -424,7 +439,18 @@
       set(v.modDepth.gain,p.depth);set(v.highpass.frequency,p.high);set(v.lowpass.frequency,p.low);
       set(v.fmGain.gain,p.gain);
     }
-    startVoice(v,when){
+    startVoice(v,when,s){
+      // Detune rather than alter the base frequency so XY pitch changes and
+      // FM ratio controls remain independent of the onset envelope.
+      if(!isNoise(v.wave)){
+        const amount=clamp(Number(s?.pitchAmount)||0,-24,24)*100;
+        const decay=clamp(Number(s?.pitchDecay)||.15,.005,2);
+        for(const param of [v.osc.detune,v.modulator?.detune]){
+          if(!param)continue;
+          param.setValueAtTime(amount,when);
+          param.linearRampToValueAtTime(0,when+decay);
+        }
+      }
       v.modulator?.start(when);v.osc.start(when);
     }
     stopVoice(v,when){
@@ -445,7 +471,7 @@
       env.gain.setValueAtTime(.24*s.sustain,hold);env.gain.linearRampToValueAtTime(0,Math.max(end,hold+.005));
       voice.when=when;this.arpVoices.add(voice);
       osc.onended=()=>{this.disconnectVoice(voice);this.arpVoices.delete(voice);};
-      this.startVoice(voice,when);this.stopVoice(voice,Math.max(end,hold+.005)+.01);
+      this.startVoice(voice,when,s);this.stopVoice(voice,Math.max(end,hold+.005)+.01);
     }
     stopArp(immediate=false){
       const now=this.context.currentTime;
@@ -472,7 +498,7 @@
       env.gain.linearRampToValueAtTime(.24*s.sustain,now+a+d);
       Object.assign(voice,{when:now,attack:a,decay:d,sustain:s.sustain});this.voice=voice;this.voices.add(voice);
       osc.onended=()=>{this.disconnectVoice(voice);this.voices.delete(voice);};
-      this.startVoice(voice,now);
+      this.startVoice(voice,now,s);
     }
     move(note,s){
       const voice=this.voice;if(!voice)return;
@@ -583,11 +609,11 @@
       const get=name=>root.querySelector("[data-pad-"+name+"]");
       for(const name of ["mode","enable","stop","follow","surface","cursor","pitch","key","status","audio","record","record-stop","download","timer","wave","filter","effect","resonance","feedback","wet","volume","attack","decay","sustain","release","octave","consent","arp","arp-bpm","arp-division","arp-direction","arp-octaves","arp-gate","loop-play","loop-stop","loop-fx","loop-volume","loop-only","loop-status","overdub","undo","latch"])this[name]=get(name);
       this.graph=null;this.context=null;this.followSession=null;this.following=false;this.micHeld=false;
-      for(const name of ["env-a-shape","env-a-rate","env-a-rate-value","env-b-shape","env-b-rate","env-b-rate-value","env-mix","env-mix-value","fm-controls","fm-wave","fm-ratio","fm-ratio-value","fm-index","fm-index-value","fm-high","fm-high-value","fm-low","fm-low-value","fm-trim","fm-trim-value","arp-pattern","arp-steps","metronome-volume","metronome-volume-value"])this[name]=get(name);
+      for(const name of ["env-a-shape","env-a-rate","env-a-rate-value","env-b-shape","env-b-rate","env-b-rate-value","env-mix","env-mix-value","fm-controls","fm-wave","fm-ratio","fm-ratio-value","fm-index","fm-index-value","fm-high","fm-high-value","fm-low","fm-low-value","fm-trim","fm-trim-value","pitch-amount","pitch-amount-value","pitch-decay","pitch-decay-value","adsr-curve","attack-value","decay-value","sustain-value","release-value","arp-pattern","arp-steps","metronome-volume","metronome-volume-value"])this[name]=get(name);
       this.metronomeToggle=get("metronome");this.metronome=null;
       this.metronomeToggle?.addEventListener("change",()=>this.syncMetronome());
       this["metronome-volume"]?.addEventListener("input",()=>this.syncMetronome());
-      for(const name of ["env-a-shape","env-a-rate","env-b-shape","env-b-rate","env-mix","fm-wave","fm-ratio","fm-index","fm-high","fm-low","fm-trim"])this[name]?.addEventListener("input",()=>this.apply());
+      for(const name of ["env-a-shape","env-a-rate","env-b-shape","env-b-rate","env-mix","fm-wave","fm-ratio","fm-index","fm-high","fm-low","fm-trim","pitch-amount","pitch-decay"])this[name]?.addEventListener("input",()=>this.apply());
       this.crusherToggle=get("crusher-toggle");
       this.crusherBits=get("crusher-bits");this.crusherRate=get("crusher-rate");this.crusherMix=get("crusher-mix");
       this.crusherBitsValue=get("crusher-bits-value");this.crusherRateValue=get("crusher-rate-value");this.crusherMixValue=get("crusher-mix-value");
@@ -597,6 +623,15 @@
       this.manualKeySelect=get("manual-key");this.manualKey=manualKey(this.manualKeySelect?.value);
       this.keyValue=this.manualKey;this.history=[];this.candidate=null;this.matches=0;this.keyTime=0;
       this.x=.5;this.y=.55;this.active=false;this.pointer=null;this.generation=0;this.followToken=0;this.blob=null;this.previousBlob=null;this.takeDuration=0;this.previousDuration=0;this.takeBeats=null;this.previousBeats=null;this.stopping=false;this.loopPlaying=false;this.loopBusy=false;this.recordPreparing=false;this.held=false;this.latched=false;this.lastTap=null;this.gesture=null;this.lastDoubleAt=-Infinity;
+      // Plot state lives independently of the audio context: users can edit
+      // a path with sound off, and switching modes does not erase it.
+      for(const name of ["surface-pad","surface-graph","path-plot","path-line","path-close","path-points","path-controls","path-play","path-undo","path-clear","path-beats","path-motion","path-count","path-help"])this[name]=get(name);
+      this.surfaceMode="pad";this.pathPoints=[];this.pathDrag=null;this.pathPlaying=false;this.pathTimer=null;this.pathPhase=0;this.pathIndex=-1;this.pathLastTime=0;
+      this["surface-pad"]?.addEventListener("click",()=>this.setSurfaceMode("pad"));
+      this["surface-graph"]?.addEventListener("click",()=>this.setSurfaceMode("graph"));
+      this["path-play"]?.addEventListener("click",()=>this.pathPlaying?this.releaseNote({cancelPending:true}):this.startPath());
+      this["path-undo"]?.addEventListener("click",()=>this.undoPath());
+      this["path-clear"]?.addEventListener("click",()=>this.clearPath());
       this.loopRate=get("loop-rate");this.loopRateValue=get("loop-rate-value");
       this.loopReverse=get("loop-reverse");this.loopSeek=get("loop-seek");this.loopPositionValue=get("loop-position-value");
       this.recordPhase=get("record-phase");this.loopRestart=get("loop-restart");this.loopFit=get("loop-fit");this.loopTempoValue=get("loop-tempo-value");
@@ -655,10 +690,12 @@
       // The pointer-based gesture also works on touchscreens and pens.
       this.surface.addEventListener("dblclick",e=>{
         e.preventDefault();
+        if(this.surfaceMode==="graph")return;
         const now=this.eventTime(e);
         if(now-this.lastDoubleAt>150){this.lastTap=null;this.toggleLatch();}
       });
       this.surface.addEventListener("keydown",e=>{
+        if(this.surfaceMode==="graph"){this.pathKey(e);return;}
         if(!["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"," ","Enter","l","L","Escape"].includes(e.key))return;
         e.preventDefault();
         if(e.key==="Escape"){this.releaseNote({cancelPending:true});return;}
@@ -667,7 +704,7 @@
         this.x=clamp(this.x+(e.key==="ArrowRight"?.05:e.key==="ArrowLeft"?-.05:0),0,1);
         this.y=clamp(this.y+(e.key==="ArrowUp"?.05:e.key==="ArrowDown"?-.05:0),0,1);this.apply();
       });
-      this.surface.addEventListener("keyup",e=>{if(e.key===" "||e.key==="Enter")this.releaseMomentary();});
+      this.surface.addEventListener("keyup",e=>{if(this.surfaceMode==="pad"&&(e.key===" "||e.key==="Enter"))this.releaseMomentary();});
       this.surface.addEventListener("blur",()=>this.releaseMomentary(true));
       // Intentional synth holds survive focus changes while adjusting
       // controls. For a live microphone, release on window focus loss.
@@ -683,7 +720,8 @@
         envBShape:this["env-b-shape"]?.value||"triangle",envBRate:Number(this["env-b-rate"]?.value)||2,
         envMix:clamp(Number(this["env-mix"]?.value||0)/100,0,1),
         fmWave:this["fm-wave"]?.value||"sine",fmRatio:Number(this["fm-ratio"]?.value)||2,
-        fmIndex:Number(this["fm-index"]?.value??2),fmHigh:fmCutoff(this["fm-high"]?.value??0),fmLow:fmCutoff(this["fm-low"]?.value??100),fmTrimDb:clamp(Number(this["fm-trim"]?.value??6)||0,-12,12)};
+        fmIndex:Number(this["fm-index"]?.value??2),fmHigh:fmCutoff(this["fm-high"]?.value??0),fmLow:fmCutoff(this["fm-low"]?.value??100),fmTrimDb:clamp(Number(this["fm-trim"]?.value??6)||0,-12,12),
+        pitchAmount:clamp(Number(this["pitch-amount"]?.value)||0,-24,24),pitchDecay:clamp(Number(this["pitch-decay"]?.value)||.15,.005,2)};
     }
     updateSoundControls(s){
       const text=(name,value)=>{if(this[name])this[name].textContent=value;};
@@ -696,6 +734,14 @@
       text("fm-ratio-value",s.fmRatio.toFixed(2)+"×");text("fm-index-value",s.fmIndex.toFixed(1));
       text("fm-high-value",s.fmHigh.toLocaleString("en-GB")+" Hz");text("fm-low-value",s.fmLow.toLocaleString("en-GB")+" Hz");
       text("fm-trim-value",(s.fmTrimDb>0?"+":"")+s.fmTrimDb+" dB");
+      const seconds=n=>Number(n.toFixed(3))+" s";
+      text("attack-value",seconds(s.attack));text("decay-value",seconds(s.decay));
+      text("sustain-value",Math.round(s.sustain*100)+"%");text("release-value",seconds(s.release));
+      text("pitch-amount-value",(s.pitchAmount>0?"+":"")+s.pitchAmount+" st");text("pitch-decay-value",seconds(s.pitchDecay));
+      this["adsr-curve"]?.setAttribute("d",adsrCurve(s));
+      const noise=isNoise(s.wave);
+      if(this["pitch-amount"])this["pitch-amount"].disabled=noise;
+      if(this["pitch-decay"])this["pitch-decay"].disabled=noise;
     }
     syncMetronome(){
       const checked=Boolean(this.metronomeToggle?.checked),level=clamp(Number(this["metronome-volume"]?.value??40)/100,0,1);
@@ -754,33 +800,152 @@
       this.arpeggiator?.stop();this.graph.release(this.settings(),true);
       if(!this.loopOnly())this.playHeld();
     }
-    playHeld(){
+    playHeld(when=null){
       if(this.loopOnly())return;
       if(this.mode.value==="synth"&&this.arp.checked){
         this.arpeggiator??=new Arpeggiator(this.graph,this.env,()=>({base:this.note(),key:this.keyValue,settings:this.settings(),arp:this.arpSettings()}));
-        this.arpeggiator.start(this.snapNotes()?this.noteStart(+this["arp-division"].value):undefined);
-      }else this.graph.press(this.note(),this.settings(),this.noteStart());
+        this.arpeggiator.start(when??(this.snapNotes()?this.noteStart(+this["arp-division"].value):undefined));
+      }else this.graph.press(this.note(),this.settings(),when??this.noteStart());
     }
-    apply(){
+    apply(updateControls=true){
       this.cursor.style.left=this.x*100+"%";this.cursor.style.top=(1-this.y)*100+"%";
       const s=this.settings(),note=this.note(),isMic=this.mode.value==="microphone";
       const loopOnly=this.loopOnly(),noise=!isMic&&isNoise(s.wave),noiseName=s.wave==="pink-noise"?"Pink noise":"White noise";this.root.dataset.loopOnly=String(loopOnly);
       this.root.dataset.padWaveform=noise?"noise":"pitched";this.octave.disabled=noise;
       this.pitch.textContent=loopOnly?Math.round(cutoff(this.y))+" Hz":isMic?Math.round(cutoff(this.x))+" Hz":noise?noiseName:note.label;
-      this.surface.setAttribute("aria-label",loopOnly?"Loop effects pad: horizontal intensity, vertical cutoff":isMic?"Effects pad: horizontal cutoff, vertical intensity":noise?noiseName+" pad: vertical filter cutoff; noise has no pitch":"Synthesiser pad: horizontal pitch, vertical cutoff");
-      this.updateSoundControls(s);
+      const axis=loopOnly?"Loop effects: horizontal intensity, vertical cutoff":isMic?"Effects: horizontal cutoff, vertical intensity":noise?noiseName+": vertical filter cutoff; noise has no pitch":"Synthesiser: horizontal pitch, vertical cutoff";
+      this.surface.setAttribute("aria-label",this.surfaceMode==="graph"?"Graph mode. "+axis+". Arrow keys move, Enter plots, Space plays.":axis);
+      if(updateControls)this.updateSoundControls(s);
       this.graph?.settings(s,this.x,this.y,loopOnly);this.graph?.setLoopControls(this["loop-fx"].checked,+this["loop-volume"].value/100);
       if(!loopOnly)this.graph?.move(note,s);
+    }
+    setSurfaceMode(mode){
+      if(!["pad","graph"].includes(mode)||this.surfaceMode===mode)return;
+      this.releaseNote({cancelPending:true});this.surfaceMode=mode;this.pathDrag=null;
+      this.updatePathControls();this.renderPath();this.updateLatch();this.apply();
+    }
+    updatePathControls(){
+      const graph=this.surfaceMode==="graph",playing=this.pathPlaying,count=this.pathPoints.length;
+      this.root.dataset.padSurfaceMode=this.surfaceMode;this.root.dataset.padPathPlaying=String(playing);
+      this["surface-pad"]?.setAttribute("aria-pressed",String(!graph));
+      this["surface-graph"]?.setAttribute("aria-pressed",String(graph));
+      for(const name of ["path-plot","path-controls","path-count"])if(this[name]){
+        // SVG elements do not reflect the HTML hidden property.
+        this[name].toggleAttribute?.("hidden",!graph);this[name].hidden=!graph;
+      }
+      if(this["path-play"]){
+        this["path-play"].disabled=!playing&&(!this.active||count<2);
+        this["path-play"].textContent=playing?"■ Stop path":"▶ Play path";
+        this["path-play"].setAttribute("aria-pressed",String(playing));
+      }
+      for(const name of ["path-clear","path-undo"])if(this[name])this[name].disabled=playing||count===0;
+      if(this["path-count"])this["path-count"].textContent=count+" point"+(count===1?"":"s")+(playing?" · looping":count===32?" · maximum":"");
+    }
+    renderPath(){
+      const points=this.pathPoints,coord=p=>[p.x*100,(1-p.y)*100];
+      this["path-line"]?.setAttribute("points",points.map(p=>coord(p).map(n=>n.toFixed(2)).join(",")).join(" "));
+      const closing=this["path-close"],first=points[0],last=points[points.length-1];
+      if(closing){
+        closing.setAttribute("visibility",points.length>1?"visible":"hidden");
+        if(first&&last){const [x1,y1]=coord(last),[x2,y2]=coord(first);for(const [name,v] of Object.entries({x1,y1,x2,y2}))closing.setAttribute(name,String(v));}
+      }
+      const group=this["path-points"],doc=this.surface.ownerDocument;
+      if(group&&doc?.createElementNS){
+        group.replaceChildren();
+        const make=(tag,attributes,text)=>{
+          const element=doc.createElementNS("http://www.w3.org/2000/svg",tag);
+          for(const [name,value] of Object.entries(attributes))element.setAttribute(name,String(value));
+          if(text)element.textContent=text;
+          group.append(element);
+        };
+        points.forEach((p,index)=>{
+          const [x,y]=coord(p);
+          make("circle",{cx:x,cy:y,r:2.4});
+          make("text",{x:clamp(x,2,98),y:clamp(y,2,98)},String(index+1));
+        });
+      }
+      this.updatePathControls();
+    }
+    addPathPoint(x=this.x,y=this.y){
+      if(this.pathPlaying||this.pathPoints.length>=32)return false;
+      this.pathPoints.push({x:clamp(x,0,1),y:clamp(y,0,1)});this.renderPath();return true;
+    }
+    undoPath(){
+      if(this.pathPlaying||!this.pathPoints.length)return;
+      this.pathPoints.pop();this.renderPath();
+    }
+    clearPath(){
+      if(this.pathPlaying)return;
+      this.pathPoints=[];this.renderPath();
+    }
+    pathPointerDown(e){
+      if(this.pathPlaying||this.pointer!==null||e.isPrimary===false||(e.button!==undefined&&e.button!==0))return;
+      e.preventDefault();this.pointer=e.pointerId;this.surface.setPointerCapture(e.pointerId);
+      this.position(e);const rect=this.surface.getBoundingClientRect();
+      let nearest=-1,distance=13;
+      this.pathPoints.forEach((p,i)=>{
+        const d=Math.hypot((p.x-this.x)*rect.width,(p.y-this.y)*rect.height);
+        if(d<distance){nearest=i;distance=d;}
+      });
+      this.pathDrag=nearest>=0?nearest:this.addPathPoint()?this.pathPoints.length-1:null;
+      // Preserve an existing point until the user actually drags it.
+      if(nearest>=0){const point=this.pathPoints[nearest];this.x=point.x;this.y=point.y;this.apply(false);}
+    }
+    pathPointerMove(e){
+      if(this.pathPlaying||this.pointer!==e.pointerId||this.pathDrag===null)return;
+      this.position(e);this.pathPoints[this.pathDrag]={x:this.x,y:this.y};this.renderPath();
+    }
+    pathKey(e){
+      if(!["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","Enter"," ","Delete","Backspace","Escape"].includes(e.key))return;
+      e.preventDefault();
+      if(e.key==="Escape"){this.releaseNote({cancelPending:true});return;}
+      if(e.key===" "){if(!e.repeat){if(this.pathPlaying)this.releaseNote({cancelPending:true});else this.startPath();}return;}
+      if(this.pathPlaying)return;
+      if(e.key==="Enter"){if(!e.repeat)this.addPathPoint();return;}
+      if(e.key==="Delete"||e.key==="Backspace"){if(!e.repeat)this.undoPath();return;}
+      this.x=clamp(this.x+(e.key==="ArrowRight"?.05:e.key==="ArrowLeft"?-.05:0),0,1);
+      this.y=clamp(this.y+(e.key==="ArrowUp"?.05:e.key==="ArrowDown"?-.05:0),0,1);this.apply(false);
+    }
+    pathDuration(){
+      const beats=clamp(Number(this["path-beats"]?.value)||4,1,32),bar=this.gridClock().bar;
+      return Math.max(.025,beats*bar/4);
+    }
+    startPath(){
+      if(!this.active||!this.graph||this.surfaceMode!=="graph"||this.pathPlaying||this.pathPoints.length<2)return;
+      this.releaseNote({cancelPending:true});
+      const first=this.pathPoints[0];this.x=first.x;this.y=first.y;this.apply(false);
+      this.pathPlaying=true;this.pathPhase=0;this.pathIndex=0;
+      this.pathLastTime=this.mode.value==="synth"?this.noteStart(this.arp.checked?+this["arp-division"].value:null):this.context.currentTime;
+      this.trigger(this.pathLastTime);this.pathTimer=this.env.setInterval(()=>this.tickPath(),25);
+      this.updatePathControls();
+    }
+    tickPath(){
+      if(!this.pathPlaying||!this.active||!this.context)return;
+      const now=this.context.currentTime;
+      if(now<this.pathLastTime)return;
+      this.pathPhase=mod(this.pathPhase+(now-this.pathLastTime)/this.pathDuration(),1);this.pathLastTime=now;
+      const motion=this["path-motion"]?.value||"trace",point=pathPosition(this.pathPoints,this.pathPhase,motion);
+      if(!point)return;
+      const retrigger=motion==="step"&&point.index!==this.pathIndex&&this.mode.value==="synth"&&!this.arp.checked&&!this.loopOnly();
+      if(retrigger)this.graph.release({...this.settings(),release:Math.min(.05,this.settings().release)},true);
+      this.pathIndex=point.index;this.x=point.x;this.y=point.y;this.apply(false);
+      if(retrigger)this.graph.press(this.note(),this.settings(),now);
+    }
+    stopPath(){
+      if(this.pathTimer!==null)this.env.clearInterval(this.pathTimer);
+      this.pathTimer=null;this.pathPlaying=false;this.pathIndex=-1;this.pathDrag=null;this.updatePathControls();
     }
     position(e){const rect=this.surface.getBoundingClientRect();this.x=clamp((e.clientX-rect.left)/rect.width,0,1);this.y=1-clamp((e.clientY-rect.top)/rect.height,0,1);this.apply();}
     eventTime(e){return Number.isFinite(e.timeStamp)?e.timeStamp:this.env.performance.now();}
     pointerDown(e){
+      if(this.surfaceMode==="graph"){this.pathPointerDown(e);return;}
       if(!this.graph||!this.active||this.pointer!==null||e.isPrimary===false||(e.button!==undefined&&e.button!==0))return;
       e.preventDefault();this.pointer=e.pointerId;
       this.gesture={x:e.clientX,y:e.clientY,at:this.eventTime(e),type:e.pointerType||"mouse",moved:false};
       this.surface.setPointerCapture(e.pointerId);this.position(e);this.trigger();
     }
     pointerMove(e){
+      if(this.surfaceMode==="graph"){this.pathPointerMove(e);return;}
       if(this.pointer!==e.pointerId)return;
       if(this.gesture&&Math.hypot(e.clientX-this.gesture.x,e.clientY-this.gesture.y)>12){
         this.gesture.moved=true;this.lastTap=null;
@@ -789,6 +954,7 @@
     }
     pointerUp(e){
       if(this.pointer!==e.pointerId)return;
+      if(this.surfaceMode==="graph"){this.pointer=null;this.pathDrag=null;return;}
       const gesture=this.gesture,now=this.eventTime(e);
       this.pointer=null;this.gesture=null;
       const tap=gesture&&!gesture.moved&&now-gesture.at<=350&&Math.hypot(e.clientX-gesture.x,e.clientY-gesture.y)<=12;
@@ -804,22 +970,24 @@
     }
     updateLatch(){
       this.root.dataset.padLatched=String(this.latched);
-      this.latch.disabled=!this.active||this.loopOnly();
+      this.latch.disabled=!this.active||this.loopOnly()||this.surfaceMode==="graph";
       this.latch.setAttribute("aria-pressed",String(this.latched));
       this.latch.textContent=this.latched?"Latch on":"Latch off";
     }
     toggleLatch(){
-      if(!this.active||!this.graph||this.loopOnly())return;
+      if(!this.active||!this.graph||this.loopOnly()||this.surfaceMode==="graph")return;
       if(this.latched){this.releaseNote({cancelPending:true});return;}
       this.latched=true;this.trigger();this.updateLatch();
     }
-    trigger(){if(!this.active||this.held)return;this.held=true;this.playHeld();this.root.dataset.padPlaying="true";}
+    trigger(when=null){if(!this.active||this.held)return;this.held=true;this.playHeld(when);this.root.dataset.padPlaying="true";}
     releaseMomentary(cancelPending=false){
-      this.pointer=null;this.gesture=null;this.lastTap=null;
+      this.pointer=null;this.gesture=null;this.lastTap=null;this.pathDrag=null;
+      if(this.pathPlaying)return;
       if(!this.latched)this.releaseNote({cancelPending});
     }
     releaseNote({preserveTap=false,cancelPending=false}={}){
-      this.pointer=null;this.gesture=null;if(!preserveTap)this.lastTap=null;
+      if(this.pathPlaying)this.stopPath();
+      this.pointer=null;this.gesture=null;this.pathDrag=null;if(!preserveTap)this.lastTap=null;
       this.held=false;this.latched=false;this.arpeggiator?.stop();this.graph?.release(this.settings(),cancelPending);
       this.root.dataset.padPlaying="false";this.updateLatch();
     }
@@ -899,7 +1067,7 @@
       this.root.dataset.loopPlaying=String(this.loopPlaying);
       for(const name of ["arp-bpm","arp-division","arp-direction","arp-octaves","arp-gate","arp-pattern","arp-steps"])if(this[name])this[name].disabled=mic||!this.arp.checked;
       if(this.snapNotes())this["arp-bpm"].disabled=true;
-      this.arp.disabled=mic;this.updateLatch();this.updateCrusher();this.updateTransport();this.syncGridAnimation();this.syncMetronome();
+      this.arp.disabled=mic;this.updateLatch();this.updatePathControls();this.updateCrusher();this.updateTransport();this.syncGridAnimation();this.syncMetronome();
     }
     async start(){
       if(this.starting||this.active||this.stopping)return;
@@ -1327,5 +1495,5 @@
   const timeNow=env=>env.performance.now();
   const formatLoopTime=seconds=>seconds<60?Math.max(0,seconds).toFixed(2)+" s":formatTime(seconds);
   const formatTime=seconds=>String(Math.floor(seconds/60)).padStart(2,"0")+":"+String(Math.floor(seconds%60)).padStart(2,"0");
-  return {Pad,PadGraph,Recorder,Arpeggiator,Metronome,envelopeBlend,pinkNoise,fmParameters,arpNote,arpInterval,padNote,manualKey,cutoff,encodeWav,tempoGrid,barLength,gridTime,gridPosition,loopPosition,loopBoundary,reverseAudioBuffer};
+  return {Pad,PadGraph,Recorder,Arpeggiator,Metronome,envelopeBlend,pinkNoise,fmParameters,adsrCurve,pathPosition,arpNote,arpInterval,padNote,manualKey,cutoff,encodeWav,tempoGrid,barLength,gridTime,gridPosition,loopPosition,loopBoundary,reverseAudioBuffer};
 });

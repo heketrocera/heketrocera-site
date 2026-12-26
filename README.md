@@ -22,6 +22,14 @@ Open this folder in VS Code and launch Live Server from the root `index.html`. Y
 - The two repeating amplitude envelopes are separate from the note ADSR.
   Channel A is the dry side and Channel B is the wet side. The blend is a linear
   crossfade; Flat / bypass supplies constant amplitude. LFO rates are independent.
+- A compact ADSR preview illustrates the four parameters using a fixed
+  example hold; the independent pitch envelope bends each new pitched or FM
+  note up to 24 semitones back to its selected pitch.
+- The Stridulator's Graph mode plots up to 32 ordered XY waypoints, editable
+  by dragging or with the keyboard. Play them as a closed continuous trace
+  or retriggered steps over 1–32 beats, referenced to the session or active
+  loop tempo. Editing works with audio disabled, and switching modes retains
+  the plotted points until the page closes.
 - The arpeggiator can repeat a full interval pattern or reset after 1–16 steps.
   Its tempo follows the recording grid when quantisation is enabled.
 - The metronome uses the session or active loop's audio clock, with a distinct

@@ -5,8 +5,8 @@ const fs=require('node:fs');
 const {PadGraph,padNote,cutoff,encodeWav,Recorder}=require('../assets/kaoss-pad.js');
 function harness(){
   const n=[],captured=[],edges=[];
-  function param(){return {value:0,setTargetAtTime(v){this.value=v;},setValueAtTime(v){this.value=v;},linearRampToValueAtTime(v){this.value=v;},cancelScheduledValues(){}};}
-  function node(kind){const obj={kind,connect(to){edges.push([this,to]);return to;},disconnect(to){for(let i=edges.length-1;i>=0;i--)if(edges[i][0]===this&&(to===undefined||edges[i][1]===to))edges.splice(i,1);},start(...args){this.started=args;},stop(...args){this.stopped=args;},gain:param(),playbackRate:param(),frequency:param(),Q:param(),delayTime:param(),threshold:param(),knee:param(),ratio:param(),stream:{getTracks:()=>[]}};n.push(obj);return obj;}
+  function param(){return {value:0,events:[],setTargetAtTime(v,t){this.value=v;this.events.push(['target',v,t]);},setValueAtTime(v,t){this.value=v;this.events.push(['set',v,t]);},linearRampToValueAtTime(v,t){this.value=v;this.events.push(['ramp',v,t]);},cancelScheduledValues(){}};}
+  function node(kind){const obj={kind,connect(to){edges.push([this,to]);return to;},disconnect(to){for(let i=edges.length-1;i>=0;i--)if(edges[i][0]===this&&(to===undefined||edges[i][1]===to))edges.splice(i,1);},start(...args){this.started=args;},stop(...args){this.stopped=args;},gain:param(),playbackRate:param(),frequency:param(),detune:param(),Q:param(),delayTime:param(),threshold:param(),knee:param(),ratio:param(),stream:{getTracks:()=>[]}};n.push(obj);return obj;}
   const context={currentTime:0,sampleRate:48000,state:'running',
     createBuffer(channels,length,sampleRate){const samples=Array.from({length:channels},()=>new Float32Array(length));return {length,sampleRate,numberOfChannels:channels,duration:length/sampleRate,getChannelData:i=>samples[i]};},
     createMediaStreamSource(stream){captured.push(stream);return node('capture');}};
@@ -83,9 +83,9 @@ test('recorder branches only from limited pad analyser and WAV survives stopping
 test('pad UI enables synth without input permission; tab key-follow is input only and recording stays separate',async()=>{
   const {Pad}=require('../assets/kaoss-pad.js');
   const h=harness();
-  function el(value=''){return {value,checked:false,disabled:false,textContent:'',dataset:{},style:{setProperty(name,value){this[name]=value;}},events:{},addEventListener(n,f){this.events[n]=f;},setAttribute(){},setPointerCapture(){},getBoundingClientRect(){return {left:0,top:0,width:100,height:100};}};}
-  const values={'env-a-shape':'flat','env-a-rate':'2','env-b-shape':'triangle','env-b-rate':'2','env-mix':'0','fm-wave':'sine','fm-ratio':'2','fm-index':'2','fm-high':'0','fm-low':'100','fm-trim':'6','arp-steps':'0','arp-pattern':'triad','metronome-volume':'40','loop-rate':'1','loop-seek':'0','grid-bpm':'120','grid-bars':'1','grid-division':'16','record-boundary':'grid','crusher-bits':'8','crusher-rate':'4','crusher-mix':'100',mode:'synth','manual-key':'0:major',wave:'sine',filter:'lowpass',effect:'none',resonance:'.7',feedback:'25',wet:'45',volume:'30',attack:'.04',decay:'.18',sustain:'65',release:'.3',octave:'3','arp-bpm':'120','arp-division':'8','arp-direction':'up','arp-octaves':'2','arp-gate':'75','loop-volume':'100'};
-  const fields={};for(const name of ['env-a-shape','env-a-rate','env-a-rate-value','env-b-shape','env-b-rate','env-b-rate-value','env-mix','env-mix-value','fm-controls','fm-wave','fm-ratio','fm-ratio-value','fm-index','fm-index-value','fm-high','fm-high-value','fm-low','fm-low-value','fm-trim','fm-trim-value','arp-steps','arp-pattern','metronome','metronome-volume','metronome-volume-value','loop-rate','loop-rate-value','loop-reverse','loop-seek','loop-position-value','loop-restart','loop-fit','loop-tempo-value','record-phase','snap-record','record-boundary','quantise','grid-bpm','grid-bars','grid-duration','grid-division','note-grid','grid-source','grid-position','grid-bar','grid-target','grid-progress','grid-fill','align-overdub','overdub-quantise','crusher-toggle','crusher-bits','crusher-rate','crusher-mix','crusher-bits-value','crusher-rate-value','crusher-mix-value','crusher-status','manual-key','mode','enable','stop','follow','surface','cursor','pitch','key','status','audio','record','record-stop','download','timer','wave','filter','effect','resonance','feedback','wet','volume','attack','decay','sustain','release','octave','consent','arp','arp-bpm','arp-division','arp-direction','arp-octaves','arp-gate','loop-play','loop-stop','loop-fx','loop-volume','loop-only','loop-status','overdub','undo','latch'])fields[name]=el(values[name]);
+  function el(value=''){return {value,checked:false,disabled:false,textContent:'',dataset:{},attributes:{},style:{setProperty(name,value){this[name]=value;}},events:{},addEventListener(n,f){this.events[n]=f;},setAttribute(n,v){this.attributes[n]=v;},setPointerCapture(){},getBoundingClientRect(){return {left:0,top:0,width:100,height:100};}};}
+  const values={'pitch-amount':'0','pitch-decay':'.15','path-beats':'4','path-motion':'trace','env-a-shape':'flat','env-a-rate':'2','env-b-shape':'triangle','env-b-rate':'2','env-mix':'0','fm-wave':'sine','fm-ratio':'2','fm-index':'2','fm-high':'0','fm-low':'100','fm-trim':'6','arp-steps':'0','arp-pattern':'triad','metronome-volume':'40','loop-rate':'1','loop-seek':'0','grid-bpm':'120','grid-bars':'1','grid-division':'16','record-boundary':'grid','crusher-bits':'8','crusher-rate':'4','crusher-mix':'100',mode:'synth','manual-key':'0:major',wave:'sine',filter:'lowpass',effect:'none',resonance:'.7',feedback:'25',wet:'45',volume:'30',attack:'.04',decay:'.18',sustain:'65',release:'.3',octave:'3','arp-bpm':'120','arp-division':'8','arp-direction':'up','arp-octaves':'2','arp-gate':'75','loop-volume':'100'};
+  const fields={};for(const name of ['pitch-amount','pitch-amount-value','pitch-decay','pitch-decay-value','adsr-curve','attack-value','decay-value','sustain-value','release-value','surface-pad','surface-graph','path-plot','path-line','path-close','path-controls','path-play','path-undo','path-clear','path-beats','path-motion','path-count','path-help','env-a-shape','env-a-rate','env-a-rate-value','env-b-shape','env-b-rate','env-b-rate-value','env-mix','env-mix-value','fm-controls','fm-wave','fm-ratio','fm-ratio-value','fm-index','fm-index-value','fm-high','fm-high-value','fm-low','fm-low-value','fm-trim','fm-trim-value','arp-steps','arp-pattern','metronome','metronome-volume','metronome-volume-value','loop-rate','loop-rate-value','loop-reverse','loop-seek','loop-position-value','loop-restart','loop-fit','loop-tempo-value','record-phase','snap-record','record-boundary','quantise','grid-bpm','grid-bars','grid-duration','grid-division','note-grid','grid-source','grid-position','grid-bar','grid-target','grid-progress','grid-fill','align-overdub','overdub-quantise','crusher-toggle','crusher-bits','crusher-rate','crusher-mix','crusher-bits-value','crusher-rate-value','crusher-mix-value','crusher-status','manual-key','mode','enable','stop','follow','surface','cursor','pitch','key','status','audio','record','record-stop','download','timer','wave','filter','effect','resonance','feedback','wet','volume','attack','decay','sustain','release','octave','consent','arp','arp-bpm','arp-division','arp-direction','arp-octaves','arp-gate','loop-play','loop-stop','loop-fx','loop-volume','loop-only','loop-status','overdub','undo','latch'])fields[name]=el(values[name]);
   const gridCells=Array.from({length:32},()=>el());
   fields['note-grid'].querySelectorAll=()=>gridCells;
   Object.assign(fields.audio,{play:async()=>{},pause(){},setSinkId:async()=>{}});
@@ -101,7 +101,44 @@ test('pad UI enables synth without input permission; tab key-follow is input onl
   }
   const env={AudioContext:Context,AudioWorkletNode:Worklet,location:{href:'http://localhost/audio-toys/'},setTimeout,clearTimeout,setInterval,clearInterval,AudioToysAnalysis:require('../assets/audio-toys-analysis.js'),performance:{now:()=>0},requestAnimationFrame:()=>1,cancelAnimationFrame(){},addEventListener(){}};
   const pad=new Pad(root,input,env,{sink:'',subscribeOutput(){}},{showPad:s=>shown=s,clearPad(){}});
+  // Graph can be plotted before the audio context is enabled. Clicks add
+  // in sequence; dragging a nearby point edits rather than duplicating it.
+  fields['surface-graph'].events.click();
+  assert.equal(root.dataset.padSurfaceMode,'graph');assert.equal(fields['path-controls'].hidden,false);
+  const plot=(type,x,y)=>fields.surface.events[type]({pointerId:3,clientX:x,clientY:y,button:0,isPrimary:true,preventDefault(){}});
+  plot('pointerdown',10,10);plot('pointerup',10,10);
+  plot('pointerdown',90,90);plot('pointerup',90,90);
+  assert.equal(pad.pathPoints.length,2);assert.equal(fields['path-count'].textContent,'2 points');
+  assert.equal(fields['path-play'].disabled,true);
+  plot('pointerdown',10,10);plot('pointermove',20,20);plot('pointerup',20,20);
+  assert.deepEqual(pad.pathPoints.map(p=>[p.x,Number(p.y.toFixed(2))]),[[.2,.8],[.9,.1]]);
+  assert.equal(fields['path-line'].attributes.points,'20.00,20.00 90.00,90.00');
+  assert.equal(fields['path-close'].attributes.visibility,'visible');
   await pad.start();
+  assert.equal(fields['path-play'].disabled,false);
+  fields['path-play'].events.click();
+  assert.equal(root.dataset.padPathPlaying,'true');assert.equal(pad.held,true);
+  assert.equal(fields['path-undo'].disabled,true);assert.equal(pad.x,.2);
+  pad.context.currentTime=.5;pad.tickPath();assert.ok(Math.abs(pad.x-.55)<1e-7);assert.ok(Math.abs(pad.y-.45)<1e-7);
+  const tracedVoice=pad.graph.voice;fields['path-motion'].value='step';
+  pad.context.currentTime=1.01;pad.tickPath();assert.equal(pad.pathIndex,1);assert.equal(pad.x,.9);
+  assert.notEqual(pad.graph.voice,tracedVoice,'Stepped playback retriggers the voice');
+  pad.context.currentTime=2.01;pad.tickPath();assert.equal(pad.pathIndex,0);assert.equal(pad.x,.2);
+  fields['path-play'].events.click();assert.equal(pad.pathTimer,null);assert.equal(pad.held,false);assert.equal(fields['path-undo'].disabled,false);
+  // Quantised paths start from the exact scheduled note onset.
+  fields.quantise.checked=true;fields.quantise.events.change();
+  pad.context.currentTime=.05;fields['path-motion'].value='trace';fields['path-play'].events.click();
+  assert.ok(Math.abs(pad.pathLastTime-.125)<1e-7);assert.equal(pad.graph.voice.when,pad.pathLastTime);
+  pad.context.currentTime=.07;pad.tickPath();assert.equal(pad.x,.2);
+  fields['surface-pad'].events.click();assert.equal(pad.pathTimer,null);assert.equal(pad.pathPoints.length,2);
+  assert.equal(fields['path-controls'].hidden,true);assert.equal(pad.latched,false);assert.equal(pad.held,false);
+  fields.quantise.checked=false;fields.quantise.events.change();
+  pad.context.currentTime=0;pad.updateNoteGrid();
+  fields['surface-graph'].events.click();
+  fields['path-undo'].events.click();assert.equal(pad.pathPoints.length,1);
+  fields.surface.events.keydown({key:'Enter',preventDefault(){}});assert.equal(pad.pathPoints.length,2);
+  fields['path-clear'].events.click();assert.equal(fields['path-count'].textContent,'0 points');
+  fields['surface-pad'].events.click();
   assert.equal(acquisitions,0);assert.equal(pad.active,true);assert.equal(root.dataset.padActive,'true');
   assert.equal(shown.analyser,pad.graph.analyser);
   assert.equal(fields['grid-source'].textContent,'Session · 120 BPM');
@@ -121,6 +158,14 @@ test('pad UI enables synth without input permission; tab key-follow is input onl
   assert.equal(fields['grid-position'].textContent,'Beat 2 · 2/4');
   fields['grid-division'].value='16';pad.context.currentTime=0;fields['grid-division'].events.change();
   assert.equal(fields['fm-controls'].hidden,true);
+  const beforeCurve=fields['adsr-curve'].attributes.d;fields.attack.value='.20';fields.attack.events.input();
+  assert.notEqual(fields['adsr-curve'].attributes.d,beforeCurve);assert.equal(fields['attack-value'].textContent,'0.2 s');
+  fields.attack.value='.04';fields.attack.events.input();
+  fields['pitch-amount'].value='12';fields['pitch-amount'].events.input();
+  fields['pitch-decay'].value='.3';fields['pitch-decay'].events.input();
+  assert.equal(fields['pitch-amount-value'].textContent,'+12 st');assert.equal(fields['pitch-decay-value'].textContent,'0.3 s');
+  pad.trigger();assert.deepEqual(pad.graph.voice.osc.detune.events,[['set',1200,0],['ramp',0,.3]]);
+  pad.releaseNote();fields['pitch-amount'].value='0';fields['pitch-amount'].events.input();
   assert.equal(fields['arp-steps'].disabled,true);
   assert.equal(fields['env-a-rate'].disabled,true);
   assert.equal(fields['env-mix-value'].textContent,'100% A / 0% B');
@@ -136,7 +181,7 @@ test('pad UI enables synth without input permission; tab key-follow is input onl
   fields['fm-trim'].value='9';fields['fm-trim'].events.input();assert.equal(fields['fm-trim-value'].textContent,'+9 dB');
   assert.equal(pad.graph.voice.fmGain.gain.value,Math.pow(10,9/20));
   fields.wave.value='pink-noise';fields.wave.events.input();assert.equal(fields.pitch.textContent,'Pink noise');
-  assert.equal(fields['fm-controls'].hidden,true);assert.equal(fields.octave.disabled,true);assert.equal(pad.graph.voice.wave,'pink-noise');
+  assert.equal(fields['fm-controls'].hidden,true);assert.equal(fields.octave.disabled,true);assert.equal(pad.graph.voice.wave,'pink-noise');assert.equal(fields['pitch-amount'].disabled,true);assert.equal(fields['pitch-decay'].disabled,true);
   pad.releaseNote();fields.wave.value='sine';fields.wave.events.input();
   fields.arp.checked=true;fields.arp.events.change();assert.equal(fields['arp-steps'].disabled,false);
   fields['arp-pattern'].value='scale';fields['arp-pattern'].events.change();
@@ -650,4 +695,39 @@ test('arpeggiator supports step counts, scale/fifth/octave patterns and wider di
   assert.deepEqual(seq('octaves',0,4,2),[0,12,0,12]);
   assert.deepEqual(seq('triad',0,4,1,'updown'),[0,4,7,4]);
   assert.equal(arpInterval(120,2),1);assert.equal(arpInterval(120,32),.0625);
+});
+
+test('ADSR preview uses relative durations and a fixed illustrative sustain hold',()=>{
+  const {adsrCurve}=require('../assets/kaoss-pad.js');
+  const curve=adsrCurve({attack:.1,decay:.2,sustain:.5,release:.35});
+  assert.equal(curve,'M4 58 L27.20 8 L73.60 33.00 L154.80 33.00 L236 58');
+  assert.notEqual(adsrCurve({attack:.4,decay:.2,sustain:.5,release:.35}),curve);
+});
+
+test('pitch envelope schedules a signed cents decay on new oscillator and FM voices, not noise',()=>{
+  const h=harness(),g=new PadGraph(h.context,'synth'),note={frequency:440};
+  const s={...settings,pitchAmount:-12,pitchDecay:.25};
+  g.press(note,s,.5);const ordinary=g.voice;
+  assert.deepEqual(ordinary.osc.detune.events,[['set',-1200,.5],['ramp',0,.75]]);
+  g.move({frequency:660},s);assert.equal(ordinary.osc.frequency.value,660);
+  assert.deepEqual(ordinary.osc.detune.events,[['set',-1200,.5],['ramp',0,.75]]);
+  g.move(note,{...s,wave:'fm',pitchAmount:7});
+  const fm=g.voice;
+  assert.deepEqual(fm.osc.detune.events,[['set',700,.5],['ramp',0,.75]]);
+  assert.deepEqual(fm.modulator.detune.events,fm.osc.detune.events);
+  g.playArpNote(note,{...s,wave:'fm'},1,.2);
+  const arp=[...g.arpVoices][0];assert.deepEqual(arp.osc.detune.events,[['set',-1200,1],['ramp',0,1.25]]);
+  assert.deepEqual(arp.modulator.detune.events,arp.osc.detune.events);
+  g.move(note,{...s,wave:'pink-noise'});assert.equal(g.voice.osc.detune.events.length,0);
+  g.dispose();
+});
+
+test('graph path interpolates equal-time segments, loops back to first and holds discrete steps',()=>{
+  const {pathPosition}=require('../assets/kaoss-pad.js'),points=[{x:0,y:0},{x:1,y:0},{x:1,y:1},{x:0,y:1}];
+  assert.equal(pathPosition([],0),null);
+  assert.deepEqual(pathPosition(points,.125),{x:.5,y:0,index:0});
+  assert.deepEqual(pathPosition(points,.375),{x:1,y:.5,index:1});
+  assert.deepEqual(pathPosition(points,.875),{x:0,y:.5,index:3});
+  assert.deepEqual(pathPosition(points,1.125),{x:.5,y:0,index:0});
+  assert.deepEqual(pathPosition(points,.375,'step'),{x:1,y:0,index:1});
 });
