@@ -22,20 +22,22 @@
     const midi=12*(octave+1)+(key?.tonic??0)+intervals[step%7]+12*Math.floor(step/7);
     return {midi,frequency:440*Math.pow(2,(midi-69)/12),label:noteNames[midi%12]+(Math.floor(midi/12)-1)};
   }
-  function arpNote(base,key,index,octaves=1,direction="up"){
+  function arpNote(base,key,index,octaves=1,direction="up",pattern="triad",steps=0){
     const scale=key?.mode==="minor"?MINOR:MAJOR,tonic=key?.tonic??0;
     const degree=Math.max(0,scale.indexOf(((base.midi-tonic)%12+12)%12));
-    const count=3*clamp(Math.round(octaves),1,3);
+    const intervals=({triad:[0,2,4],scale:[0,1,2,3,4,5,6],fifths:[0,4],octaves:[0]})[pattern]||[0,2,4];
+    const count=intervals.length*clamp(Math.round(octaves),1,3);
     const cycle=direction==="updown"?Math.max(1,2*count-2):count;
-    let i=((index%cycle)+cycle)%cycle;
+    const length=steps>0?clamp(Math.round(steps),1,16):cycle;
+    let i=mod(mod(index,length),cycle);
     if(direction==="down")i=count-1-i;
     else if(direction==="updown"&&i>=count)i=2*count-2-i;
-    const offset=degree+(i%3)*2;
-    let midi=base.midi+scale[offset%7]+12*Math.floor(offset/7)-scale[degree]+12*Math.floor(i/3);
+    const offset=degree+intervals[i%intervals.length];
+    let midi=base.midi+scale[offset%7]+12*Math.floor(offset/7)-scale[degree]+12*Math.floor(i/intervals.length);
     while(midi>119)midi-=12;
     return {midi,frequency:440*Math.pow(2,(midi-69)/12),label:noteNames[midi%12]+(Math.floor(midi/12)-1)};
   }
-  function arpInterval(bpm,division){return 60/clamp(Number(bpm)||120,40,240)*4/clamp(Number(division)||8,4,16);}
+  function arpInterval(bpm,division){return 60/clamp(Number(bpm)||120,40,240)*4/clamp(Number(division)||8,2,32);}
   const mod=(n,d)=>((n%d)+d)%d;
   const tempoGrid=(bpm,division)=>60/clamp(Number(bpm)||120,40,240)*4/clamp(Number(division)||16,4,32);
   const MAX_GRID_BARS=128,MAX_TAKE_SECONDS=300;
@@ -85,12 +87,100 @@
       // Schedule against Web Audio time, rather than triggering notes on DOM timers.
       while(this.next<now+.12){
         const {base,key,settings,arp}=this.get(),step=arp.step||arpInterval(arp.bpm,arp.division);
-        const note=arpNote(base,key,this.index++,arp.octaves,arp.direction);
+        const note=arpNote(base,key,this.index++,arp.octaves,arp.direction,arp.pattern,arp.steps);
         this.graph.playArpNote(note,settings,this.next,step*clamp(arp.gate,.15,.95));
         this.next+=step;
       }
     }
     stop(){if(this.timer!==null)this.env.clearInterval(this.timer);this.timer=null;this.graph.stopArp();}
+  }
+  // The click is routed directly into the selected playback stream, never
+  // into the analyser, effects, or PCM recorder. Schedule against audio time.
+  class Metronome{
+    constructor(graph,env,getClock){
+      this.graph=graph;this.env=env;this.getClock=getClock;this.clicks=new Set();this.timer=null;
+    }
+    start(){
+      if(this.timer!==null)return;
+      this.tick();this.timer=this.env.setInterval(()=>this.tick(),25);
+    }
+    tick(){
+      const c=this.graph.context,now=c.currentTime,clock=this.getClock();
+      const beat=clock.bar/4;
+      if(!Number.isFinite(beat)||!(beat>0)||!Number.isFinite(clock.origin))return;
+      // Extremely short loops can imply hundreds of beats per second.
+      // Keep the clicks on-grid, but group beats to keep the cue audible.
+      const stride=Math.max(1,Math.ceil(.09/beat)),step=beat*stride;
+      // Rebase on tempo changes, loop starts, seeks and recording alignment.
+      if(!this.clock||Math.abs(this.clock.bar-clock.bar)>1e-7||Math.abs(this.clock.origin-clock.origin)>1e-7){
+        this.cancelClicks(now,true);this.clock={...clock};
+        this.next=gridTime(now+.008,clock.origin,step);
+      }
+      if(this.next<now)this.next=gridTime(now+.008,clock.origin,step);
+      while(this.next<now+.12){
+        const index=Math.round((this.next-clock.origin)/beat);
+        this.click(this.next,mod(index,4)===0);
+        this.next=clock.origin+(index+stride)*beat;
+      }
+    }
+    click(when,accent){
+      const c=this.graph.context,osc=c.createOscillator(),gain=c.createGain(),click={osc,gain,when};
+      osc.type="sine";osc.frequency.value=accent?1320:880;
+      gain.gain.value=0;gain.gain.setValueAtTime(0,when);
+      gain.gain.linearRampToValueAtTime(accent?1:.7,when+.002);
+      gain.gain.linearRampToValueAtTime(0,when+.035);
+      osc.connect(gain);gain.connect(this.graph.metronomeBus);
+      this.clicks.add(click);osc.onended=()=>this.disconnect(click);
+      osc.start(when);osc.stop(when+.04);
+    }
+    disconnect(click){
+      if(!this.clicks.delete(click))return;
+      try{click.osc.disconnect();click.gain.disconnect();}catch{}
+    }
+    cancelClicks(now,futureOnly=false){
+      for(const click of this.clicks){
+        if(futureOnly&&click.when<=now)continue;
+        try{click.osc.stop(now);}catch{}
+        this.disconnect(click);
+      }
+    }
+    stop(){
+      if(this.timer!==null)this.env.clearInterval(this.timer);
+      this.timer=null;this.clock=null;this.cancelClicks(this.graph.context.currentTime);
+    }
+  }
+  const isNoise=wave=>wave==="noise"||wave==="pink-noise";
+  const sourceKind=wave=>isNoise(wave)||wave==="fm"?wave:"oscillator";
+  const oscillatorShape=wave=>["sine","triangle","square","sawtooth"].includes(wave)?wave:"sine";
+  const envelopeShape=wave=>!wave||wave==="flat"?"flat":oscillatorShape(wave);
+  // Each envelope is unipolar. Weighted offsets and LFO depths make the
+  // blend (1-mix)*A + mix*B, bounded between silence and the ADSR level.
+  function envelopeBlend(s={}){
+    const mix=clamp(Number(s.envMix)||0,0,1);
+    return [{shape:envelopeShape(s.envAShape),rate:clamp(Number(s.envARate)||2,.1,20),weight:1-mix},
+      {shape:envelopeShape(s.envBShape),rate:clamp(Number(s.envBRate)||2,.1,20),weight:mix}];
+  }
+  function pinkNoise(samples,random=Math.random){
+    // Parallel recursive filters approximate a 1/f power spectrum.
+    let b0=0,b1=0,b2=0,b3=0,b4=0,b5=0,b6=0;
+    for(let i=0;i<samples.length;i++){
+      const white=random()*2-1;
+      b0=.99886*b0+white*.0555179;b1=.99332*b1+white*.0750759;
+      b2=.969*b2+white*.153852;b3=.8665*b3+white*.3104856;
+      b4=.55*b4+white*.5329522;b5=-.7616*b5-white*.016898;
+      samples[i]=clamp((b0+b1+b2+b3+b4+b5+b6+white*.5362)*.15,-1,1);
+      b6=white*.115926;
+    }
+    return samples;
+  }
+  const fmCutoff=value=>Math.round(20*Math.pow(900,clamp(Number(value)||0,0,100)/100));
+  function fmParameters(s,note,sampleRate){
+    const limit=sampleRate*.45;
+    const ratio=clamp(Number(s.fmRatio)||2,.25,8);
+    const index=clamp(Number(s.fmIndex??2)||0,0,8);
+    const frequency=Math.min(limit,note.frequency*ratio);
+    return {wave:oscillatorShape(s.fmWave),frequency,depth:Math.min(limit,frequency*index),
+      high:clamp(Number(s.fmHigh)||20,20,limit),low:clamp(Number(s.fmLow)||18000,20,limit)};
   }
   const cutoff=v=>80*Math.pow(12000/80,clamp(v,0,1));
   function smooth(param,v,c,t=.025){param.setTargetAtTime(v,c.currentTime,t);}
@@ -147,6 +237,17 @@
       this.limiter=make("createDynamicsCompressor");
       this.analyser=make("createAnalyser");this.analyser.fftSize=Math.min(32768,Math.max(8192,2**Math.ceil(Math.log2(context.sampleRate*.15))));
       this.destination=make("createMediaStreamDestination");
+      this.metronomeBus=make("createGain");this.metronomeBus.gain.value=0;
+      this.metronomeBus.connect(this.destination); // playback only, not the recording bus
+      this.envelopeLfos=[];
+      if(mode==="synth"){
+        for(let i=0;i<2;i++){
+          const osc=make("createOscillator"),depth=make("createGain");
+          osc.type="sine";osc.frequency.value=2;depth.gain.value=0;
+          osc.connect(depth);depth.connect(this.bus.gain);osc.start();
+          this.envelopeLfos.push({osc,depth});
+        }
+      }
       this.bus.connect(this.filter);
       this.filter.connect(this.dry);this.dry.connect(this.mix);
       this.filter.connect(this.delay);this.delay.connect(this.wet);this.wet.connect(this.mix);
@@ -176,7 +277,25 @@
       const rate=setRack(this,s,frequency,amount,c);
       setRack(this.loopRack,s,loopOnly?cutoff(y):frequency,loopOnly?x:amount,c);
       smooth(this.lfo.frequency,rate,c);smooth(this.master.gain,clamp(s.volume,0,.6),c);
-
+      this.setEnvelopes(s);
+    }
+    setEnvelopes(s){
+      if(this.mode!=="synth")return;
+      const channels=envelopeBlend(s),signature=JSON.stringify(channels);
+      if(this.envelopeSignature===signature)return;
+      this.envelopeSignature=signature;
+      let offset=0;
+      channels.forEach(({shape,rate,weight},i)=>{
+        const {osc,depth}=this.envelopeLfos[i],flat=shape==="flat";
+        offset+=weight*(flat?1:.5);
+        if(!flat&&osc.type!==shape)osc.type=shape;
+        smooth(osc.frequency,rate,this.context,.015);
+        smooth(depth.gain,flat?0:weight*.5,this.context,.015);
+      });
+      smooth(this.bus.gain,offset,this.context,.015);
+    }
+    setMetronomeVolume(level){
+      smooth(this.metronomeBus.gain,clamp(level,0,1)*.13,this.context,.015);
     }
     async prepareCrusher(env,url,onError){
       if(this.crusherNode)return this.crusherNode;
@@ -271,21 +390,50 @@
     }
     makeVoiceSource(note,wave){
       const c=this.context;
-      if(wave==="noise"){
-        // Generate independent white-noise samples locally. Loop a short
-        // unpitched buffer; the same envelope and FX gate every noise voice.
-        if(!this.noiseBuffer){
-          this.noiseBuffer=c.createBuffer(1,Math.round(c.sampleRate*2),c.sampleRate);
-          const samples=this.noiseBuffer.getChannelData(0);
-          for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1;
+      if(isNoise(wave)){
+        const key=wave==="noise"?"noiseBuffer":"pinkNoiseBuffer";
+        if(!this[key]){
+          this[key]=c.createBuffer(1,Math.round(c.sampleRate*2),c.sampleRate);
+          const samples=this[key].getChannelData(0);
+          if(wave==="pink-noise")pinkNoise(samples);
+          else for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1;
         }
-        const source=c.createBufferSource();source.buffer=this.noiseBuffer;source.loop=true;return source;
+        const source=c.createBufferSource();source.buffer=this[key];source.loop=true;return source;
       }
-      const source=c.createOscillator();source.type=wave;source.frequency.value=note.frequency;return source;
+      const source=c.createOscillator();source.type=oscillatorShape(wave);source.frequency.value=note.frequency;return source;
+    }
+    makeVoice(note,s){
+      const c=this.context,osc=this.makeVoiceSource(note,s.wave),env=c.createGain();
+      const v={osc,env,wave:s.wave};env.gain.value=0;
+      if(s.wave==="fm"){
+        const modulator=c.createOscillator(),modDepth=c.createGain(),highpass=c.createBiquadFilter(),lowpass=c.createBiquadFilter();
+        Object.assign(v,{modulator,modDepth,highpass,lowpass});
+        highpass.type="highpass";lowpass.type="lowpass";highpass.Q.value=lowpass.Q.value=.707;
+        modulator.connect(modDepth);modDepth.connect(osc.frequency);
+        osc.connect(highpass);highpass.connect(lowpass);lowpass.connect(env);
+        this.updateFM(v,note,s,true);
+      }else osc.connect(env);
+      env.connect(this.bus);return v;
+    }
+    updateFM(v,note,s,initial=false){
+      const p=fmParameters(s,note,this.context.sampleRate);
+      if(v.modulator.type!==p.wave)v.modulator.type=p.wave;
+      const set=(param,value)=>initial?param.value=value:smooth(param,value,this.context,.018);
+      set(v.osc.frequency,note.frequency);set(v.modulator.frequency,p.frequency);
+      set(v.modDepth.gain,p.depth);set(v.highpass.frequency,p.high);set(v.lowpass.frequency,p.low);
+    }
+    startVoice(v,when){
+      v.modulator?.start(when);v.osc.start(when);
+    }
+    stopVoice(v,when){
+      try{v.osc.stop(when);}catch{}
+      try{v.modulator?.stop(when);}catch{}
+    }
+    disconnectVoice(v){
+      for(const node of [v.osc,v.env,v.modulator,v.modDepth,v.highpass,v.lowpass])try{node?.disconnect();}catch{}
     }
     playArpNote(note,s,when,duration){
-      const c=this.context,osc=this.makeVoiceSource(note,s.wave),env=c.createGain();
-      env.gain.value=0;osc.connect(env);env.connect(this.bus);
+      const c=this.context,voice=this.makeVoice(note,s),{osc,env}=voice;
       const attack=Math.min(Math.max(.005,s.attack),duration*.32);
       const decay=Math.min(Math.max(.005,s.decay),Math.max(.005,duration*.4));
       const release=Math.min(Math.max(.008,s.release),Math.max(.008,duration*.3));
@@ -293,20 +441,20 @@
       env.gain.setValueAtTime(0,when);env.gain.linearRampToValueAtTime(.24,when+attack);
       env.gain.linearRampToValueAtTime(.24*s.sustain,when+attack+decay);
       env.gain.setValueAtTime(.24*s.sustain,hold);env.gain.linearRampToValueAtTime(0,Math.max(end,hold+.005));
-      const voice={osc,env,when};this.arpVoices.add(voice);
-      osc.onended=()=>{osc.disconnect();env.disconnect();this.arpVoices.delete(voice);};
-      osc.start(when);osc.stop(Math.max(end,hold+.005)+.01);
+      voice.when=when;this.arpVoices.add(voice);
+      osc.onended=()=>{this.disconnectVoice(voice);this.arpVoices.delete(voice);};
+      this.startVoice(voice,when);this.stopVoice(voice,Math.max(end,hold+.005)+.01);
     }
-    stopArp(){
+    stopArp(immediate=false){
       const now=this.context.currentTime;
       for(const v of this.arpVoices){
         try{
-          if(v.when>now){
-            v.env.gain.cancelScheduledValues(now);v.env.gain.setValueAtTime(0,now);v.osc.stop(now);
-            v.osc.disconnect();v.env.disconnect();
+          if(immediate||v.when>now){
+            v.env.gain.cancelScheduledValues(now);v.env.gain.setValueAtTime(0,now);this.stopVoice(v,now);
+            this.disconnectVoice(v);
           }else{
             // A short de-click envelope releases currently audible steps.
-            ramp(v.env.gain,0,this.context,.012);v.osc.stop(now+.016);
+            ramp(v.env.gain,0,this.context,.012);this.stopVoice(v,now+.016);
           }
         }catch{}
       }
@@ -316,23 +464,22 @@
       const c=this.context;
       if(this.mode==="microphone"){ramp(this.micGate.gain,1,c,.03);return;}
       if(this.voice){this.move(note,s);return;}
-      const osc=this.makeVoiceSource(note,s.wave),env=c.createGain();
-      env.gain.value=0;
-      osc.connect(env);env.connect(this.bus);
+      const voice=this.makeVoice(note,s),{osc,env}=voice;
       const now=Math.max(c.currentTime,when),a=Math.max(.005,s.attack),d=Math.max(.005,s.decay);
       env.gain.setValueAtTime(0,now);env.gain.linearRampToValueAtTime(.24,now+a);
       env.gain.linearRampToValueAtTime(.24*s.sustain,now+a+d);
-      const voice={osc,env,wave:s.wave,when:now,attack:a,decay:d,sustain:s.sustain};this.voice=voice;this.voices.add(voice);
-      osc.onended=()=>{osc.disconnect();env.disconnect();this.voices.delete(voice);};
-      osc.start(now);
+      Object.assign(voice,{when:now,attack:a,decay:d,sustain:s.sustain});this.voice=voice;this.voices.add(voice);
+      osc.onended=()=>{this.disconnectVoice(voice);this.voices.delete(voice);};
+      this.startVoice(voice,now);
     }
     move(note,s){
       const voice=this.voice;if(!voice)return;
-      if((voice.wave==="noise")!==(s.wave==="noise")){
+      if(sourceKind(voice.wave)!==sourceKind(s.wave)){
         // Preserve held/latch state while briefly releasing the old source.
         this.release({...s,release:.025},true);this.press(note,s,Math.max(this.context.currentTime,voice.when));return;
       }
-      if(s.wave!=="noise"){voice.osc.type=s.wave;smooth(voice.osc.frequency,note.frequency,this.context,.018);}
+      if(s.wave==="fm")this.updateFM(voice,note,s);
+      else if(!isNoise(s.wave)){voice.osc.type=oscillatorShape(s.wave);smooth(voice.osc.frequency,note.frequency,this.context,.018);}
       voice.wave=s.wave;
     }
     release(s,cancelPending=false){
@@ -340,7 +487,7 @@
       if(this.micGate)ramp(this.micGate.gain,0,c,.04);
       if(cancelPending){
         for(const voice of this.voices)if(voice.when>now){
-          try{voice.env.gain.cancelScheduledValues(now);voice.env.gain.setValueAtTime(0,now);voice.osc.stop(now);voice.osc.disconnect();voice.env.disconnect();}catch{}
+          try{voice.env.gain.cancelScheduledValues(now);voice.env.gain.setValueAtTime(0,now);this.stopVoice(voice,now);this.disconnectVoice(voice);}catch{}
           this.voices.delete(voice);
         }
       }
@@ -352,14 +499,15 @@
         const end=v.when+Math.max(.035,Math.min(.1,v.attack+v.decay));
         const elapsed=end-v.when,level=elapsed<v.attack ? .24*elapsed/v.attack : .24*(1-(1-v.sustain)*clamp((elapsed-v.attack)/v.decay,0,1));
         v.env.gain.cancelScheduledValues(end);v.env.gain.linearRampToValueAtTime(level,end);
-        v.env.gain.linearRampToValueAtTime(0,end+r);v.osc.stop(end+r+.02);
-      }else{ramp(v.env.gain,0,c,r);v.osc.stop(now+r+.02);}
+        v.env.gain.linearRampToValueAtTime(0,end+r);this.stopVoice(v,end+r+.02);
+      }else{ramp(v.env.gain,0,c,r);this.stopVoice(v,now+r+.02);}
     }
     dispose(){
       this.disposed=true;
       if(this.crusherNode){this.crusherNode.onprocessorerror=null;try{this.crusherNode.port.close();}catch{}}
-      this.stopArp();this.stopLoop();
-      for(const v of this.voices){try{v.osc.stop();}catch{}try{v.osc.disconnect();v.env.disconnect();}catch{}}
+      this.stopArp(true);this.stopLoop();
+      for(const v of this.voices){this.stopVoice(v,this.context.currentTime);this.disconnectVoice(v);}
+      for(const {osc} of this.envelopeLfos)try{osc.stop();}catch{}
       try{this.lfo.stop();}catch{}
       for(const n of this.nodes)try{n.disconnect();}catch{}
       this.destination.stream.getTracks().forEach(t=>t.stop());
@@ -433,6 +581,11 @@
       const get=name=>root.querySelector("[data-pad-"+name+"]");
       for(const name of ["mode","enable","stop","follow","surface","cursor","pitch","key","status","audio","record","record-stop","download","timer","wave","filter","effect","resonance","feedback","wet","volume","attack","decay","sustain","release","octave","consent","arp","arp-bpm","arp-division","arp-direction","arp-octaves","arp-gate","loop-play","loop-stop","loop-fx","loop-volume","loop-only","loop-status","overdub","undo","latch"])this[name]=get(name);
       this.graph=null;this.context=null;this.followSession=null;this.following=false;this.micHeld=false;
+      for(const name of ["env-a-shape","env-a-rate","env-a-rate-value","env-b-shape","env-b-rate","env-b-rate-value","env-mix","env-mix-value","fm-controls","fm-wave","fm-ratio","fm-ratio-value","fm-index","fm-index-value","fm-high","fm-high-value","fm-low","fm-low-value","arp-pattern","arp-steps","metronome-volume","metronome-volume-value"])this[name]=get(name);
+      this.metronomeToggle=get("metronome");this.metronome=null;
+      this.metronomeToggle?.addEventListener("change",()=>this.syncMetronome());
+      this["metronome-volume"]?.addEventListener("input",()=>this.syncMetronome());
+      for(const name of ["env-a-shape","env-a-rate","env-b-shape","env-b-rate","env-mix","fm-wave","fm-ratio","fm-index","fm-high","fm-low"])this[name]?.addEventListener("input",()=>this.apply());
       this.crusherToggle=get("crusher-toggle");
       this.crusherBits=get("crusher-bits");this.crusherRate=get("crusher-rate");this.crusherMix=get("crusher-mix");
       this.crusherBitsValue=get("crusher-bits-value");this.crusherRateValue=get("crusher-rate-value");this.crusherMixValue=get("crusher-mix-value");
@@ -483,7 +636,10 @@
       this["loop-only"].addEventListener("change",()=>{this.refreshPerformanceMode();this.apply();this.updateUI();});
       this.arp.addEventListener("change",()=>{this.refreshPerformanceMode();this.updateUI();});
       this.latch.addEventListener("click",()=>this.toggleLatch());
-      for(const name of ["arp-bpm","arp-division","arp-direction","arp-octaves","arp-gate"])this[name].addEventListener("change",()=>{this[name].value=name==="arp-bpm"?clamp(Number(this[name].value)||120,40,240):this[name].value;});
+      for(const name of ["arp-bpm","arp-division","arp-direction","arp-octaves","arp-gate","arp-pattern","arp-steps"])this[name]?.addEventListener("change",()=>{
+        if(name==="arp-bpm")this[name].value=clamp(Number(this[name].value)||120,40,240);
+        if(this.held&&this.arp.checked)this.refreshPerformanceMode();
+      });
       this.download.addEventListener("click",()=>this.save());
       this.consent.addEventListener("change",()=>this.updateUI());
       for(const name of ["wave","filter","effect","resonance","feedback","wet","volume","attack","decay","sustain","release","octave"])this[name].addEventListener("input",()=>this.apply());
@@ -519,7 +675,36 @@
       this.monitor?.subscribeOutput?.(id=>this.changeOutput(id));
       this.updateUI();this.apply();
     }
-    settings(){return {wave:this.wave.value,filter:this.filter.value,effect:this.effect.value,resonance:+this.resonance.value,feedback:+this.feedback.value/100,wet:+this.wet.value/100,volume:+this.volume.value/100,attack:+this.attack.value,decay:+this.decay.value,sustain:+this.sustain.value/100,release:+this.release.value};}
+    settings(){
+      return {wave:this.wave.value,filter:this.filter.value,effect:this.effect.value,resonance:+this.resonance.value,feedback:+this.feedback.value/100,wet:+this.wet.value/100,volume:+this.volume.value/100,attack:+this.attack.value,decay:+this.decay.value,sustain:+this.sustain.value/100,release:+this.release.value,
+        envAShape:this["env-a-shape"]?.value||"flat",envARate:Number(this["env-a-rate"]?.value)||2,
+        envBShape:this["env-b-shape"]?.value||"triangle",envBRate:Number(this["env-b-rate"]?.value)||2,
+        envMix:clamp(Number(this["env-mix"]?.value||0)/100,0,1),
+        fmWave:this["fm-wave"]?.value||"sine",fmRatio:Number(this["fm-ratio"]?.value)||2,
+        fmIndex:Number(this["fm-index"]?.value??2),fmHigh:fmCutoff(this["fm-high"]?.value??0),fmLow:fmCutoff(this["fm-low"]?.value??100)};
+    }
+    updateSoundControls(s){
+      const text=(name,value)=>{if(this[name])this[name].textContent=value;};
+      text("env-a-rate-value",s.envARate.toFixed(1)+" Hz");text("env-b-rate-value",s.envBRate.toFixed(1)+" Hz");
+      const wet=Math.round(s.envMix*100);text("env-mix-value",(100-wet)+"% A / "+wet+"% B");
+      for(const channel of ["a","b"]){
+        if(this["env-"+channel+"-rate"])this["env-"+channel+"-rate"].disabled=this["env-"+channel+"-shape"]?.value==="flat";
+      }
+      if(this["fm-controls"])this["fm-controls"].hidden=s.wave!=="fm";
+      text("fm-ratio-value",s.fmRatio.toFixed(2)+"×");text("fm-index-value",s.fmIndex.toFixed(1));
+      text("fm-high-value",s.fmHigh.toLocaleString("en-GB")+" Hz");text("fm-low-value",s.fmLow.toLocaleString("en-GB")+" Hz");
+    }
+    syncMetronome(){
+      const checked=Boolean(this.metronomeToggle?.checked),level=clamp(Number(this["metronome-volume"]?.value??40)/100,0,1);
+      if(this["metronome-volume-value"])this["metronome-volume-value"].textContent=Math.round(level*100)+"%";
+      if(this["metronome-volume"])this["metronome-volume"].disabled=!checked;
+      if(!checked||!this.active||!this.graph||this.stopping){
+        this.metronome?.stop();this.metronome=null;this.graph?.setMetronomeVolume(0);return;
+      }
+      this.graph.setMetronomeVolume(level);
+      if(!this.metronome){this.metronome=new Metronome(this.graph,this.env,()=>this.gridClock());this.metronome.start();}
+      else this.metronome.tick();
+    }
     note(){return padNote(this.x,this.keyValue,+this.octave.value);}
     tempoSettings(){
       return {enabled:Boolean(this.quantise?.checked),bpm:clamp(Number(this.gridBpm?.value)||120,40,240),
@@ -555,7 +740,7 @@
     }
     arpSettings(){
       const division=+this["arp-division"].value;
-      const s={bpm:+this["arp-bpm"].value,division,direction:this["arp-direction"].value,octaves:+this["arp-octaves"].value,gate:+this["arp-gate"].value/100};
+      const s={bpm:+this["arp-bpm"].value,division,direction:this["arp-direction"].value,octaves:+this["arp-octaves"].value,gate:+this["arp-gate"].value/100,pattern:this["arp-pattern"]?.value||"triad",steps:Number(this["arp-steps"]?.value)||0};
       if(this.snapNotes())s.step=this.gridClock().bar/division;
       return s;
     }
@@ -576,10 +761,11 @@
     apply(){
       this.cursor.style.left=this.x*100+"%";this.cursor.style.top=(1-this.y)*100+"%";
       const s=this.settings(),note=this.note(),isMic=this.mode.value==="microphone";
-      const loopOnly=this.loopOnly(),noise=!isMic&&s.wave==="noise";this.root.dataset.loopOnly=String(loopOnly);
+      const loopOnly=this.loopOnly(),noise=!isMic&&isNoise(s.wave),noiseName=s.wave==="pink-noise"?"Pink noise":"White noise";this.root.dataset.loopOnly=String(loopOnly);
       this.root.dataset.padWaveform=noise?"noise":"pitched";this.octave.disabled=noise;
-      this.pitch.textContent=loopOnly?Math.round(cutoff(this.y))+" Hz":isMic?Math.round(cutoff(this.x))+" Hz":noise?"White noise":note.label;
-      this.surface.setAttribute("aria-label",loopOnly?"Loop effects pad: horizontal intensity, vertical cutoff":isMic?"Effects pad: horizontal cutoff, vertical intensity":noise?"White noise pad: vertical filter cutoff; noise has no pitch":"Synthesiser pad: horizontal pitch, vertical cutoff");
+      this.pitch.textContent=loopOnly?Math.round(cutoff(this.y))+" Hz":isMic?Math.round(cutoff(this.x))+" Hz":noise?noiseName:note.label;
+      this.surface.setAttribute("aria-label",loopOnly?"Loop effects pad: horizontal intensity, vertical cutoff":isMic?"Effects pad: horizontal cutoff, vertical intensity":noise?noiseName+" pad: vertical filter cutoff; noise has no pitch":"Synthesiser pad: horizontal pitch, vertical cutoff");
+      this.updateSoundControls(s);
       this.graph?.settings(s,this.x,this.y,loopOnly);this.graph?.setLoopControls(this["loop-fx"].checked,+this["loop-volume"].value/100);
       if(!loopOnly)this.graph?.move(note,s);
     }
@@ -708,9 +894,9 @@
       this["loop-only"].disabled=!this.loopPlaying||!this["loop-fx"].checked;
       this["loop-status"].textContent=this.blob?(this.loopPlaying?"Loop playing · ":this.loopPaused?"Paused · ":"Saved take · ")+formatTime(this.takeDuration):"No recorded take";
       this.root.dataset.loopPlaying=String(this.loopPlaying);
-      for(const name of ["arp-bpm","arp-division","arp-direction","arp-octaves","arp-gate"])this[name].disabled=mic||!this.arp.checked;
+      for(const name of ["arp-bpm","arp-division","arp-direction","arp-octaves","arp-gate","arp-pattern","arp-steps"])if(this[name])this[name].disabled=mic||!this.arp.checked;
       if(this.snapNotes())this["arp-bpm"].disabled=true;
-      this.arp.disabled=mic;this.updateLatch();this.updateCrusher();this.updateTransport();this.syncGridAnimation();
+      this.arp.disabled=mic;this.updateLatch();this.updateCrusher();this.updateTransport();this.syncGridAnimation();this.syncMetronome();
     }
     async start(){
       if(this.starting||this.active||this.stopping)return;
@@ -963,7 +1149,7 @@
       const rate=this.transportRate();
       if(this.loopPlaying)this.graph?.setLoopRate(rate);
       if(this.held&&this.snapNotes()&&this.arp.checked)this.refreshPerformanceMode();
-      this.updateTransport();
+      this.updateTransport();this.syncMetronome();
     }
     async changeLoopDirection(){
       if(this.recorder||this.recordPreparing||this.loopBusy)return;
@@ -1047,11 +1233,12 @@
             this.recordStart=when;
             this.recordGrid={origin:when,step:plannedClock.step,beat:plannedClock.beat};
             if(!this.loopPlaying)this.gridOrigin=when;
+            this.syncMetronome();
           }
         }:fixed?{
           frames:Math.max(1,Math.round(duration*c.sampleRate)),
           startAt:earliest=>{const clock=this.gridClock();return gridTime(earliest,clock.origin,clock.step);},
-          schedule:when=>{this.recordStart=when;if(!this.loopPlaying)this.gridOrigin=when;}
+          schedule:when=>{this.recordStart=when;if(!this.loopPlaying)this.gridOrigin=when;this.syncMetronome();}
         }:{};
         let first=true;
         const started=await recorder.start(seconds=>{
@@ -1137,5 +1324,5 @@
   const timeNow=env=>env.performance.now();
   const formatLoopTime=seconds=>seconds<60?Math.max(0,seconds).toFixed(2)+" s":formatTime(seconds);
   const formatTime=seconds=>String(Math.floor(seconds/60)).padStart(2,"0")+":"+String(Math.floor(seconds%60)).padStart(2,"0");
-  return {Pad,PadGraph,Recorder,Arpeggiator,arpNote,arpInterval,padNote,manualKey,cutoff,encodeWav,tempoGrid,barLength,gridTime,gridPosition,loopPosition,loopBoundary,reverseAudioBuffer};
+  return {Pad,PadGraph,Recorder,Arpeggiator,Metronome,envelopeBlend,pinkNoise,fmParameters,arpNote,arpInterval,padNote,manualKey,cutoff,encodeWav,tempoGrid,barLength,gridTime,gridPosition,loopPosition,loopBoundary,reverseAudioBuffer};
 });

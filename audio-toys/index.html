@@ -243,7 +243,7 @@
                               <div class="pad-crosshair" data-pad-cursor aria-hidden="true"></div>
                             </div>
                           </div>
-                          <div class="pad-axis"><span class="pad-normal-axis synth-only pitch-axis">Pitch / octave</span><span class="pad-normal-axis synth-only noise-axis">White noise · unpitched</span><span class="pad-normal-axis mic-only">Filter cutoff</span><span class="pad-loop-axis">Effect intensity</span></div>
+                          <div class="pad-axis"><span class="pad-normal-axis synth-only pitch-axis">Pitch / octave</span><span class="pad-normal-axis synth-only noise-axis">Noise · unpitched</span><span class="pad-normal-axis mic-only">Filter cutoff</span><span class="pad-loop-axis">Effect intensity</span></div>
                           <div class="pad-readouts">
                             <div class="instrument-readout"><span class="instrument-label">Key</span><output data-pad-key>C major · free play</output></div>
                             <div class="instrument-readout"><span class="instrument-label">Pad position</span><output data-pad-pitch>—</output></div>
@@ -260,8 +260,8 @@
             <div class="instrument-frame">
               <div class="pad-controls modular-pad-controls">
                 <fieldset class="pad-parameters pad-control-group">
-                                <legend>Sound &amp; effects</legend>
-                                <label class="synth-only">Waveform<select data-pad-wave><option value="sine">Sine</option><option value="triangle">Triangle</option><option value="square">Square</option><option value="sawtooth">Sawtooth</option><option value="noise">White noise</option></select></label>
+                                <legend>Source &amp; effects</legend>
+                                <label class="synth-only">Waveform<select data-pad-wave><option value="sine">Sine</option><option value="triangle">Triangle</option><option value="square">Square</option><option value="sawtooth">Sawtooth</option><option value="noise">White noise</option><option value="pink-noise">Pink noise</option><option value="fm">FM generator</option></select></label>
                                 <label class="synth-only">Base octave<select data-pad-octave><option value="2">2</option><option value="3" selected>3</option><option value="4">4</option><option value="5">5</option></select></label>
                                 <label>Filter<select data-pad-filter><option value="lowpass">Low-pass</option><option value="highpass">High-pass</option></select></label>
                                 <label>Effect<select data-pad-effect><option value="none">None</option><option value="chorus">Chorus</option><option value="flanger">Flanger</option><option value="delay">Delay</option></select></label>
@@ -271,18 +271,56 @@
                                 <label>Pad volume<input data-pad-volume type="range" min="0" max="60" value="30"></label>
                               </fieldset>
                 <fieldset class="pad-adsr synth-only pad-control-group">
-                                <legend>Envelope · ADSR</legend>
+                                <legend>Note envelope · ADSR</legend>
                                 <label>Attack (s)<input data-pad-attack type="range" min=".005" max="1" step=".005" value=".04"></label>
                                 <label>Decay (s)<input data-pad-decay type="range" min=".005" max="1" step=".005" value=".18"></label>
                                 <label>Sustain<input data-pad-sustain type="range" min="0" max="100" value="65"></label>
                                 <label>Release (s)<input data-pad-release type="range" min=".02" max="2" step=".02" value=".3"></label>
                               </fieldset>
+                <fieldset class="pad-fm synth-only pad-control-group" data-pad-fm-controls hidden>
+                  <legend>Frequency modulation</legend>
+                  <label>Modulator shape<select data-pad-fm-wave>
+                    <option value="sine">Sine</option><option value="triangle">Triangle</option><option value="square">Square</option><option value="sawtooth">Sawtooth</option>
+                  </select></label>
+                  <label>Modulator ratio <output data-pad-fm-ratio-value>2.00×</output><input type="range" data-pad-fm-ratio min=".25" max="8" step=".25" value="2"></label>
+                  <label>FM index <output data-pad-fm-index-value>2.0</output><input type="range" data-pad-fm-index min="0" max="8" step=".1" value="2"></label>
+                  <label>High-pass cutoff <output data-pad-fm-high-value>20 Hz</output><input type="range" data-pad-fm-high min="0" max="100" step="1" value="0"></label>
+                  <label>Low-pass cutoff <output data-pad-fm-low-value>18,000 Hz</output><input type="range" data-pad-fm-low min="0" max="100" step="1" value="100"></label>
+                  <p class="pad-instruction">A sine carrier follows the pad pitch. The modulator adds sidebands; the cutoff pair shapes the FM signal before the pad filter.</p>
+                </fieldset>
+                <fieldset class="pad-envelope-blend synth-only pad-control-group">
+                  <legend>Modulation envelopes</legend>
+                  <div class="envelope-channels">
+                    <div class="envelope-channel">
+                      <span class="instrument-label">Channel A · Dry</span>
+                      <label>Shape<select data-pad-env-a-shape>
+                        <option value="flat">Flat / bypass</option><option value="sine">Sine</option><option value="triangle">Triangle</option><option value="square">Square</option><option value="sawtooth">Sawtooth</option>
+                      </select></label>
+                      <label>Rate <output data-pad-env-a-rate-value>2.0 Hz</output><input type="range" data-pad-env-a-rate min=".1" max="20" step=".1" value="2"></label>
+                    </div>
+                    <div class="envelope-channel">
+                      <span class="instrument-label">Channel B · Wet</span>
+                      <label>Shape<select data-pad-env-b-shape>
+                        <option value="flat">Flat / bypass</option><option value="sine">Sine</option><option value="triangle" selected>Triangle</option><option value="square">Square</option><option value="sawtooth">Sawtooth</option>
+                      </select></label>
+                      <label>Rate <output data-pad-env-b-rate-value>2.0 Hz</output><input type="range" data-pad-env-b-rate min=".1" max="20" step=".1" value="2"></label>
+                    </div>
+                  </div>
+                  <label class="envelope-mix">Envelope blend
+                    <output data-pad-env-mix-value>100% A / 0% B</output>
+                    <input type="range" data-pad-env-mix min="0" max="100" value="0" aria-label="Envelope wet / dry blend">
+                    <span class="envelope-mix-labels" aria-hidden="true"><span>Dry · A</span><span>Wet · B</span></span>
+                  </label>
+                  <p class="pad-instruction">Blend two repeating amplitude shapes. Flat bypasses modulation; the note still follows its ADSR.</p>
+                </fieldset>
                 <fieldset class="pad-arpeggiator synth-only pad-control-group">
                                 <legend>Arpeggiator</legend>
                                 <label class="pad-arp-enable"><input type="checkbox" data-pad-arp> Arpeggiate held notes</label>
                                 <label>Tempo (BPM)<input data-pad-arp-bpm type="number" min="40" max="240" step="1" value="120" inputmode="numeric"></label>
-                                <label>Rate<select data-pad-arp-division><option value="4">1/4</option><option value="8" selected>1/8</option><option value="16">1/16</option></select></label>
+                                <label>Step rate<select data-pad-arp-division><option value="2">1/2</option><option value="4">1/4</option><option value="8" selected>1/8</option><option value="16">1/16</option><option value="32">1/32</option></select></label>
                                 <label>Direction<select data-pad-arp-direction><option value="up">Up</option><option value="down">Down</option><option value="updown">Up / down</option></select></label>
+                                <label>Step pattern<select data-pad-arp-pattern><option value="triad">Triad</option><option value="scale">Scale</option><option value="fifths">Root &amp; fifth</option><option value="octaves">Octaves</option></select></label>
+                                <label>Steps per cycle<select data-pad-arp-steps><option value="0">Auto · full pattern</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option><option value="11">11</option><option value="12">12</option><option value="13">13</option><option value="14">14</option><option value="15">15</option><option value="16">16</option></select></label>
                                 <label>Octave range<select data-pad-arp-octaves><option value="1">1</option><option value="2" selected>2</option><option value="3">3</option></select></label>
                                 <label class="pad-arp-gate">Gate<input data-pad-arp-gate type="range" min="15" max="95" value="75"></label>
                               </fieldset>
@@ -327,6 +365,8 @@
                                 <legend>Tempo &amp; quantise</legend>
                                 <label class="loop-grid-check"><input type="checkbox" data-pad-quantise> Quantise (snap synth notes &amp; take length)</label>
                                 <label>BPM<input type="number" data-pad-grid-bpm min="40" max="240" value="120" step="1" inputmode="numeric"></label>
+                                <label class="loop-grid-check"><input type="checkbox" data-pad-metronome> Metronome (monitor only)</label>
+                                <label class="metronome-level">Click level <output data-pad-metronome-volume-value>40%</output><input type="range" data-pad-metronome-volume min="0" max="100" value="40" aria-label="Metronome volume"></label>
                                 <label>Bars
                                   <select data-pad-grid-bars>
                                     <option value="1">1 bar</option><option value="2">2 bars</option>
@@ -405,7 +445,7 @@
                                 </div>
                                 <p class="pad-instruction">Overdub saves one complete cycle at the current playback speed and direction. Undo restores the previous take.</p>
                               </div>
-                              <p class="pad-instruction pad-record-note">WAV · up to five minutes per take. Pad output only. Download before closing the page.</p>
+                              <p class="pad-instruction pad-record-note">WAV · up to five minutes per take. Pad output only; metronome click excluded from the recording graph. Use headphones for microphone takes. Download before closing the page.</p>
                             </div>
             </div>
           </section>

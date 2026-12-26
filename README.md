@@ -13,6 +13,23 @@ Open this folder in VS Code and launch Live Server from the root `index.html`. Y
 - `/kafkatron/` is the intro. Its eleven scenes are direct subfolders and follow the existing adventure branches. Exhibition material belongs at `/kafkatron/about/`.
 - `/leahs-cv/`, `/audio-toys/`, `/zines/` and `/ccsources/` keep their current paths.
 
+## Audio Toys · Stridulator
+
+- The waveform selector includes unpitched white and pink noise and a frequency
+  modulation (FM) source. FM uses a sine carrier, a selectable modulator shape,
+  a carrier-relative frequency ratio, modulation index and dedicated high/low
+  cutoff filters before the shared pad effects.
+- The two repeating amplitude envelopes are separate from the note ADSR.
+  Channel A is the dry side and Channel B is the wet side. The blend is a linear
+  crossfade; Flat / bypass supplies constant amplitude. LFO rates are independent.
+- The arpeggiator can repeat a full interval pattern or reset after 1–16 steps.
+  Its tempo follows the recording grid when quantisation is enabled.
+- The metronome uses the session or active loop's audio clock, with a distinct
+  downbeat. Its click is routed to playback, not the WAV recorder; headphones
+  prevent microphone pickup.
+
+Run the audio tests with `node --test tests/kaoss-pad.test.cjs tests/audio-*.test.cjs`.
+
 ## Migration status
 
 This first commit establishes the routes and includes five silent VP9 WebMs under `assets/video/kafkatron/`. The About page has a local media preview. Most page copy, images, audio and embeds still need to be migrated.

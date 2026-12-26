@@ -446,25 +446,35 @@
 .kaoss-performance .instrument-toolbar{align-items:end}
 .kaoss-performance .pad-surface-column [data-pad-status]{min-height:0}
 .kaoss-control-module .instrument-frame{container-type:inline-size;container-name:control-rack}
+/* Keep related sound controls in one movable rack; reveal FM only when selected. */
 .modular-pad-controls{display:grid;grid-template-columns:minmax(0,1fr);gap:.65rem;align-items:start}
-.modular-pad-controls .pad-parameters{grid-area:sound}
-.modular-pad-controls .pad-adsr{grid-area:envelope}
-.modular-pad-controls .pad-arpeggiator{grid-area:arp}
-.modular-pad-controls{grid-template-areas:"sound" "envelope" "arp"}
-.kaoss-instrument[data-pad-mode="microphone"] .modular-pad-controls{grid-template-areas:"sound"}
+.modular-pad-controls .pad-fm,.modular-pad-controls .pad-envelope-blend{grid-column:1/-1}
+.pad-fm,.pad-envelope-blend,.envelope-channel{display:grid;gap:.55rem;min-width:0}
+.pad-fm[hidden]{display:none}
+.pad-fm{grid-template-columns:repeat(2,minmax(0,1fr))}
+.pad-fm label,.pad-envelope-blend label{
+  display:grid;gap:.25rem;min-width:0;color:var(--instrument-muted);
+  font:300 .85rem/1.3 var(--instrument-type)
+}
+.pad-fm select,.pad-envelope-blend select,.pad-fm input,.pad-envelope-blend input{
+  width:100%;min-width:0;box-sizing:border-box;accent-color:var(--instrument-bright)
+}
+.pad-fm output,.pad-envelope-blend output,.metronome-level output{
+  color:var(--instrument-amber);font-variant-numeric:tabular-nums
+}
+.envelope-channels{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}
+.envelope-channel{border:1px solid #5e4b2c;border-radius:.25rem;padding:.45rem;background:#110e09}
+.envelope-mix-labels{display:flex;justify-content:space-between;gap:.25rem;font-size:.72rem}
+.pad-fm .pad-instruction,.pad-envelope-blend .pad-instruction{grid-column:1/-1;margin:0}
+.loop-grid-controls .metronome-level{grid-column:1/-1;grid-template-columns:minmax(0,1fr) auto}
+.metronome-level input{grid-column:1/-1;width:100%;min-width:0;margin:0;accent-color:var(--instrument-bright)}
 @container control-rack (min-width:32rem){
-  .modular-pad-controls{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"sound arp" "envelope arp"}
-  .kaoss-instrument[data-pad-mode="microphone"] .modular-pad-controls{grid-template-columns:minmax(0,1fr);grid-template-areas:"sound"}
+  .modular-pad-controls{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .modular-pad-controls .pad-arpeggiator{grid-column:1/-1}
+  .kaoss-instrument[data-pad-mode="microphone"] .modular-pad-controls{grid-template-columns:minmax(0,1fr)}
 }
-@container control-rack (min-width:44rem){
-  .modular-pad-controls{
-    grid-template-columns:minmax(0,1.25fr) minmax(0,.8fr) minmax(0,1.05fr);
-    grid-template-areas:"sound envelope arp"
-  }
-  .kaoss-instrument[data-pad-mode="microphone"] .modular-pad-controls{grid-template-columns:minmax(0,1fr);grid-template-areas:"sound"}
-}
-@container control-rack (min-width:60rem){
-  .modular-pad-controls .pad-parameters{grid-template-columns:repeat(4,minmax(0,1fr))}
+@container control-rack (max-width:20rem){
+  .envelope-channels,.pad-fm{grid-template-columns:minmax(0,1fr)}
 }
 .kaoss-recorder-module .instrument-frame{container-type:inline-size;container-name:loop-rack}
 .kaoss-recorder-module .pad-recorder{background:none;border:0;padding:0;display:grid;gap:.65rem}
