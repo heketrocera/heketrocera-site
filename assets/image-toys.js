@@ -28,6 +28,9 @@
     const next=items.filter(item=>item!==id),index=next.indexOf(target)+(after?1:0);
     next.splice(index,0,id);return next;
   }
+  function temporalWarmupCount(s){
+    return s.effects.time.enabled&&s.effects.time.mix?Math.ceil(s.fps*E.MAX_DELAY_SECONDS)+1:0;
+  }
   function gifPlan(s){
     const [w,h]=dimensions(s),count=Math.round(s.duration*s.fps);
     return {w,h,count,allowed:w*h*count<=25_000_000};
@@ -187,7 +190,7 @@
       E.set(this.state,key,value);
       if(key==="text.background")this.state.text.noFill=false;
       if(key==="text.background"||key==="text.noFill")this.syncTextBackground();
-      if(key==="resolution"||key==="effects.feedback.enabled")this.renderer.reset();
+      if(key==="resolution"||key==="effects.feedback.enabled"||key==="effects.time.enabled")this.renderer.reset();
       if(key==="xy.mode"){this.selected=-1;this.releaseXY(true);this.gesture=null;}
       if(key==="xy.enabled"&&!value)this.releaseXY(true);
       if(key==="xy.arp.enabled"&&value)this.state.xy.arp.startPhase=this.phase;
@@ -223,7 +226,7 @@
       }
       else if(action==="play"){this.playing=!this.playing;this.last=this.env.performance.now();this.sync();}
       else if(action==="restart"){this.phase=0;this.state.xy.arp.startPhase=0;this.renderer.reset();this.mark();this.render(false);}
-      else if(action==="reset-feedback"){this.renderer.reset();this.mark();this.render(false);}
+      else if(action==="reset-feedback"){this.renderer.reset();this.mark();this.render(false);this.status("Temporal history cleared.");}
       else if(action==="effect-up"||action==="effect-down"){this.state.order=moveItem(this.state.order,button.closest("[data-effect]").dataset.effect,action==="effect-up"?-1:1);this.renderer.reset();this.sync();}
       else if(action==="xy-latch")this.toggleXYLatch();
       else if(action==="xy-release")this.releaseXY(true);
@@ -489,7 +492,14 @@
         else{
           const canvas=this.doc.createElement("canvas"),renderer=new E.Renderer(canvas,()=>this.doc.createElement("canvas"));
           renderer.uploads={...this.uploads};renderer.resize(plan.w,plan.h);
-          if(type==="gif"){
+          // Prime the temporal buffer from the preceding cycle so the
+          // first exported frame has access to earlier loop frames.
+          const warmup=temporalWarmupCount(state);
+          for(let i=warmup;i>0&&!token.cancelled;i--){
+            this.status("Preparing time displacement · "+(warmup-i+1)+" / "+warmup);
+            renderer.render(state,E.mod(-i/plan.count));await delay(this.env);
+          }
+          if(!token.cancelled&&type==="gif"){
             const writer=new E.GifWriter(plan.w,plan.h,100/state.fps);
             for(let i=0;i<plan.count;i++){
               if(token.cancelled)break;
@@ -498,7 +508,7 @@
               progress(i+1,plan.count);await delay(this.env);
             }
             if(!token.cancelled)blob=writer.finish();
-          }else blob=await this.recordWebm(renderer,state,plan,token,progress);
+          }else if(!token.cancelled)blob=await this.recordWebm(renderer,state,plan,token,progress);
         }
         if(token.cancelled)this.status("Export cancelled.");
         else if(blob){this.download(blob,type);this.status(type.toUpperCase()+" export ready · "+(blob.size/1024/1024).toFixed(2)+" MB"+(type!=="png"&&state.effects.feedback.enabled?" · feedback may have a visible loop seam.":"."));}
@@ -534,5 +544,5 @@
       }
     }
   }
-  return {Workspace,shuffleProperty,moveItem,reorderLayer,gifPlan,dimensions};
+  return {Workspace,shuffleProperty,moveItem,reorderLayer,gifPlan,dimensions,temporalWarmupCount};
 });

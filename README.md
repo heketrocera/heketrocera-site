@@ -74,7 +74,7 @@ step or an uploaded input. Open `/image-toys/` from the homepage or Audio Toys.
 - Text Animator is a separate movable panel with 11 animation modes, scope,
   amount, character phase, tracking and loop cycles. Route text to any
   active generator layer without changing that layer's opacity or blend.
-- The five reorderable effects have independent bypass and wet/dry controls.
+- The eight reorderable effects have independent bypass and wet/dry controls.
   RGB separation defaults to smooth bilinear sub-pixel sampling with
   a 0.5% feather of the shorter image dimension; soften only the shifted
   red and blue planes (green stays sharp), adjust feather from 0–5%, and
@@ -85,6 +85,21 @@ step or an uploaded input. Open `/image-toys/` from the homepage or Audio Toys.
   each colour channel to 1–8 bits and samples one colour per 1–32 px
   block, independently. It supports wet/dry mixing, bypass, rack
   reordering and both controls as modulation targets.
+  Colour Frequency cycles through hues across luminance, horizontal,
+  vertical or radial maps. Frequency spans 0.25–16 hue repetitions,
+  with saturation, hue phase, 0–8 animation cycles per loop and wet/dry.
+  It preserves weighted source brightness instead of flattening detail.
+  ASCII converts cell-average brightness into original 5×7 raster glyphs
+  with classic punctuation, digits or binary character sets. Adjust
+  6–32 px cell width, select source colour or a custom monochrome
+  foreground/background, invert density, and mix wet/dry. Cell width
+  can also be modulated.
+  Time Displacement retains up to a second of input frames (48 MiB
+  bounded history), smoothly interpolating past frames using horizontal,
+  vertical, radial, luminance or uniform delay maps. Echo blends current,
+  half-delay and full-delay images with adjustable decay. Clear history
+  also resets the existing recursive feedback. Time delay, echo decay,
+  colour frequency/saturation/hue phase are modulation targets.
   Dual waveform modulation can target any active generator's frequency,
   distortion or opacity, text animation or any effect amount. Enable XY
   modulation and hold/drag the pad to control two parameters temporarily;
@@ -113,8 +128,10 @@ step or an uploaded input. Open `/image-toys/` from the homepage or Audio Toys.
 - PNG exports the displayed image. GIF renders the selected loop offline
   using a 256-colour palette and a 25-million-frame-pixel budget. WebM uses
   browser MediaRecorder and runs in real time, where supported. Generator,
-  path and modulation phases repeat at the chosen loop length; recursive
-  feedback depends on previous frames and may leave a visible seam.
+  path and modulation phases repeat at the chosen loop length. Time
+  Displacement primes its history from the preceding loop before GIF or
+  WebM export; live preview fills its history as playback progresses.
+  Recursive feedback depends on previous frames and may leave a visible seam.
   Preview and WebM frame rates depend on device and browser performance.
 
 Run the image tests with `node --test tests/image-*.test.cjs` and the

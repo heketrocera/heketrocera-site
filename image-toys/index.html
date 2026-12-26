@@ -69,7 +69,7 @@
           <div class="it-transport">
             <button type="button" data-action="play" aria-pressed="true">Pause</button>
             <button type="button" data-action="restart">Restart</button>
-            <button type="button" data-action="reset-feedback">Clear feedback</button>
+            <button type="button" data-action="reset-feedback">Clear history</button>
             <output data-time>0.00 / 4.00 s</output>
           </div>
           <label class="it-scrub">
@@ -642,6 +642,47 @@
               </div>
               <p class="it-note">Smooth interpolates sub-pixels. Feather softens red and blue fringes without blurring green; its radius scales with the shorter image dimension. Wrap repeats pixels across opposite edges.</p>
             </fieldset>
+            <fieldset class="it-effect" data-effect="colour">
+              <legend>Colour Frequency</legend>
+              <div class="it-effect-head">
+                <label class="it-check">
+                  <input type="checkbox" data-key="effects.colour.enabled"> Enable</label>
+                <div class="it-effect-order">
+                  <button type="button" data-action="effect-up" aria-label="Move Colour Frequency earlier">↑</button>
+                  <button type="button" data-action="effect-down" aria-label="Move Colour Frequency later">↓</button>
+                </div>
+              </div>
+              <div class="it-triple">
+                <label>Colour map<select data-key="effects.colour.map">
+                    <option value="luminance" selected>Luminance</option>
+                    <option value="horizontal">Horizontal</option>
+                    <option value="vertical">Vertical</option>
+                    <option value="radial">Radial</option>
+                  </select>
+                </label>
+                <label class="it-slider">
+                  <span>Frequency <output data-value="effects.colour.frequency">3</output></span>
+                  <input type="range" data-key="effects.colour.frequency" min="0.25" max="16" step="0.25" value="3">
+                </label>
+                <label class="it-slider">
+                  <span>Saturation <output data-value="effects.colour.saturation">85%</output></span>
+                  <input type="range" data-key="effects.colour.saturation" min="0" max="100" step="1" value="85" data-unit="%">
+                </label>
+                <label class="it-slider">
+                  <span>Hue phase <output data-value="effects.colour.angle">0°</output></span>
+                  <input type="range" data-key="effects.colour.angle" min="0" max="360" step="1" value="0" data-unit="°">
+                </label>
+                <label class="it-slider">
+                  <span>Cycles per loop <output data-value="effects.colour.cycles">1</output></span>
+                  <input type="range" data-key="effects.colour.cycles" min="0" max="8" step="1" value="1">
+                </label>
+                <label class="it-slider">
+                  <span>Wet <output data-value="effects.colour.mix">100%</output></span>
+                  <input type="range" data-key="effects.colour.mix" min="0" max="100" step="1" value="100" data-unit="%">
+                </label>
+              </div>
+              <p class="it-note">Repeat hues through tones or across the image while preserving source brightness. Set cycles to zero for a stationary palette.</p>
+            </fieldset>
             <fieldset class="it-effect" data-effect="dither">
               <legend>Dithering</legend>
               <div class="it-effect-head">
@@ -695,6 +736,78 @@
                 </label>
               </div>
               <p class="it-note">Reduce bits per colour channel for posterised tones; enlarge pixels for spatial sample-and-hold.</p>
+            </fieldset>
+            <fieldset class="it-effect" data-effect="ascii">
+              <legend>ASCII</legend>
+              <div class="it-effect-head">
+                <label class="it-check"><input type="checkbox" data-key="effects.ascii.enabled"> Enable</label>
+                <div class="it-effect-order">
+                  <button type="button" data-action="effect-up" aria-label="Move ASCII earlier">↑</button>
+                  <button type="button" data-action="effect-down" aria-label="Move ASCII later">↓</button>
+                </div>
+              </div>
+              <div class="it-triple">
+                <label>Characters<select data-key="effects.ascii.characters">
+                    <option value="classic" selected>Classic ASCII</option>
+                    <option value="digits">Digits</option>
+                    <option value="binary">Binary</option>
+                  </select>
+                </label>
+                <label>Colour<select data-key="effects.ascii.mode">
+                    <option value="mono" selected>Monochrome</option>
+                    <option value="source">Source colour</option>
+                  </select>
+                </label>
+                <label class="it-slider">
+                  <span>Cell size <output data-value="effects.ascii.cell">12px</output></span>
+                  <input type="range" data-key="effects.ascii.cell" min="6" max="32" step="1" value="12" data-unit="px">
+                </label>
+                <label>Mono foreground<input type="color" data-key="effects.ascii.foreground" value="#F4D997"></label>
+                <label>Background<input type="color" data-key="effects.ascii.background" value="#000000"></label>
+                <label class="it-slider">
+                  <span>Wet <output data-value="effects.ascii.mix">100%</output></span>
+                  <input type="range" data-key="effects.ascii.mix" min="0" max="100" step="1" value="100" data-unit="%">
+                </label>
+              </div>
+              <label class="it-check"><input type="checkbox" data-key="effects.ascii.invert"> Invert character density</label>
+              <p class="it-note">Map image brightness to characters. Use smaller cells for detail or larger cells for a coarser terminal-like texture.</p>
+            </fieldset>
+            <fieldset class="it-effect" data-effect="time">
+              <legend>Time Displacement</legend>
+              <div class="it-effect-head">
+                <label class="it-check">
+                  <input type="checkbox" data-key="effects.time.enabled"> Enable</label>
+                <div class="it-effect-order">
+                  <button type="button" data-action="effect-up" aria-label="Move Time Displacement earlier">↑</button>
+                  <button type="button" data-action="effect-down" aria-label="Move Time Displacement later">↓</button>
+                </div>
+              </div>
+              <div class="it-triple">
+                <label>Delay map<select data-key="effects.time.map">
+                    <option value="horizontal" selected>Horizontal</option>
+                    <option value="vertical">Vertical</option>
+                    <option value="radial">Radial</option>
+                    <option value="luminance">Luminance</option>
+                    <option value="uniform">Uniform</option>
+                  </select>
+                </label>
+                <label class="it-slider">
+                  <span>Delay <output data-value="effects.time.delay">400 ms</output></span>
+                  <input type="range" data-key="effects.time.delay" min="0" max="1000" step="10" value="400" data-unit=" ms">
+                </label>
+                <label class="it-slider">
+                  <span>Wet <output data-value="effects.time.mix">100%</output></span>
+                  <input type="range" data-key="effects.time.mix" min="0" max="100" step="1" value="100" data-unit="%">
+                </label>
+              </div>
+              <div class="it-pair">
+                <label class="it-check"><input type="checkbox" data-key="effects.time.echo"> Echo</label>
+                <label class="it-slider">
+                  <span>Echo decay <output data-value="effects.time.decay">65%</output></span>
+                  <input type="range" data-key="effects.time.decay" min="0" max="100" step="1" value="65" data-unit="%">
+                </label>
+              </div>
+              <p class="it-note">Delay regions of the moving image by different amounts. Echo overlays the present and two delayed versions. Play to build history; clear history to reset.</p>
             </fieldset>
             <fieldset class="it-effect" data-effect="feedback">
               <legend>Visual feedback</legend>

@@ -28,7 +28,9 @@
   const GLOBAL_TARGETS={
     "text.amount":["Text animation amount",0,100],
     "effects.displacement.amount":["Displacement amount",0,100],"effects.rgb.amount":["RGB split amount",0,100],"effects.rgb.feather":["RGB feather",0,5],
-    "effects.dither.amount":["Dither amount",0,100],"effects.bitcrusher.bits":["Bitcrusher · Bit depth",1,8],"effects.bitcrusher.block":["Bitcrusher · Pixel size",1,32],"effects.feedback.amount":["Feedback amount",0,100]
+    "effects.dither.amount":["Dither amount",0,100],"effects.bitcrusher.bits":["Bitcrusher · Bit depth",1,8],"effects.bitcrusher.block":["Bitcrusher · Pixel size",1,32],"effects.feedback.amount":["Feedback amount",0,100],
+    "effects.time.delay":["Time displacement · Delay",0,1000],"effects.time.decay":["Time displacement · Echo decay",0,100],
+    "effects.colour.frequency":["Colour frequency",.25,16],"effects.colour.saturation":["Colour saturation",0,100],"effects.colour.angle":["Colour phase",0,360],"effects.ascii.cell":["ASCII · Cell size",6,32]
   };
   const TARGETS={...CHANNEL_TARGETS,...GLOBAL_TARGETS};
   function activeTargets(state){
@@ -90,8 +92,9 @@
       layerOrder:["a","b"],
       text:{word:"Chrysalis",font:"WF Schelter Antiqua",colour:"#F4D997",background:"#100D14",noFill:false,size:80,mode:"wave",scope:"character",amount:55,cycles:1,offset:18,tracking:0,enabled:true},
       effects:{displacement:{enabled:false,amount:35,mix:100,param:5},rgb:{enabled:false,amount:35,mix:100,param:0,sampling:"smooth",feather:.5,edge:"clamp"},
-        dither:{enabled:false,amount:50,mix:100,param:4},bitcrusher:{enabled:false,bits:4,block:4,mix:100},feedback:{enabled:false,amount:65,mix:65,param:6}},
-      order:["displacement","rgb","dither","bitcrusher","feedback"],
+        colour:{enabled:false,map:"luminance",frequency:3,saturation:85,angle:0,cycles:1,mix:100},
+        dither:{enabled:false,amount:50,mix:100,param:4},bitcrusher:{enabled:false,bits:4,block:4,mix:100},ascii:{enabled:false,cell:12,characters:"classic",mode:"mono",foreground:"#F4D997",background:"#000000",invert:false,mix:100},time:{enabled:false,delay:400,map:"horizontal",mix:100,echo:false,decay:65},feedback:{enabled:false,amount:65,mix:65,param:6}},
+      order:["displacement","rgb","colour","dither","bitcrusher","ascii","time","feedback"],
       mod:{enabled:false,target:"a.distortion",shapeA:"sine",shapeB:"triangle",cyclesA:1,cyclesB:2,mix:0,depth:50},
       xy:{enabled:false,mode:"pad",x:.4,y:.5,targetX:"a.frequency",targetY:"a.distortion",motion:"trace",points:[],
         held:false,latched:false,graphPlaying:true,
@@ -388,9 +391,133 @@
       }
     }
   }
+  // Both effects use continuous spatial maps rather than hard bands.
+  function mapValue(map,x,y,w,h,light,radialScale){
+    if(map==="horizontal")return w>1?x/(w-1):0;
+    if(map==="vertical")return h>1?y/(h-1):0;
+    if(map==="radial"){
+      const dx=x-(w-1)*.5,dy=y-(h-1)*.5;
+      return Math.sqrt(dx*dx+dy*dy)*radialScale;
+    }
+    if(map==="luminance")return light;
+    return 1;
+  }
+  function colourFrequency(src,out,w,h,s,phase){
+    const m=clamp(s.mix/100);if(!m){out.set(src);return;}
+    const frequency=clamp(s.frequency,.25,16),sat=clamp(s.saturation/100),offset=s.angle/360+mod(phase)*Math.round(s.cycles),radialScale=1/(Math.hypot(w-1,h-1)*.5||1);
+    for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i+=4){
+      const light=luminance(src,i)/255,t=mapValue(s.map,x,y,w,h,light,radialScale)*frequency+offset,hue=(t-Math.floor(t))*6;
+      // Hue wheel, then scale the chroma around the source's luma to
+      // preserve detail and avoid clipping bright/dark source pixels.
+      const r=clamp(Math.abs(hue-3)-1),g=clamp(2-Math.abs(hue-2)),b=clamp(2-Math.abs(hue-4)),
+        wheel=.2126*r+.7152*g+.0722*b,scale=Math.min(light/wheel,(1-light)/(1-wheel))*sat;
+      out[i]=src[i]+((light+(r-wheel)*scale)*255-src[i])*m;
+      out[i+1]=src[i+1]+((light+(g-wheel)*scale)*255-src[i+1])*m;
+      out[i+2]=src[i+2]+((light+(b-wheel)*scale)*255-src[i+2])*m;
+      out[i+3]=src[i+3];
+    }
+  }
+  const MAX_DELAY_SECONDS=1,TIME_HISTORY_BYTES=48*1024*1024;
+  class TimeHistory{
+    constructor(){this.clear();}
+    clear(){this.frames=[];this.time=0;this.phase=null;this.duration=null;this.fps=null;this.bytes=0;}
+    capture(src,phase,duration,fps,advance=true){
+      if(this.duration!==duration||this.fps!==fps||this.bytes!==src.byteLength){
+        this.clear();this.duration=duration;this.fps=fps;this.bytes=src.byteLength;
+      }
+      phase=mod(phase);
+      if(this.phase===null)this.phase=phase;
+      if(advance){
+        const delta=mod(phase-this.phase)*duration;this.phase=phase;
+        this.time+=delta;
+      }
+      const frames=this.frames,last=frames.at(-1);
+      // At most roughly one snapshot per selected output frame. Dirty
+      // renders/paused edits still read the current live input, but do
+      // not flood the history with duplicate snapshots.
+      if(last&&(!advance||this.time-last.time<.8/fps))return;
+      const cap=Math.max(2,Math.min(128,Math.floor(TIME_HISTORY_BYTES/src.byteLength)));
+      let reuse=null;
+      while(frames.length>1&&frames[1].time<this.time-MAX_DELAY_SECONDS-1/fps)reuse=frames.shift().data;
+      if(frames.length>=cap)reuse=frames.shift().data;
+      const data=reuse||new Uint8ClampedArray(src.length);data.set(src);
+      frames.push({time:this.time,data});
+    }
+    pair(delay,current){
+      const frames=this.frames,target=this.time-delay;
+      if(delay<=0||!frames.length)return {a:current,b:current,f:0};
+      if(target<=frames[0].time)return {a:frames[0].data,b:frames[0].data,f:0};
+      let lo=0,hi=frames.length;
+      while(hi-lo>1){const mid=(lo+hi)>>1;if(frames[mid].time<=target)lo=mid;else hi=mid;}
+      const a=frames[lo],b=frames[hi]||{time:this.time,data:current},span=b.time-a.time;
+      const f=span>0?Math.round(clamp((target-a.time)/span)*1e8)/1e8:0;
+      return {a:a.data,b:b.data,f};
+    }
+  }
+  function timeDisplacement(src,out,w,h,s,history){
+    const m=clamp(s.mix/100),delay=clamp(s.delay/1000,0,MAX_DELAY_SECONDS);
+    if(!m||!delay||!history?.frames.length){out.set(src);return;}
+    const echo=!!s.echo,decay=clamp(s.decay/100),norm=1+decay+decay*decay,N=1024,radialScale=1/(Math.hypot(w-1,h-1)*.5||1);
+    // Fractionally interpolate neighbouring captured frames. Precompute
+    // the temporal lookup table once instead of searching per pixel.
+    const taps=Array.from({length:N+1},(_,i)=>history.pair(delay*i/N,src));
+    const half=echo?Array.from({length:N+1},(_,i)=>history.pair(delay*i/N*.5,src)):null;
+    for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i+=4){
+      const j=Math.round(clamp(mapValue(s.map,x,y,w,h,s.map==="luminance"?luminance(src,i)/255:0,radialScale))*N),p=taps[j],q=half?.[j];
+      for(let c=0;c<3;c++){
+        const k=i+c,dry=src[k],delayed=p.a[k]+(p.b[k]-p.a[k])*p.f;
+        const wet=echo?(dry+decay*(q.a[k]+(q.b[k]-q.a[k])*q.f)+decay*decay*delayed)/norm:delayed;
+        out[k]=dry+(wet-dry)*m;
+      }
+      out[i+3]=src[i+3];
+    }
+  }
+  // A small, original 5×7 raster alphabet keeps character placement
+  // deterministic between preview and exports, without font availability.
+  const ASCII_GLYPHS={
+    " ":[0,0,0,0,0,0,0],".":[0,0,0,0,0,0,4],":":[0,0,4,0,0,4,0],"-":[0,0,0,14,0,0,0],
+    "=":[0,0,14,0,14,0,0],"+":[0,4,4,31,4,4,0],"*":[0,21,14,31,14,21,0],
+    "#":[10,10,31,10,31,10,10],"%":[17,18,4,8,4,9,17],"@":[14,17,23,21,23,16,14],
+    "0":[14,17,19,21,25,17,14],"1":[4,12,4,4,4,4,14],"2":[14,17,1,2,4,8,31],
+    "3":[30,1,1,14,1,1,30],"4":[2,6,10,18,31,2,2],"5":[31,16,16,30,1,1,30],
+    "6":[14,16,16,30,17,17,14],"7":[31,1,2,4,8,8,8],"8":[14,17,17,14,17,17,14],
+    "9":[14,17,17,15,1,1,14]
+  };
+  const inkDensity=g=>g.reduce((sum,row)=>sum+row.toString(2).replace(/0/g,"").length,0);
+  const ASCII_RAMPS=Object.fromEntries(Object.entries({classic:" .:-=+*#%@",digits:" 0123456789",binary:" 01"}).map(([key,chars])=>
+    [key,Array.from(chars,c=>ASCII_GLYPHS[c]).sort((a,b)=>inkDensity(a)-inkDensity(b))]));
+  function asciiEffect(src,out,w,h,s){
+    const wet=clamp(s.mix/100);if(!wet){out.set(src);return;}
+    const cell=clamp(Math.round(s.cell),6,32),height=Math.round(cell*8/6),
+      ramp=ASCII_RAMPS[s.characters]||ASCII_RAMPS.classic,fg=colour(s.foreground),bg=colour(s.background),useSource=s.mode==="source";
+    // One luminance and RGB average per cell, then draw a scaled glyph
+    // with a one-column/row gap. No external fonts or uploaded assets.
+    for(let y=0;y<h;y+=height)for(let x=0;x<w;x+=cell){
+      const right=Math.min(x+cell,w),bottom=Math.min(y+height,h),count=(right-x)*(bottom-y);
+      let r=0,g=0,b=0;
+      for(let yy=y;yy<bottom;yy++)for(let xx=x,i=(yy*w+x)*4;xx<right;xx++,i+=4){r+=src[i];g+=src[i+1];b+=src[i+2];}
+      r/=count;g/=count;b/=count;
+      const light=(.2126*r+.7152*g+.0722*b)/255,
+        glyph=ramp[Math.round(clamp(s.invert?1-light:light)*(ramp.length-1))];
+      if(!useSource)[r,g,b]=fg;
+      for(let yy=y;yy<bottom;yy++){
+        const row=Math.floor((yy-y)*8/height),bits=glyph[row]||0;
+        for(let xx=x,i=(yy*w+x)*4;xx<right;xx++,i+=4){
+          const col=Math.floor((xx-x)*6/cell),ink=col<5&&(bits&(1<<(4-col)));
+          out[i]=src[i]+((ink?r:bg[0])-src[i])*wet;
+          out[i+1]=src[i+1]+((ink?g:bg[1])-src[i+1])*wet;
+          out[i+2]=src[i+2]+((ink?b:bg[2])-src[i+2])*wet;
+          out[i+3]=src[i+3];
+        }
+      }
+    }
+  }
   const BAYER=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
-  function effect(name,src,out,w,h,s,phase,previous,rgbScratch){
+  function effect(name,src,out,w,h,s,phase,previous,rgbScratch,timeHistory){
     if(name==="bitcrusher"){bitcrusher(src,out,w,h,s);return;}
+    if(name==="colour"){colourFrequency(src,out,w,h,s,phase);return;}
+    if(name==="ascii"){asciiEffect(src,out,w,h,s);return;}
+    if(name==="time"){timeDisplacement(src,out,w,h,s,timeHistory);return;}
     const a=s.amount/100,m=s.mix/100,t=TAU*mod(phase),theta=s.param*Math.PI/180,co=Math.cos(theta),si=Math.sin(theta);
     if(!a||!m){out.set(src);return;}
     if(name==="rgb"){rgbSeparation(src,out,w,h,s,co,si,rgbScratch);return;}
@@ -417,9 +544,9 @@
     constructor(canvas,createCanvas){
       this.canvas=canvas;this.ctx=canvas.getContext("2d",{willReadFrequently:true});
       this.source=createCanvas();this.sourceCtx=this.source.getContext("2d",{willReadFrequently:true});
-      this.uploads=Object.fromEntries(CHANNEL_IDS.map(id=>[id,null]));this.previous=null;this.buffers=null;this.rgbScratch={};
+      this.uploads=Object.fromEntries(CHANNEL_IDS.map(id=>[id,null]));this.previous=null;this.buffers=null;this.rgbScratch={};this.timeHistory=new TimeHistory();
     }
-    reset(){this.previous=null;}
+    reset(){this.previous=null;this.timeHistory.clear();}
     resize(w,h){
       if(this.buffers&&this.canvas.width===w&&this.canvas.height===h)return;
       this.canvas.width=this.source.width=w;this.canvas.height=this.source.height=h;
@@ -446,9 +573,13 @@
       }
       flattenBlack(src);
 
+      if(!s.effects.time.enabled||!s.effects.time.mix){
+        if(this.timeHistory.frames.length)this.timeHistory.clear();
+      }
       for(const name of s.order){
         const cfg=s.effects[name];if(!cfg?.enabled||!cfg.mix)continue;
-        effect(name,src,out,w,h,cfg,phase,this.previous,this.rgbScratch);[src,out]=[out,src];feedback||=name==="feedback";
+        if(name==="time")this.timeHistory.capture(src,phase,s.duration,s.fps,advance);
+        effect(name,src,out,w,h,cfg,phase,this.previous,this.rgbScratch,this.timeHistory);[src,out]=[out,src];feedback||=name==="feedback";
       }
       if(advance){
         if(feedback){this.previous??=new Uint8ClampedArray(src.length);this.previous.set(src);}
@@ -487,5 +618,5 @@
     }
     finish(){if(!this.frames)throw Error("No GIF frames");return new Blob([...this.parts,Uint8Array.of(0x3b)],{type:"image/gif"});}
   }
-  return {defaults,WORDS,FONTS,CHANNEL_IDS,BLEND_MODES,ARP_PATTERNS,arpPlan,visualArp,xyPosition,TARGETS,channelDefaults,activeTargets,repairTargets,addLayer,removeLayer,randomOther,randomColour,contrastRatio,randomContrastPair,get,set,parameters,wave,procedural,paintText,composite,effect,Renderer,GifWriter,clamp,mod,path};
+  return {defaults,WORDS,FONTS,CHANNEL_IDS,BLEND_MODES,ARP_PATTERNS,arpPlan,visualArp,xyPosition,TARGETS,channelDefaults,activeTargets,repairTargets,addLayer,removeLayer,randomOther,randomColour,contrastRatio,randomContrastPair,get,set,parameters,wave,procedural,paintText,composite,effect,Renderer,TimeHistory,MAX_DELAY_SECONDS,GifWriter,clamp,mod,path};
 });

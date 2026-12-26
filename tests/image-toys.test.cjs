@@ -175,15 +175,93 @@ test('bitcrusher quantises individual channels and independently reduces spatial
   cfg.mix=100;cfg.block=1;E.effect('bitcrusher',src,out,w,h,cfg,0);assert.deepEqual(src,out);
 });
 
-test('the five rack panels match the engine order, and RGB feather and crusher are available modulation targets',()=>{
+test('the eight rack panels match the engine order, and effect controls are available modulation targets',()=>{
   const s=E.defaults(),html=fs.readFileSync(require.resolve('../image-toys/index.html'),'utf8');
   assert.deepEqual(Array.from(html.matchAll(/data-effect="([^"]+)"/g),m=>m[1]),s.order);
   assert.equal(s.effects.bitcrusher.enabled,false);
-  for(const [key,target] of [['effects.rgb.feather',[0,5]],['effects.bitcrusher.bits',[1,8]],['effects.bitcrusher.block',[1,32]]]){
+  for(const [key,target] of [['effects.rgb.feather',[0,5]],['effects.bitcrusher.bits',[1,8]],['effects.bitcrusher.block',[1,32]],['effects.colour.frequency',[.25,16]],['effects.colour.saturation',[0,100]],['effects.colour.angle',[0,360]],['effects.time.delay',[0,1000]],['effects.time.decay',[0,100]],['effects.ascii.cell',[6,32]]]){
     assert.deepEqual(E.activeTargets(s)[key].slice(1),target);
     Object.assign(s.xy,{enabled:true,held:true,targetX:key,x:.5});
     assert.equal(E.get(E.parameters(s,.3),key),(target[0]+target[1])/2);
   }
+});
+
+test('colour frequency preserves brightness while repeating and animating a hue palette',()=>{
+  const w=9,h=3,src=pixels(w,h),out=pixels(w,h),repeat=pixels(w,h),a=pixels(w,h);
+  for(let i=0;i<src.length;i+=4)src.set([120,120,120,255],i);
+  const settings={...E.defaults().effects.colour,map:'horizontal',frequency:1,angle:0,cycles:2,saturation:100,mix:100};
+  E.effect('colour',src,out,w,h,settings,0);
+  assert.deepEqual(Array.from(out.slice(0,4)),Array.from(out.slice((w-1)*4,w*4)));
+  assert.notDeepEqual(Array.from(out.slice(0,4)),Array.from(out.slice(4,8)));
+  for(let i=0;i<out.length;i+=4)assert.ok(Math.abs(.2126*out[i]+.7152*out[i+1]+.0722*out[i+2]-120)<.51);
+  E.effect('colour',src,a,w,h,settings,.125);assert.notDeepEqual(out,a);
+  E.effect('colour',src,repeat,w,h,settings,1.125);assert.deepEqual(a,repeat);
+  settings.cycles=0;E.effect('colour',src,a,w,h,settings,.3);assert.deepEqual(out,a);
+  for(const map of ['luminance','vertical','radial']){
+    settings.map=map;E.effect('colour',src,a,w,h,settings,.1);
+    assert.ok(a.every((v,i)=>i%4!==3||v===255));
+  }
+  src.set([0,0,0,255,255,255,255,255,100,180,20,255]);
+  E.effect('colour',src,out,w,h,settings,0);
+  assert.deepEqual(Array.from(out.slice(0,8)),Array.from(src.slice(0,8)));
+  settings.saturation=0;E.effect('colour',src,out,w,h,settings,0);assert.equal(out[8],out[9]);assert.equal(out[9],out[10]);
+  settings.mix=0;E.effect('colour',src,out,w,h,settings,0);assert.deepEqual(out,src);
+});
+
+test('time displacement samples earlier frames across a spatial gradient, with interpolated taps and echo',()=>{
+  const w=5,h=1,src=pixels(w,h),out=pixels(w,h),history=new E.TimeHistory(),duration=2,fps=4;
+  for(let i=0;i<=4;i++){
+    for(let k=0;k<src.length;k+=4)src.set([i*50,i*50,i*50,255],k);
+    history.capture(src,i/(fps*duration),duration,fps,true);
+  }
+  const cfg={...E.defaults().effects.time,map:'horizontal',delay:1000,mix:100,echo:false,decay:100};
+  E.effect('time',src,out,w,h,cfg,0,null,null,history);
+  assert.deepEqual(Array.from({length:w},(_,i)=>out[i*4]),[200,150,100,50,0]);
+  cfg.map='uniform';cfg.delay=375;E.effect('time',src,out,w,h,cfg,0,null,null,history);assert.equal(out[0],125);
+  cfg.delay=1000;cfg.echo=true;E.effect('time',src,out,w,h,cfg,0,null,null,history);assert.equal(out[0],100);
+  cfg.decay=50;E.effect('time',src,out,w,h,cfg,0,null,null,history);assert.equal(out[0],143);
+  cfg.decay=0;E.effect('time',src,out,w,h,cfg,0,null,null,history);assert.deepEqual(out,src);
+  cfg.echo=false;cfg.map='luminance';E.effect('time',src,out,w,h,cfg,0,null,null,history);assert.ok(Math.abs(out[0]-43)<=1);
+  cfg.mix=0;E.effect('time',src,out,w,h,cfg,0,null,null,history);assert.deepEqual(out,src);
+  cfg.mix=100;cfg.delay=0;E.effect('time',src,out,w,h,cfg,0,null,null,history);assert.deepEqual(out,src);
+});
+
+test('time history is bounded, copies source frames, survives loop wrap, and does not advance when paused',()=>{
+  const hist=new E.TimeHistory(),src=Uint8ClampedArray.of(12,34,56,255);
+  hist.capture(src,.9,2,10);src[0]=99;hist.capture(src,.95,2,10);
+  assert.equal(hist.frames[0].data[0],12);
+  hist.capture(src,.05,2,10);assert.ok(Math.abs(hist.time-.3)<1e-9);
+  const before=hist.frames.length,time=hist.time;hist.capture(src,.08,2,10,false);
+  assert.equal(hist.time,time);assert.equal(hist.frames.length,before);
+  for(let i=0;i<400;i++)hist.capture(src,E.mod(.05+(i+1)/20),2,10);
+  assert.ok(hist.frames.length<=14);assert.ok(hist.time-hist.frames[0].time>=1);
+  const larger=new Uint8ClampedArray(4*640*480);
+  for(let i=0;i<90;i++)hist.capture(larger,E.mod(i/60),2,30);
+  assert.ok(hist.frames.reduce((sum,f)=>sum+f.data.byteLength,0)<=48*1024*1024);
+  hist.capture(src,0,4,24);assert.equal(hist.frames.length,1);assert.equal(hist.time,0);
+  hist.clear();assert.equal(hist.frames.length,0);
+});
+
+test('ASCII maps luminance to ordered glyph density, inverts it, and supports custom and source colours',()=>{
+  const w=18,h=8,src=pixels(w,h),out=pixels(w,h),cfg={...E.defaults().effects.ascii,cell:6,mode:'mono',foreground:'#FFFFFF',background:'#000000',mix:100};
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const v=x<6?0:x<12?128:255;src.set([v,v,v,255],(y*w+x)*4);}
+  const density=(data,cell)=>{let n=0;for(let y=0;y<h;y++)for(let x=cell*6;x<(cell+1)*6;x++)n+=data[(y*w+x)*4]===255;return n;};
+  E.effect('ascii',src,out,w,h,cfg,0);
+  const d=[0,1,2].map(i=>density(out,i));assert.equal(d[0],0);assert.ok(d[1]>0&&d[2]>d[1]);
+  cfg.invert=true;E.effect('ascii',src,out,w,h,cfg,0);assert.equal(density(out,0),d[2]);assert.equal(density(out,2),d[0]);assert.ok(density(out,1)>0&&density(out,1)<=d[1]);
+  cfg.invert=false;cfg.foreground='#12ABEF';cfg.background='#123456';
+  for(const characters of ['classic','digits','binary']){
+    cfg.characters=characters;E.effect('ascii',src,out,w,h,cfg,0);
+    assert.deepEqual(Array.from(out.slice(0,4)),[18,52,86,255]);
+    assert.ok(Array.from({length:w*h},(_,i)=>out[i*4+1]).includes(171));
+  }
+  cfg.mode='source';cfg.characters='classic';cfg.background='#000000';
+  for(let i=0;i<src.length;i+=4)src.set([70,220,130,255],i);
+  E.effect('ascii',src,out,w,h,cfg,0);assert.ok(out.some((v,i)=>i%4===1&&v===220));
+  cfg.mix=0;E.effect('ascii',src,out,w,h,cfg,0);assert.deepEqual(out,src);
+  // Partial cells at canvas edges remain valid and are not lost.
+  cfg.mix=100;const tiny=pixels(3,2),small=pixels(3,2);tiny.fill(255);
+  E.effect('ascii',tiny,small,3,2,cfg,0);assert.ok(small.every((v,i)=>i%4!==3||v===255));
 });
 
 test('dual modulation and graph map live parameters without changing base settings',()=>{
@@ -295,6 +373,22 @@ function fakeCanvas(w=1,h=1){
     getImageData:(x,y,w,h)=>({data:pixels(w,h)})};
   return {width:w,height:h,getContext:()=>ctx,ctx};
 }
+test('warmed time displacement loops identically and renderer resets its independent history',()=>{
+  const s=E.defaults(),w=24,h=16,r=new E.Renderer(fakeCanvas(w,h),fakeCanvas);r.resize(w,h);
+  Object.assign(s.effects.time,{enabled:true,delay:1000,echo:true,decay:70,map:'horizontal'});
+  s.duration=2;s.fps=12;
+  const count=s.duration*s.fps,warm=UI.temporalWarmupCount(s);
+  assert.equal(warm,13);
+  for(let i=warm;i>0;i--)r.render(s,E.mod(-i/count));
+  const first=Array.from({length:count},(_,i)=>Uint8ClampedArray.from(r.render(s,i/count).data));
+  for(let i=0;i<count;i++)assert.deepEqual(Uint8ClampedArray.from(r.render(s,i/count).data),first[i]);
+  const length=r.timeHistory.frames.length;r.render(s,.9,false);assert.equal(r.timeHistory.frames.length,length);
+  r.reset();assert.equal(r.timeHistory.frames.length,0);
+  r.render(s,.2);assert.equal(r.timeHistory.frames.length,1);
+  s.effects.time.enabled=false;r.render(s,.3,false);assert.equal(r.timeHistory.frames.length,0);
+  assert.equal(UI.temporalWarmupCount(s),0);
+});
+
 test('feedback keeps previous pixels only while enabled, reset restores a fresh deterministic frame',()=>{
   const s=E.defaults(),r=new E.Renderer(fakeCanvas(24,16),fakeCanvas);r.resize(24,16);
   const first=Uint8ClampedArray.from(r.render(s,.1).data);
