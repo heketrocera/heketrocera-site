@@ -118,3 +118,15 @@ body.image-toys-page { max-width: 100rem; }
   .it-panel-header { flex-wrap:wrap; }
   .it-panel-body { padding:.65rem; }
 }
+
+/* Performance pad: a square XY surface and a distinct live arpeggio cursor. */
+.it-xy-surface { aspect-ratio:1; width:100%; max-width:28rem; margin-inline:auto; }
+.it-xy-surface[data-active="false"] [data-xy-cursor] { opacity:.48; }
+.it-xy-surface[data-active="true"] [data-xy-cursor] { filter:drop-shadow(0 0 1.2px #ffd563); }
+.it-xy-surface[data-latched="true"] { border-color:#d1a94c; box-shadow:0 0 .75rem #be842c44; }
+.it-xy-readout { display:flex; justify-content:space-between; gap:.45rem; flex-wrap:wrap; font:300 .83rem/1.4 "Copperplate Light",Georgia,serif; }
+.it-xy-readout [data-xy-status] { color:var(--it-gold); }
+.it-xy-readout [data-xy-values] { color:var(--it-muted); }
+.it-arp-readout { display:grid; gap:.2rem; align-content:start; color:var(--it-muted); font:300 .83rem/1.4 "Copperplate Light",Georgia,serif; }
+.it-arp-readout output { font-size:1.15rem; }
+.it-arp-readout small { font-size:.73rem; }

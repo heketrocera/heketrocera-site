@@ -777,7 +777,7 @@
                 <option value="step">Steps</option>
               </select>
             </label>
-            <output data-point-count>0 points</output>
+            <output data-point-count hidden>0 points</output>
           </div>
           <div class="it-pair">
             <label>Horizontal<select data-key="xy.targetX" data-targets>
@@ -787,7 +787,7 @@
               </select>
             </label>
           </div>
-          <div class="it-xy-surface" data-xy-surface tabindex="0" role="group" aria-label="XY modulator. Arrow keys move; graph mode Enter adds a point, Backspace removes it.">
+          <div class="it-xy-surface" data-xy-surface tabindex="0" role="group" aria-label="XY modulator. Hold to modulate; Space holds, L toggles latch. Arrow keys move the pad.">
             <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
               <defs>
                 <pattern id="it-grid" width="10" height="10" patternUnits="userSpaceOnUse">
@@ -798,14 +798,102 @@
               <path data-xy-line fill="none" stroke="#ffd563" stroke-width=".7"/>
               <g data-xy-points>
               </g>
-              <circle data-xy-cursor cx="40" cy="50" r="2.1" fill="#fff4c7" stroke="#030302" stroke-width=".6"/>
+              <circle data-xy-anchor cx="40" cy="50" r="3.2" fill="none" stroke="#bfa76a" stroke-width=".6" stroke-dasharray="1.3 1.3" visibility="hidden" pointer-events="none"/>
+              <circle data-xy-cursor cx="40" cy="50" r="2.1" fill="#fff4c7" stroke="#030302" stroke-width=".6" pointer-events="none"/>
             </svg>
           </div>
+          <div class="it-xy-readout">
+            <output data-xy-status role="status">Disabled</output>
+            <output data-xy-values>X 40% · Y 50%</output>
+          </div>
+          <div class="it-transport" data-pad-tools>
+            <button type="button" data-action="xy-latch" aria-pressed="false" disabled>Latch off</button>
+            <button type="button" data-action="xy-release" disabled>Release</button>
+          </div>
           <div class="it-transport" data-graph-tools hidden>
+            <button type="button" data-action="xy-path-play" aria-pressed="false">Play path</button>
             <button type="button" data-action="undo-point">Undo point</button>
             <button type="button" data-action="clear-points">Clear path</button>
           </div>
-          <p class="it-note" data-xy-help>Drag to set two parameters. Graph mode plots a closed path editable during playback.</p>
+          <p class="it-note" data-xy-help>Enable XY, then hold the pad to modulate. Release to return to the base settings.</p>
+          <fieldset class="it-xy-arp">
+            <legend>Visual Arpeggiator</legend>
+            <label class="it-check"><input type="checkbox" data-key="xy.arp.enabled"> Arpeggiate active pad / path</label>
+            <div class="it-pair">
+              <label>Step pattern<select data-key="xy.arp.pattern">
+                  <option value="ladder" selected>Ladder</option>
+                  <option value="triad">Triad</option>
+                  <option value="zigzag">Zigzag</option>
+                  <option value="corners">Four corners</option>
+                  <option value="orbit">Orbit</option>
+                  <option value="scatter">Scatter</option>
+                </select>
+              </label>
+              <label>Axis<select data-key="xy.arp.axis">
+                  <option value="x" selected>Horizontal (X)</option>
+                  <option value="y">Vertical (Y)</option>
+                  <option value="xy">Both axes</option>
+                </select>
+              </label>
+              <label>Direction<select data-key="xy.arp.direction">
+                  <option value="up" selected>Forward</option>
+                  <option value="down">Reverse</option>
+                  <option value="updown">Up / down</option>
+                </select>
+              </label>
+              <label>Cycles per loop<select data-key="xy.arp.cycles">
+                  <option value="1">1</option>
+                  <option value="2" selected>2</option>
+                  <option value="3">3</option>
+                  <option value="4">4</option>
+                  <option value="5">5</option>
+                  <option value="6">6</option>
+                  <option value="7">7</option>
+                  <option value="8">8</option>
+                  <option value="9">9</option>
+                  <option value="10">10</option>
+                  <option value="11">11</option>
+                  <option value="12">12</option>
+                  <option value="13">13</option>
+                  <option value="14">14</option>
+                  <option value="15">15</option>
+                  <option value="16">16</option>
+                </select>
+              </label>
+              <label>Steps per cycle<select data-key="xy.arp.steps">
+                  <option value="0" selected>Auto · full pattern</option>
+                  <option value="1">1</option>
+                  <option value="2">2</option>
+                  <option value="3">3</option>
+                  <option value="4">4</option>
+                  <option value="5">5</option>
+                  <option value="6">6</option>
+                  <option value="7">7</option>
+                  <option value="8">8</option>
+                  <option value="9">9</option>
+                  <option value="10">10</option>
+                  <option value="11">11</option>
+                  <option value="12">12</option>
+                  <option value="13">13</option>
+                  <option value="14">14</option>
+                  <option value="15">15</option>
+                  <option value="16">16</option>
+                </select>
+              </label>
+              <div class="it-arp-readout"><span>Current step</span><output data-xy-step>—</output><small data-xy-arp-info>8 steps / loop</small></div>
+            </div>
+            <div class="it-pair">
+              <label class="it-slider">
+                <span>Range <output data-value="xy.arp.range">40%</output></span>
+                <input type="range" data-key="xy.arp.range" min="0" max="100" step="1" value="40" data-unit="%">
+              </label>
+              <label class="it-slider">
+                <span>Gate <output data-value="xy.arp.gate">80%</output></span>
+                <input type="range" data-key="xy.arp.gate" min="15" max="100" step="1" value="80" data-unit="%">
+              </label>
+            </div>
+            <p class="it-note">Range sets the span around the held point; gate briefly returns to the original position between steps.</p>
+          </fieldset>
         </div>
       </section>
     </div>

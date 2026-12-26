@@ -9,7 +9,7 @@ test('all page controls map to a defined state, and the independent typography w
   const html=fs.readFileSync(require.resolve('../image-toys/index.html'),'utf8'),s=E.defaults();
   for(const match of html.matchAll(/<(?:input|select|textarea)\b[^>]*data-key="([^"]+)"/g))assert.notEqual(E.get(s,match[1]),undefined,match[1]);
   for(const id of ['preview','sources','typography','animator','effects','modulation','xy'])assert.match(html,new RegExp('data-panel="'+id+'"'));
-  for(const action of ['word','font','colour','route-text','add-layer','layer-up','layer-down','remove-layer','png','gif','webm','arrange','free-drag'])assert.match(html,new RegExp('data-action="'+action+'"'));
+  for(const action of ['word','font','colour','route-text','add-layer','layer-up','layer-down','remove-layer','png','gif','webm','arrange','free-drag','xy-latch','xy-release','xy-path-play'])assert.match(html,new RegExp('data-action="'+action+'"'));
   assert.equal(new Set(E.FONTS).size,E.FONTS.length);assert.ok(E.FONTS.length>=100);
   assert.equal(new Set(E.WORDS).size,E.WORDS.length);assert.doesNotMatch(html,/<link[^>]+fonts\.googleapis\.com/);
 });
@@ -111,6 +111,83 @@ test('graph anchors and Bezier handles remain editable with the playhead running
   down(event(.3,.35,true));up(event(.3,.35,true));assert.equal(ws.state.xy.points[0].handle,undefined);
 });
 
+test('XY pad gates modulation on momentary hold and latch without changing base parameters',()=>{
+  const s=E.defaults(),xy=s.xy;xy.enabled=true;xy.x=.25;xy.y=.8;
+  const base=s.a.frequency,distortion=s.a.distortion;
+  assert.equal(E.parameters(s,.2).a.frequency,base);
+  xy.held=true;
+  assert.equal(E.parameters(s,.2).a.frequency,1+23*.25);
+  assert.equal(E.parameters(s,.2).a.distortion,80);
+  xy.held=false;assert.equal(E.parameters(s,.2).a.distortion,distortion);
+  xy.latched=true;assert.equal(E.parameters(s,.2).a.distortion,80);
+  xy.enabled=false;assert.equal(E.parameters(s,.2).a.frequency,base);
+  assert.equal(s.a.frequency,base);
+});
+
+test('visual arpeggio supports step count, direction, range, gate and independent axes',()=>{
+  const a={...E.defaults().xy.arp,cycles:1,gate:100,range:40,axis:'x'},base={x:.5,y:.5};
+  const round=n=>Math.round(n*1000)/1000;
+  const xs=()=>Array.from({length:E.arpPlan(a).length},(_,i)=>round(E.visualArp(base,a,(i+.1)/E.arpPlan(a).length).x));
+  assert.deepEqual(xs(),[.3,.433,.567,.7]);
+  a.direction='down';assert.deepEqual(xs(),[.7,.567,.433,.3]);
+  a.direction='updown';assert.deepEqual(xs(),[.3,.433,.567,.7,.567,.433]);
+  a.steps=9;assert.deepEqual(xs(),[.3,.433,.567,.7,.567,.433,.3,.433,.567]);
+  a.direction='up';a.steps=4;a.gate=50;
+  assert.equal(E.visualArp(base,a,.02).y,.5);
+  assert.equal(E.visualArp(base,a,.2).x,.5);assert.equal(E.visualArp(base,a,.2).gateOpen,false);
+  a.gate=100;a.axis='y';assert.equal(E.visualArp(base,a,.02).x,.5);assert.equal(E.visualArp(base,a,.02).y,.3);
+  a.axis='xy';assert.equal(E.visualArp(base,a,.02).x,.3);
+  a.range=0;assert.equal(E.visualArp(base,a,.02).x,.5);
+});
+
+test('every pattern and direction remains in range and repeats across loop boundaries with a performance origin',()=>{
+  const a={...E.defaults().xy.arp,enabled:true,axis:'xy',cycles:7,range:95,gate:65};
+  for(const pattern of Object.keys(E.ARP_PATTERNS))for(const direction of ['up','down','updown'])for(const steps of [0,1,5,16]){
+    Object.assign(a,{pattern,direction,steps});
+    for(const base of [{x:0,y:1},{x:.5,y:.5},{x:.95,y:.01}])for(const phase of [0,.04,.137,.25,.5,.99]){
+      const first=E.visualArp(base,a,phase,.137),repeat=E.visualArp(base,a,phase+1,.137);
+      assert.deepEqual(first,repeat,pattern+' '+direction+' '+steps);
+      assert.ok(first.x>=0&&first.x<=1&&first.y>=0&&first.y<=1);
+    }
+  }
+});
+
+test('graph arpeggiation follows live edited points and pauses without removing them',()=>{
+  const s=E.defaults(),xy=s.xy;Object.assign(xy,{enabled:true,mode:'graph',points:[{x:.1,y:.1},{x:.9,y:.9}]});
+  Object.assign(xy.arp,{enabled:true,axis:'xy',range:20,gate:100,cycles:2});
+  const first=E.xyPosition(xy,.05);assert.equal(first.active,true);
+  assert.notEqual(first.x,first.baseX);
+  xy.points[0].x=.5;
+  const edited=E.xyPosition(xy,.05);assert.notEqual(edited.x,first.x);
+  xy.graphPlaying=false;assert.equal(E.xyPosition(xy,.05).active,false);assert.equal(E.parameters(s,.05).a.frequency,s.a.frequency);
+  assert.equal(xy.points.length,2);
+  xy.graphPlaying=true;assert.deepEqual(E.xyPosition(xy,.05),edited);
+});
+
+test('pad controller supports momentary drag, double-tap latch, release and keyboard holds',()=>{
+  let now=0;
+  const ws=Object.assign(Object.create(UI.Workspace.prototype),{state:E.defaults(),playing:true,phase:.23,exporting:null,selected:-1,gesture:null,xyLastTap:null,xyKeyHeld:false,
+    env:{performance:{now:()=>now}},coords:e=>({x:e.clientX/100,y:e.clientY/100}),
+    surface:{focus(){},setPointerCapture(){}},drawPath(){},mark(){}});
+  const xy=ws.state.xy;xy.enabled=true;xy.arp.enabled=true;
+  const pointer=(type,x=30,y=60)=>({type,clientX:x,clientY:y,button:0,isPrimary:true,pointerId:1,preventDefault(){},target:{dataset:{}}});
+  const key=(key,repeat=false)=>({key,repeat,preventDefault(){}});
+  ws.pointDown(pointer('pointerdown'));assert.equal(xy.held,true);assert.equal(xy.arp.startPhase,.23);
+  ws.phase=.3;ws.pointMove(pointer('pointermove',65,25));assert.equal(xy.x,.65);assert.equal(xy.arp.startPhase,.23);
+  ws.pointUp(pointer('pointerup',65,25));assert.equal(xy.held,false);assert.equal(xy.latched,false);
+  now=500;ws.pointDown(pointer('pointerdown'));now=550;ws.pointUp(pointer('pointerup'));
+  now=650;ws.phase=.4;ws.pointDown(pointer('pointerdown'));now=700;ws.pointUp(pointer('pointerup'));
+  assert.equal(xy.latched,true);assert.equal(xy.held,false);assert.equal(xy.arp.startPhase,.4);
+  ws.phase=.6;ws.pointDown(pointer('pointerdown'));ws.pointMove(pointer('pointermove',80,20));ws.pointUp(pointer('pointercancel',80,20));
+  assert.equal(xy.latched,true);assert.equal(xy.held,false);assert.equal(xy.arp.startPhase,.4);
+  ws.keyPoint(key('Escape'));assert.equal(xy.latched,false);
+  ws.keyPoint(key(' '));assert.equal(xy.held,true);assert.equal(xy.arp.startPhase,.6);
+  ws.phase=.7;ws.keyPoint(key(' ',true));assert.equal(xy.arp.startPhase,.6);
+  ws.keyPointUp(key(' '));assert.equal(xy.held,false);
+  ws.keyPoint(key('l'));assert.equal(xy.latched,true);ws.releaseXY();assert.equal(xy.latched,true);
+  ws.releaseXY(true);assert.equal(xy.latched,false);
+});
+
 function fakeCanvas(w=1,h=1){
   const ctx={createImageData:(w,h)=>({data:pixels(w,h)}),putImageData(im){this.image=new Uint8ClampedArray(im.data);},
     save(){},restore(){},setTransform(){},clearRect(){},fillRect(){},drawImage(){},translate(){},rotate(){},scale(){},fillText(){},measureText(t){return {width:t.length*5};},
@@ -195,7 +272,7 @@ test('layer stack starts with A above B, adds only four channels, and keeps stab
 
 test('each active layer has independent opacity and oscillator modulation targets',()=>{
   const s=E.defaults();E.addLayer(s);E.addLayer(s);
-  const base=s.c.opacity;s.xy.enabled=true;s.xy.mode='pad';s.xy.targetX='c.opacity';s.xy.targetY='d.frequency';s.xy.x=.25;s.xy.y=1;
+  const base=s.c.opacity;s.xy.enabled=true;s.xy.held=true;s.xy.mode='pad';s.xy.targetX='c.opacity';s.xy.targetY='d.frequency';s.xy.x=.25;s.xy.y=1;
   const mod=E.parameters(s,.3);assert.equal(mod.c.opacity,25);assert.equal(mod.d.frequency,24);assert.equal(s.c.opacity,base);
   s.mod.enabled=true;s.mod.target='b.opacity';s.mod.shapeA='square';s.mod.depth=100;s.mod.mix=0;
   assert.equal(E.parameters(s,.75).b.opacity,50);

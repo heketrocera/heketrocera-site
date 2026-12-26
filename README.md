@@ -76,10 +76,23 @@ step or an uploaded input. Open `/image-toys/` from the homepage or Audio Toys.
   active generator layer without changing that layer's opacity or blend.
 - The four reorderable effects have independent bypass and wet/dry controls.
   Dual waveform modulation can target any active generator's frequency,
-  distortion or opacity, text animation or any effect amount. The XY pad maps two parameters; Graph mode
-  plays a closed path with up to 32 points, editable while running. Alt-drag
-  bends an anchor; dragging a handle adjusts its tangent. Arrow keys, Enter,
-  Delete and Alt+arrows support graph editing.
+  distortion or opacity, text animation or any effect amount. Enable XY
+  modulation and hold/drag the pad to control two parameters temporarily;
+  release to restore their base values. Double-tap, press L, or use Latch
+  to keep the pad active (including in exports). Space holds; Escape or
+  Release stops the pad. Graph mode plays a closed path with up to 32
+  points, editable while running; Pause path stops XY modulation without
+  deleting it. Alt-drag bends an anchor; dragging a handle adjusts its
+  tangent. Arrow keys, Enter, Delete and Alt+arrows support graph editing.
+- The Visual Arpeggiator works with both pad and graph. It steps through
+  ladder, triad, zigzag, four-corner, orbit or scatter patterns around the
+  active XY position. Choose the axis, direction, range, gate, up to 16
+  steps per cycle (or the full pattern), and up to 16 cycles per image
+  loop. Gate returns to the anchor between steps; the dashed marker shows
+  the unarpeggiated position. The step clock follows the image transport
+  so it repeats at the loop boundary in preview, GIF and WebM. Latch the
+  pad for a sustained animation export. Very fast steps may fall between
+  rendered frames.
 - Arrange windows to reorder panels using the grips or arrow buttons.
   Free drag (desktop widths of at least 1024 px) uses the same position and
   resize geometry as Audio Toys. Move by the grip, resize with ↔, or use

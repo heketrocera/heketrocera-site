@@ -93,7 +93,9 @@
         dither:{enabled:false,amount:50,mix:100,param:4},feedback:{enabled:false,amount:65,mix:65,param:6}},
       order:["displacement","rgb","dither","feedback"],
       mod:{enabled:false,target:"a.distortion",shapeA:"sine",shapeB:"triangle",cyclesA:1,cyclesB:2,mix:0,depth:50},
-      xy:{enabled:false,mode:"pad",x:.4,y:.5,targetX:"a.frequency",targetY:"a.distortion",motion:"trace",points:[]},
+      xy:{enabled:false,mode:"pad",x:.4,y:.5,targetX:"a.frequency",targetY:"a.distortion",motion:"trace",points:[],
+        held:false,latched:false,graphPlaying:true,
+        arp:{enabled:false,pattern:"ladder",direction:"up",axis:"x",cycles:2,steps:0,range:40,gate:80,startPhase:0}},
       duration:4,fps:24,resolution:"480x270"
     };
   }
@@ -103,13 +105,45 @@
     const t=mod(phase);
     return shape==="square"?(t<.5?1:-1):shape==="triangle"?1-4*Math.abs(t-.5):shape==="saw"?2*t-1:shape==="flat"?0:Math.sin(t*TAU);
   }
+  // A visual arpeggio is an ordered, normalised XY pattern, not a melody.
+  // Its clock is the same loop phase used by the renderer and offline GIFs.
+  const ARP_PATTERNS={
+    ladder:[[0,0],[1/3,1/3],[2/3,2/3],[1,1]],
+    triad:[[0,0],[.5,.5],[1,1]],
+    zigzag:[[0,.2],[1/3,.95],[2/3,.05],[1,.8]],
+    corners:[[0,0],[1,0],[1,1],[0,1]],
+    orbit:Array.from({length:8},(_,i)=>[.5+.5*Math.cos(i*TAU/8),.5+.5*Math.sin(i*TAU/8)]),
+    scatter:[[.12,.75],[.82,.23],[.36,.92],[.95,.65],[.04,.15],[.64,.45],[.42,.05],[.78,.88]]
+  };
+  function arpPlan(arp){
+    const pattern=ARP_PATTERNS[arp.pattern]||ARP_PATTERNS.ladder,count=pattern.length;
+    const cycle=arp.direction==="updown"?Math.max(1,2*count-2):count;
+    return {pattern,count,cycle,length:arp.steps>0?clamp(Math.round(arp.steps),1,16):cycle,cycles:clamp(Math.round(Number(arp.cycles)||1),1,16)};
+  }
+  function visualArp(base,arp,phase,origin=0){
+    const plan=arpPlan(arp),{pattern,count,cycle,length,cycles}=plan;
+    const raw=mod((phase-origin)*cycles)*length,nearest=Math.round(raw);
+    const position=Math.abs(raw-nearest)<1e-9?nearest%length:raw,index=Math.floor(position);
+    let i=index%cycle;
+    if(arp.direction==="down")i=count-1-i;
+    else if(arp.direction==="updown"&&i>=count)i=2*count-2-i;
+    const gateOpen=position-index<clamp(arp.gate/100,.15,1),range=clamp(arp.range/100),[px,py]=pattern[i];
+    const value=(anchor,p)=>clamp(anchor-range/2,0,1-range)+range*p;
+    const x=gateOpen&&arp.axis!=="y"?value(base.x,px):base.x,y=gateOpen&&arp.axis!=="x"?value(base.y,py):base.y;
+    return {x,y,step:index+1,total:length,gateOpen};
+  }
+  function xyPosition(xy,phase){
+    const graph=xy.mode==="graph",active=!!xy.enabled&&(graph?!!xy.graphPlaying&&xy.points.length>0:!!(xy.held||xy.latched));
+    const base=active&&graph?path.pathPosition(xy.points,phase,xy.motion)||xy:xy;
+    const result={x:base.x,y:base.y,baseX:base.x,baseY:base.y,active,step:0,total:0,gateOpen:false};
+    if(active&&xy.arp.enabled)Object.assign(result,visualArp(base,xy.arp,phase,graph?0:xy.arp.startPhase));
+    return result;
+  }
   function parameters(state,phase){
     const s=JSON.parse(JSON.stringify(state)),xy=s.xy,m=s.mod,targets=activeTargets(s);
-    if(xy.enabled){
-      const p=xy.mode==="graph"?path.pathPosition(xy.points,phase,xy.motion):xy;
-      if(p)for(const [key,v] of [[xy.targetX,p.x],[xy.targetY,p.y]]){
-        const range=targets[key];if(range)set(s,key,range[1]+clamp(v)*(range[2]-range[1]));
-      }
+    const p=xyPosition(xy,phase);
+    if(p.active)for(const [key,v] of [[xy.targetX,p.x],[xy.targetY,p.y]]){
+      const range=targets[key];if(range)set(s,key,range[1]+clamp(v)*(range[2]-range[1]));
     }
     if(m.enabled&&targets[m.target]){
       const [,lo,hi]=targets[m.target],v=wave(m.shapeA,phase*m.cyclesA)*(1-m.mix/100)+wave(m.shapeB,phase*m.cyclesB)*m.mix/100;
@@ -347,5 +381,5 @@
     }
     finish(){if(!this.frames)throw Error("No GIF frames");return new Blob([...this.parts,Uint8Array.of(0x3b)],{type:"image/gif"});}
   }
-  return {defaults,WORDS,FONTS,CHANNEL_IDS,BLEND_MODES,TARGETS,channelDefaults,activeTargets,repairTargets,addLayer,removeLayer,randomOther,randomColour,contrastRatio,randomContrastPair,get,set,parameters,wave,procedural,paintText,composite,effect,Renderer,GifWriter,clamp,mod,path};
+  return {defaults,WORDS,FONTS,CHANNEL_IDS,BLEND_MODES,ARP_PATTERNS,arpPlan,visualArp,xyPosition,TARGETS,channelDefaults,activeTargets,repairTargets,addLayer,removeLayer,randomOther,randomColour,contrastRatio,randomContrastPair,get,set,parameters,wave,procedural,paintText,composite,effect,Renderer,GifWriter,clamp,mod,path};
 });

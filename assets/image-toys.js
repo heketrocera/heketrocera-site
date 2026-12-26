@@ -39,7 +39,7 @@
       this.q=sel=>root.querySelector(sel);this.all=sel=>Array.from(root.querySelectorAll(sel));
       this.canvas=this.q("[data-preview]");this.typeCanvas=this.q("[data-type-preview]");this.animCanvas=this.q("[data-animation-preview]");
       this.renderer=new E.Renderer(this.canvas,()=>this.doc.createElement("canvas"));
-      this.uploads=this.renderer.uploads;this.uploadEpoch=Object.fromEntries(E.CHANNEL_IDS.map(id=>[id,0]));this.fontEpoch=0;this.fontBusy=false;this.fontSheet=null;this.selected=-1;this.gesture=null;
+      this.uploads=this.renderer.uploads;this.uploadEpoch=Object.fromEntries(E.CHANNEL_IDS.map(id=>[id,0]));this.fontEpoch=0;this.fontBusy=false;this.fontSheet=null;this.selected=-1;this.gesture=null;this.xyLastTap=null;this.xyKeyHeld=false;
       this.panels=this.q("[data-panels]");this.initialPanels=Array.from(this.panels.children);this.arranging=false;this.dragPanel=null;this.dragLayer=null;
       this.free=new F.FreeLayout(this.panels,env,()=>this.syncPanelTools());
       this.layerStack=this.q("[data-layer-stack]");this.layerCards=new Map(this.all("[data-layer]").map(card=>[card.dataset.layer,card]));
@@ -69,6 +69,9 @@
       this.surface.addEventListener("pointermove",e=>this.pointMove(e));
       for(const name of ["pointerup","pointercancel","lostpointercapture"])this.surface.addEventListener(name,e=>this.pointUp(e));
       this.surface.addEventListener("keydown",e=>this.keyPoint(e));
+      this.surface.addEventListener("keyup",e=>this.keyPointUp(e));
+      this.surface.addEventListener("blur",()=>{if(this.xyKeyHeld){this.xyKeyHeld=false;if(this.gesture?.type!=="pad")this.state.xy.held=false;this.drawPath();this.mark();}});
+      this.env.addEventListener("blur",()=>this.releaseXY());
       for(const panel of this.initialPanels){
         const title=panel.querySelector(".it-panel-header");
         title.addEventListener("dragstart",e=>{if(!this.arranging||this.free.active||this.exporting){e.preventDefault();return;}this.dragPanel=panel;e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain",panel.dataset.panel);});
@@ -150,12 +153,6 @@
       this.syncLayers();
       this.syncTextBackground();
       this.q("[data-feedback-warning]").hidden=!this.state.effects.feedback.enabled;
-      this.q("[data-graph-tools]").hidden=this.state.xy.mode!=="graph";
-      this.q("[data-point-count]").textContent=this.state.xy.points.length+" point"+(this.state.xy.points.length===1?"":"s");
-      this.q('[data-key="xy.motion"]').disabled=!!this.exporting||this.state.xy.mode!=="graph";
-      this.q("[data-xy-help]").textContent=this.state.xy.mode==="graph"?"Click to plot; drag anchors to move. Alt/Option-drag bends a point; Alt-click removes its curve. Edit during playback.":"Drag to assign horizontal and vertical values. Enable XY modulation to apply them.";
-      this.q('[data-action="undo-point"]').disabled=!!this.exporting||!this.state.xy.points.length;
-      this.q('[data-action="clear-points"]').disabled=!!this.exporting||!this.state.xy.points.length;
       const play=this.q('[data-action="play"]');play.textContent=this.playing?"Pause":"Play";play.setAttribute("aria-pressed",String(this.playing));
       this.q('[data-action="font"]').disabled=!!this.exporting||this.fontBusy;
       this.q('[data-action="webm"]').disabled=!!this.exporting||!this.webmMime;
@@ -191,7 +188,10 @@
       if(key==="text.background")this.state.text.noFill=false;
       if(key==="text.background"||key==="text.noFill")this.syncTextBackground();
       if(key==="resolution"||key==="effects.feedback.enabled")this.renderer.reset();
-      if(key==="xy.mode")this.selected=-1;
+      if(key==="xy.mode"){this.selected=-1;this.releaseXY(true);this.gesture=null;}
+      if(key==="xy.enabled"&&!value)this.releaseXY(true);
+      if(key==="xy.arp.enabled"&&value)this.state.xy.arp.startPhase=this.phase;
+      if(key.startsWith("xy.")||key==="duration"||key==="fps"){this.syncXYControls();this.updateCursor();}
       // Do not detach and reappend the effect controls while a slider is being dragged.
       const out=this.q('[data-value="'+key+'"]');if(out)out.textContent=String(value)+(el.dataset.unit||"");
       if(/^[abcd]\.source$/.test(key)||["xy.mode","effects.feedback.enabled","mod.shapeA","mod.shapeB","mod.cyclesA","mod.cyclesB","mod.mix","mod.depth"].includes(key))this.sync();
@@ -222,9 +222,12 @@
         this.layerCards.get(id).querySelector("[data-layer-grip]").focus();
       }
       else if(action==="play"){this.playing=!this.playing;this.last=this.env.performance.now();this.sync();}
-      else if(action==="restart"){this.phase=0;this.renderer.reset();this.mark();this.render(false);}
+      else if(action==="restart"){this.phase=0;this.state.xy.arp.startPhase=0;this.renderer.reset();this.mark();this.render(false);}
       else if(action==="reset-feedback"){this.renderer.reset();this.mark();this.render(false);}
       else if(action==="effect-up"||action==="effect-down"){this.state.order=moveItem(this.state.order,button.closest("[data-effect]").dataset.effect,action==="effect-up"?-1:1);this.renderer.reset();this.sync();}
+      else if(action==="xy-latch")this.toggleXYLatch();
+      else if(action==="xy-release")this.releaseXY(true);
+      else if(action==="xy-path-play")this.toggleXYPath();
       else if(action==="undo-point"||action==="clear-points"){if(action==="undo-point")this.state.xy.points.pop();else this.state.xy.points=[];this.selected=-1;this.sync();}
       else if(action==="arrange"){this.arranging=!this.arranging;if(!this.arranging)this.finishDrag();this.syncPanelTools();}
       else if(action==="free-drag"){
@@ -300,10 +303,62 @@
       this.state.xy.points.forEach((p,i)=>{const d=Math.hypot((p.x-pos.x)*rect.width,(p.y-pos.y)*rect.height);if(d<best){index=i;best=d;}});
       return index;
     }
+    beginXYHold(){
+      const xy=this.state.xy;if(!xy.enabled||xy.mode!=="pad")return;
+      if(!xy.held&&!xy.latched)xy.arp.startPhase=this.phase;
+      xy.held=true;
+    }
+    releaseXY(includeLatch=false){
+      const xy=this.state.xy;
+      if(this.gesture?.type==="pad"){
+        const id=this.gesture.id;this.gesture=null;
+        if(this.surface.hasPointerCapture?.(id))this.surface.releasePointerCapture(id);
+      }
+      this.xyKeyHeld=false;xy.held=false;this.xyLastTap=null;
+      if(includeLatch)xy.latched=false;
+      this.drawPath();this.mark();
+    }
+    toggleXYLatch(){
+      const xy=this.state.xy;if(this.exporting||!xy.enabled||xy.mode!=="pad")return;
+      if(xy.latched){xy.latched=false;}
+      else {if(!xy.held)xy.arp.startPhase=this.phase;xy.latched=true;}
+      this.xyLastTap=null;this.drawPath();this.mark();
+    }
+    toggleXYPath(){
+      const xy=this.state.xy;
+      if(this.exporting||!xy.enabled||xy.mode!=="graph"||!xy.points.length)return;
+      xy.graphPlaying=!xy.graphPlaying;this.drawPath();this.mark();
+    }
+    syncXYControls(){
+      const xy=this.state.xy,graph=xy.mode==="graph",locked=!!this.exporting,count=xy.points.length,
+        available=xy.enabled&&!locked,hold=xy.held||xy.latched;
+      this.q("[data-graph-tools]").hidden=!graph;
+      this.q("[data-pad-tools]").hidden=graph;
+      const points=this.q("[data-point-count]");points.hidden=!graph;points.textContent=count+" point"+(count===1?"":"s");
+      this.q('[data-key="xy.motion"]').disabled=locked||!graph;
+      const latch=this.q('[data-action="xy-latch"]');latch.disabled=!available||graph;latch.textContent=xy.latched?"Latch on":"Latch off";latch.setAttribute("aria-pressed",String(xy.latched));
+      this.q('[data-action="xy-release"]').disabled=!available||graph||!hold;
+      const play=this.q('[data-action="xy-path-play"]'),running=xy.enabled&&count>0&&xy.graphPlaying;
+      play.disabled=!available||!graph||!count;play.textContent=running?"Pause path":"Play path";play.setAttribute("aria-pressed",String(running));
+      for(const key of ["undo-point","clear-points"])this.q('[data-action="'+key+'"]').disabled=locked||!count;
+      for(const el of this.all('[data-key^="xy.arp."]:not([data-key="xy.arp.enabled"])'))el.disabled=locked||!xy.arp.enabled;
+      const plan=E.arpPlan(xy.arp),steps=plan.length*plan.cycles,seconds=this.state.duration/steps;
+      this.q("[data-xy-arp-info]").textContent=steps+" steps / loop · "+seconds.toFixed(3)+" s / step"+(seconds*this.state.fps<1?" · faster than frame rate":"");
+      if(graph){
+        this.q("[data-xy-help]").textContent="Click to plot; drag anchors to move. Alt/Option-drag bends a point; Alt-click removes its curve. Edit while running. Space plays or pauses the path.";
+        this.surface.setAttribute("aria-label","XY graph. Arrow keys move the selected point; Enter adds one; Alt and arrows bend it; Space toggles path playback.");
+      }else{
+        this.q("[data-xy-help]").textContent="Enable XY, then hold and drag to modulate. Release returns to the base settings. Double-tap or use Latch to keep playing, including during exports. Space holds; L toggles latch.";
+        this.surface.setAttribute("aria-label","XY pad. Hold to modulate; Space holds, L toggles latch, Escape releases. Arrow keys move the pad.");
+      }
+    }
     pointDown(e){
-      if(this.exporting||e.button!==0||e.isPrimary===false)return;
+      if(this.exporting||this.gesture||e.button!==0||e.isPrimary===false)return;
       e.preventDefault();this.surface.focus({preventScroll:true});const pos=this.coords(e),xy=this.state.xy;
-      if(xy.mode==="pad"){xy.x=pos.x;xy.y=pos.y;this.gesture={id:e.pointerId,type:"pad"};}
+      if(xy.mode==="pad"){
+        xy.x=pos.x;xy.y=pos.y;this.beginXYHold();
+        this.gesture={id:e.pointerId,type:"pad",startX:e.clientX,startY:e.clientY,started:this.env.performance.now(),moved:false};
+      }
       else{
         const target=e.target.dataset||{};let index=target.anchor!==undefined?Number(target.anchor):target.handle!==undefined?this.selected:this.nearPoint(pos);
         const isHandle=target.handle!==undefined;
@@ -316,6 +371,10 @@
     pointMove(e){
       const g=this.gesture;if(!g||g.id!==e.pointerId||this.exporting)return;
       const pos=this.coords(e),xy=this.state.xy;xy.x=pos.x;xy.y=pos.y;
+      if(g.type==="pad"){
+        if(Math.hypot(e.clientX-g.startX,e.clientY-g.startY)>12)g.moved=true;
+        this.drawPath();this.mark();return;
+      }
       if(Math.hypot(pos.x-(g.start?.x??pos.x),pos.y-(g.start?.y??pos.y))>.004)g.moved=true;
       const point=xy.points[g.index];
       if(point&&g.type==="move"){point.x=pos.x;point.y=pos.y;}
@@ -324,13 +383,30 @@
     }
     pointUp(e){
       const g=this.gesture;if(!g||g.id!==e.pointerId)return;
+      if(g.type==="pad"){
+        this.gesture=null;const xy=this.state.xy,now=this.env.performance.now(),prior=this.xyLastTap;
+        const tap=e.type==="pointerup"&&!g.moved&&now-g.started<350&&xy.enabled&&!this.exporting;
+        if(tap&&prior&&now-prior.time<400&&Math.hypot(e.clientX-prior.x,e.clientY-prior.y)<28){
+          // Toggle before releasing the hold so a newly latched pattern keeps its clock.
+          this.toggleXYLatch();
+        }else this.xyLastTap=tap?{time:now,x:e.clientX,y:e.clientY}:null;
+        xy.held=this.xyKeyHeld;this.drawPath();this.mark();return;
+      }
       if(e.type==="pointerup"&&g.type==="curve"&&!g.moved&&g.removeOnClick&&this.state.xy.points[g.index])delete this.state.xy.points[g.index].handle;
       this.gesture=null;this.drawPath();this.mark();
     }
     keyPoint(e){
       if(this.exporting)return;
       const xy=this.state.xy,delta=e.shiftKey ? .05 : .01,dir={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,1],ArrowDown:[0,-1]}[e.key],p=xy.points[this.selected];
-      if(dir){
+      if(xy.mode==="pad"&&[" ","Enter"].includes(e.key)){
+        e.preventDefault();if(!e.repeat){this.xyKeyHeld=true;this.beginXYHold();}
+      }else if(xy.mode==="pad"&&e.key.toLowerCase()==="l"){
+        e.preventDefault();if(!e.repeat)this.toggleXYLatch();return;
+      }else if(xy.mode==="pad"&&e.key==="Escape"){
+        e.preventDefault();this.releaseXY(true);return;
+      }else if(xy.mode==="graph"&&e.key===" "){
+        e.preventDefault();if(!e.repeat)this.toggleXYPath();return;
+      }else if(dir){
         e.preventDefault();
         if(xy.mode==="graph"&&p&&e.altKey){p.handle??={x:0,y:0};p.handle.x=E.clamp(p.handle.x+dir[0]*delta,-1,1);p.handle.y=E.clamp(p.handle.y+dir[1]*delta,-1,1);}
         else {xy.x=E.clamp(xy.x+dir[0]*delta);xy.y=E.clamp(xy.y+dir[1]*delta);if(xy.mode==="graph"&&p){p.x=E.clamp(p.x+dir[0]*delta);p.y=E.clamp(p.y+dir[1]*delta);xy.x=p.x;xy.y=p.y;}}
@@ -338,6 +414,12 @@
       else if(xy.mode==="graph"&&["Backspace","Delete"].includes(e.key)){e.preventDefault();if(this.selected>=0)xy.points.splice(this.selected,1);else xy.points.pop();this.selected=-1;}
       else if(e.key==="Escape")this.selected=-1;
       else return;
+      this.drawPath();this.mark();
+    }
+    keyPointUp(e){
+      if(![" ","Enter"].includes(e.key)||!this.xyKeyHeld)return;
+      e.preventDefault();this.xyKeyHeld=false;
+      if(this.gesture?.type!=="pad")this.state.xy.held=false;
       this.drawPath();this.mark();
     }
     svg(tag,attrs){const el=this.doc.createElementNS(SVG,tag);for(const [k,v] of Object.entries(attrs))el.setAttribute(k,String(v));return el;}
@@ -352,14 +434,20 @@
         group.append(this.svg("circle",{cx:h.x*100,cy:(1-h.y)*100,r:1.7,fill:"#c1a86a","data-handle":sign}));
       }
       points.forEach((p,i)=>group.append(this.svg("circle",{cx:p.x*100,cy:(1-p.y)*100,r:i===this.selected?2.1:1.6,fill:i===this.selected?"#ffffff":"#d5a84e",stroke:"#3e2c14","stroke-width":.4,"data-anchor":i})));
-      this.q("[data-point-count]").textContent=xy.points.length+" point"+(xy.points.length===1?"":"s");
-      for(const key of ["undo-point","clear-points"])this.q('[data-action="'+key+'"]').disabled=!!this.exporting||!xy.points.length;
-      this.updateCursor();
+      this.syncXYControls();this.updateCursor();
     }
     updateCursor(){
-      const xy=this.state.xy,p=xy.mode==="graph"?E.path.pathPosition(xy.points,this.phase,xy.motion)||xy:xy,cursor=this.q("[data-xy-cursor]");
+      const xy=this.state.xy,p=E.xyPosition(xy,this.phase),cursor=this.q("[data-xy-cursor]"),anchor=this.q("[data-xy-anchor]");
       cursor.setAttribute("cx",String(p.x*100));cursor.setAttribute("cy",String((1-p.y)*100));
-      cursor.setAttribute("pointer-events","none");
+      anchor.setAttribute("cx",String(p.baseX*100));anchor.setAttribute("cy",String((1-p.baseY)*100));
+      anchor.setAttribute("visibility",p.active&&xy.arp.enabled?"visible":"hidden");
+      this.surface.dataset.active=String(p.active);
+      this.surface.dataset.latched=String(xy.mode==="pad"&&xy.latched);
+      const status=!xy.enabled?"Disabled":xy.mode==="graph"?!xy.points.length?"Plot points":xy.graphPlaying?"Path running":"Path paused":xy.latched?"Latched":xy.held?"Held":"Ready · hold pad";
+      const update=(sel,value)=>{const el=this.q(sel);if(el.textContent!==value)el.textContent=value;};
+      update("[data-xy-status]",status);
+      update("[data-xy-values]","X "+Math.round(p.x*100)+"% · Y "+Math.round(p.y*100)+"%");
+      update("[data-xy-step]",p.step?p.step+" / "+p.total+(p.gateOpen?"":" · rest"):"—");
     }
     render(advance){
       const [w,h]=dimensions(this.state);this.renderer.resize(w,h);
