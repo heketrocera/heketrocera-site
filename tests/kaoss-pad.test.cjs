@@ -85,7 +85,7 @@ test('pad UI enables synth without input permission; tab key-follow is input onl
   const h=harness();
   function el(value=''){return {value,checked:false,disabled:false,textContent:'',dataset:{},attributes:{},style:{setProperty(name,value){this[name]=value;}},events:{},addEventListener(n,f){this.events[n]=f;},setAttribute(n,v){this.attributes[n]=v;},setPointerCapture(){},getBoundingClientRect(){return {left:0,top:0,width:100,height:100};}};}
   const values={'pitch-amount':'0','pitch-decay':'.15','path-beats':'4','path-motion':'trace','env-a-shape':'flat','env-a-rate':'2','env-b-shape':'triangle','env-b-rate':'2','env-mix':'0','fm-wave':'sine','fm-ratio':'2','fm-index':'2','fm-high':'0','fm-low':'100','fm-trim':'6','arp-steps':'0','arp-pattern':'triad','metronome-volume':'40','loop-rate':'1','loop-seek':'0','grid-bpm':'120','grid-bars':'1','grid-division':'16','record-boundary':'grid','crusher-bits':'8','crusher-rate':'4','crusher-mix':'100',mode:'synth','manual-key':'0:major',wave:'sine',filter:'lowpass',effect:'none',resonance:'.7',feedback:'25',wet:'45',volume:'30',attack:'.04',decay:'.18',sustain:'65',release:'.3',octave:'3','arp-bpm':'120','arp-division':'8','arp-direction':'up','arp-octaves':'2','arp-gate':'75','loop-volume':'100'};
-  const fields={};for(const name of ['pitch-amount','pitch-amount-value','pitch-decay','pitch-decay-value','adsr-curve','attack-value','decay-value','sustain-value','release-value','surface-pad','surface-graph','path-plot','path-line','path-close','path-points','path-controls','path-play','path-undo','path-clear','path-beats','path-motion','path-count','path-help','env-a-shape','env-a-rate','env-a-rate-value','env-b-shape','env-b-rate','env-b-rate-value','env-mix','env-mix-value','fm-controls','fm-wave','fm-ratio','fm-ratio-value','fm-index','fm-index-value','fm-high','fm-high-value','fm-low','fm-low-value','fm-trim','fm-trim-value','arp-steps','arp-pattern','metronome','metronome-volume','metronome-volume-value','loop-rate','loop-rate-value','loop-reverse','loop-seek','loop-position-value','loop-restart','loop-fit','loop-tempo-value','record-phase','snap-record','record-boundary','quantise','grid-bpm','grid-bars','grid-duration','grid-division','note-grid','grid-source','grid-position','grid-bar','grid-target','grid-progress','grid-fill','align-overdub','overdub-quantise','crusher-toggle','crusher-bits','crusher-rate','crusher-mix','crusher-bits-value','crusher-rate-value','crusher-mix-value','crusher-status','manual-key','mode','enable','stop','follow','surface','cursor','pitch','key','status','audio','record','record-stop','download','timer','wave','filter','effect','resonance','feedback','wet','volume','attack','decay','sustain','release','octave','consent','arp','arp-bpm','arp-division','arp-direction','arp-octaves','arp-gate','loop-play','loop-stop','loop-fx','loop-volume','loop-only','loop-status','overdub','undo','latch'])fields[name]=el(values[name]);
+  const fields={};for(const name of ['pitch-amount','pitch-amount-value','pitch-decay','pitch-decay-value','adsr-curve','attack-value','decay-value','sustain-value','release-value','surface-pad','surface-graph','path-plot','path-line','path-close','path-points','path-edit-cursor','path-controls','path-play','path-undo','path-clear','path-beats','path-motion','path-count','path-help','env-a-shape','env-a-rate','env-a-rate-value','env-b-shape','env-b-rate','env-b-rate-value','env-mix','env-mix-value','fm-controls','fm-wave','fm-ratio','fm-ratio-value','fm-index','fm-index-value','fm-high','fm-high-value','fm-low','fm-low-value','fm-trim','fm-trim-value','arp-steps','arp-pattern','metronome','metronome-volume','metronome-volume-value','loop-rate','loop-rate-value','loop-reverse','loop-seek','loop-position-value','loop-restart','loop-fit','loop-tempo-value','record-phase','snap-record','record-boundary','quantise','grid-bpm','grid-bars','grid-duration','grid-division','note-grid','grid-source','grid-position','grid-bar','grid-target','grid-progress','grid-fill','align-overdub','overdub-quantise','crusher-toggle','crusher-bits','crusher-rate','crusher-mix','crusher-bits-value','crusher-rate-value','crusher-mix-value','crusher-status','manual-key','mode','enable','stop','follow','surface','cursor','pitch','key','status','audio','record','record-stop','download','timer','wave','filter','effect','resonance','feedback','wet','volume','attack','decay','sustain','release','octave','consent','arp','arp-bpm','arp-division','arp-direction','arp-octaves','arp-gate','loop-play','loop-stop','loop-fx','loop-volume','loop-only','loop-status','overdub','undo','latch'])fields[name]=el(values[name]);
   const svgGroup=fields['path-points'];
   svgGroup.children=[];svgGroup.replaceChildren=()=>{svgGroup.children=[];};svgGroup.append=node=>svgGroup.children.push(node);
   fields.surface.ownerDocument={createElementNS(namespace,tag){assert.equal(namespace,'http://www.w3.org/2000/svg');return {...el(),tag};}};
@@ -103,7 +103,7 @@ test('pad UI enables synth without input permission; tab key-follow is input onl
     connect(){}disconnect(){}
   }
   const env={AudioContext:Context,AudioWorkletNode:Worklet,location:{href:'http://localhost/audio-toys/'},setTimeout,clearTimeout,setInterval,clearInterval,AudioToysAnalysis:require('../assets/audio-toys-analysis.js'),performance:{now:()=>0},requestAnimationFrame:()=>1,cancelAnimationFrame(){},addEventListener(){}};
-  const pad=new Pad(root,input,env,{sink:'',subscribeOutput(){}},{showPad:s=>shown=s,clearPad(){}});
+  const pad=new Pad(root,input,{...env,setInterval(fn,ms){const id=setInterval(fn,ms);id.unref();return id;}},{sink:'',subscribeOutput(){}},{showPad:s=>shown=s,clearPad(){}});
   // Graph can be plotted before the audio context is enabled. Clicks add
   // in sequence; dragging a nearby point edits rather than duplicating it.
   fields['surface-graph'].events.click();
@@ -144,12 +144,42 @@ test('pad UI enables synth without input permission; tab key-follow is input onl
   assert.equal(fields['path-play'].disabled,false);
   fields['path-play'].events.click();
   assert.equal(root.dataset.padPathPlaying,'true');assert.equal(pad.held,true);
-  assert.equal(svgGroup.children.filter(n=>n.attributes.class==='path-handle').length,0);
-  assert.equal(fields['path-undo'].disabled,true);assert.equal(pad.x,.2);
+  assert.equal(svgGroup.children.filter(n=>n.attributes.class==='path-handle').length,2);
+  assert.equal(fields['path-undo'].disabled,false);assert.equal(fields['path-clear'].disabled,false);assert.equal(pad.x,.2);
   pad.context.currentTime=.5;pad.tickPath();
   const curvePoint=require('../assets/kaoss-pad.js').pathPosition(pad.pathPoints,.25);
   assert.ok(Math.abs(pad.x-curvePoint.x)<1e-7);assert.ok(Math.abs(pad.y-curvePoint.y)<1e-7);
   assert.ok(Math.abs(pad.x-.55)>.01,'Trace follows the cubic rather than a straight chord');
+  // Live editing must not seize the moving audio playhead, cancel the note,
+  // restart the timer or reset the cycle phase.
+  const runningTimer=pad.pathTimer,liveVoice=pad.graph.voice,phase=pad.pathPhase;
+  const playhead=[pad.x,pad.y];
+  plot('pointerdown',20,20,true);plot('pointermove',30,50,true);plot('pointerup',30,50,true);
+  assert.ok(Math.abs(anchor.handle.x-.1)<1e-9);
+  assert.deepEqual([pad.x,pad.y],playhead);
+  assert.equal(pad.pathPhase,phase);assert.equal(pad.pathTimer,runningTimer);assert.equal(pad.graph.voice,liveVoice);
+  pad.context.currentTime=.6;pad.tickPath();
+  const editedPoint=require('../assets/kaoss-pad.js').pathPosition(pad.pathPoints,.3);
+  assert.ok(Math.abs(pad.x-editedPoint.x)<1e-7);assert.ok(Math.abs(pad.y-editedPoint.y)<1e-7);
+  const nextPlayhead=[pad.x,pad.y],nextPhase=pad.pathPhase;
+  plot('pointerdown',20,20);plot('pointermove',25,20);plot('pointerup',25,20);
+  assert.equal(anchor.x,.25);assert.deepEqual([pad.x,pad.y],nextPlayhead);
+  plot('pointerdown',25,20);plot('pointermove',20,20);plot('pointerup',20,20);
+  assert.equal(anchor.x,.2);
+  plot('pointerdown',50,90);plot('pointerup',50,90);
+  assert.equal(pad.pathPoints.length,3);assert.equal(pad.pathPhase,nextPhase);
+  assert.equal(fields['path-count'].textContent,'3 points · looping');
+  fields['path-undo'].events.click();assert.equal(pad.pathPoints.length,2);
+  fields.surface.events.keydown({key:'ArrowRight',preventDefault(){}});
+  assert.equal(fields['path-edit-cursor'].attributes.visibility,'visible');
+  assert.deepEqual([pad.x,pad.y],nextPlayhead);
+  fields.surface.events.keydown({key:'Enter',preventDefault(){}});
+  assert.equal(pad.pathPoints.length,3);assert.ok(Math.abs(pad.pathPoints[2].x-.55)<1e-9);
+  fields.surface.events.keydown({key:'Delete',preventDefault(){}});assert.equal(pad.pathPoints.length,2);
+  // Re-select point one so subsequent keyboard curve checks retain their target.
+  plot('pointerdown',20,20);plot('pointerup',20,20);
+  assert.equal(fields['path-edit-cursor'].attributes.visibility,'hidden');
+  assert.equal(pad.pathTimer,runningTimer);assert.equal(pad.pathPhase,nextPhase);assert.equal(pad.graph.voice,liveVoice);
   const tracedVoice=pad.graph.voice;fields['path-motion'].value='step';
   pad.context.currentTime=1.01;pad.tickPath();assert.equal(pad.pathIndex,1);assert.equal(pad.x,.9);
   assert.notEqual(pad.graph.voice,tracedVoice,'Stepped playback retriggers the voice');
@@ -172,7 +202,14 @@ test('pad UI enables synth without input permission; tab key-follow is input onl
   assert.equal(pad.pathPoints[0].handle,undefined);
   fields['path-undo'].events.click();assert.equal(pad.pathPoints.length,1);
   fields.surface.events.keydown({key:'Enter',preventDefault(){}});assert.equal(pad.pathPoints.length,2);
+  fields['path-play'].events.click();
+  assert.equal(pad.pathPlaying,true);
+  fields['path-undo'].events.click();assert.equal(pad.pathPoints.length,1);assert.equal(pad.pathPlaying,true);
+  assert.equal(fields['path-count'].textContent,'1 point · holding');
+  pad.context.currentTime=.75;pad.tickPath();assert.equal(pad.x,pad.pathPoints[0].x);
   fields['path-clear'].events.click();assert.equal(fields['path-count'].textContent,'0 points');
+  assert.equal(pad.pathPlaying,false);assert.equal(pad.pathTimer,null);assert.equal(pad.held,false);
+  pad.context.currentTime=0;pad.updateNoteGrid();
   fields['surface-pad'].events.click();
   assert.equal(acquisitions,0);assert.equal(pad.active,true);assert.equal(root.dataset.padActive,'true');
   assert.equal(shown.analyser,pad.graph.analyser);
@@ -760,6 +797,7 @@ test('pitch envelope schedules a signed cents decay on new oscillator and FM voi
 test('graph path interpolates equal-time segments, loops back to first and holds discrete steps',()=>{
   const {pathPosition}=require('../assets/kaoss-pad.js'),points=[{x:0,y:0},{x:1,y:0},{x:1,y:1},{x:0,y:1}];
   assert.equal(pathPosition([],0),null);
+  assert.deepEqual(pathPosition([{x:.3,y:.6,handle:{x:.2,y:.1}}],.7),{x:.3,y:.6,index:0});
   assert.deepEqual(pathPosition(points,.125),{x:.5,y:0,index:0});
   assert.deepEqual(pathPosition(points,.375),{x:1,y:.5,index:1});
   assert.deepEqual(pathPosition(points,.875),{x:0,y:.5,index:3});

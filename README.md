@@ -30,7 +30,9 @@ Open this folder in VS Code and launch Live Server from the root `index.html`. Y
   paired Bézier handles; drag a visible handle to refine it or Alt-click
   the point to restore a corner. Play the path as a closed continuous trace
   or retriggered steps over 1–32 beats, referenced to the session or active
-  loop tempo. Editing works with audio disabled, and switching modes retains
+  loop tempo. Edit points and curves during playback without interrupting the
+  cycle, or with audio disabled. Clearing the path stops playback; one
+  remaining point holds its position. Switching modes retains
   the plotted points until the page closes.
 - The arpeggiator can repeat a full interval pattern or reset after 1–16 steps.
   Its tempo follows the recording grid when quantisation is enabled.

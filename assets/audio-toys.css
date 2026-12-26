@@ -473,7 +473,7 @@
 
 .kaoss-instrument[data-pad-surface-mode="graph"] .pad-latch-control{display:none}
 .kaoss-instrument[data-pad-surface-mode="graph"] .pad-surface{cursor:crosshair}
-.kaoss-instrument[data-pad-path-playing="true"] .pad-surface{cursor:default}
+.pad-path-plot .path-edit-cursor{fill:none;stroke:#fff0c1;stroke-width:1.35;stroke-dasharray:2 2}
 .kaoss-instrument[data-pad-path-playing="true"] [data-pad-path-play]{border-color:#af7e35;color:#ffdfa1;background:#34200a;text-shadow:0 0 .4rem #ffb32688}
 .pad-path-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.45rem;margin:.5rem 0 .7rem}
 .pad-path-transport{grid-column:1/-1;display:flex;gap:.35rem;flex-wrap:wrap}
