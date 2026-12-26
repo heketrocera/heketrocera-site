@@ -9,6 +9,7 @@
   const SVG="http://www.w3.org/2000/svg",delay=(env,ms=0)=>new Promise(resolve=>env.setTimeout(resolve,ms));
   const dimensions=s=>String(s.resolution).split("x").map(Number);
   const clone=s=>JSON.parse(JSON.stringify(s));
+  const TARGET_FIELDS={"mod.target":"Dual Modulation target","xy.targetX":"XY horizontal target","xy.targetY":"XY vertical target"};
   function shuffleProperty(state,key,rng=Math.random){
     if(key==="word")state.text.word=E.randomOther(E.WORDS,state.text.word,rng);
     if(key==="colour"){
@@ -66,6 +67,9 @@
         });
       }
       root.addEventListener("input",e=>this.onInput(e));root.addEventListener("click",e=>this.onClick(e));
+      this.targetDialog=this.q("[data-target-dialog]");
+      this.targetDialog.addEventListener("close",()=>this.targetPickerClosed());
+      this.targetDialog.addEventListener("click",e=>{if(e.target===this.targetDialog)this.targetDialog.close();});
       for(const input of this.all("[data-upload]"))input.addEventListener("change",()=>this.loadImage(input));
       this.surface=this.q("[data-xy-surface]");
       this.surface.addEventListener("pointerdown",e=>this.pointDown(e));
@@ -93,21 +97,82 @@
     }
     status(message){this.q("[data-status]").textContent=message;}
     mark(text=false){this.dirty=true;this.textDirty||=text;}
+    syncTargetButtons(){
+      const targets=E.activeTargets(this.state);
+      for(const button of this.all("[data-target-picker]")){
+        const key=button.dataset.targetPicker,name=targets[E.get(this.state,key)]?.[0]||"Choose target";
+        button.querySelector("[data-target-label]").textContent=name;
+        button.setAttribute("aria-label",TARGET_FIELDS[key]+": "+name);
+        button.title=name;button.disabled=!!this.exporting;
+      }
+    }
     syncTargets(){
+      // Source types can change without changing layer order. Repair
+      // inapplicable routes and update all three trigger labels every time.
+      E.repairTargets(this.state);this.syncTargetButtons();
       const signature=this.state.layerOrder.join(",");
       if(signature===this.targetSignature)return;
       this.targetSignature=signature;
-      E.repairTargets(this.state);
-      for(const select of this.all("[data-targets]")){
-        select.replaceChildren();
-        for(const [value,[name]] of Object.entries(E.activeTargets(this.state))){
-          const opt=this.doc.createElement("option");opt.value=value;opt.textContent=name;select.append(opt);
-        }
-      }
       const route=this.q("[data-text-route]"),previous=route.value;
       route.replaceChildren();
       for(const id of this.state.layerOrder){const opt=this.doc.createElement("option");opt.value=id;opt.textContent="Channel "+id.toUpperCase();route.append(opt);}
       route.value=this.state.layerOrder.includes(previous)?previous:this.state.layerOrder[0];
+    }
+    openTargetPicker(key,opener){
+      if(this.exporting||!TARGET_FIELDS[key]||this.targetDialog.open)return;
+      this.targetPickerKey=key;this.targetPickerOpener=opener;
+      const selected=E.get(this.state,key),groups=E.targetGroups(this.state);
+      this.targetPickerGroup=groups.find(group=>group.sections.some(section=>section.targets.some(target=>target.key===selected)))?.id||groups[0]?.id;
+      this.renderTargetPicker();this.targetDialog.showModal();
+      this.q("[data-target-groups]").querySelector('[aria-pressed="true"]')?.scrollIntoView?.({block:"nearest"});
+      this.q("[data-target-options]").querySelector('[aria-pressed="true"]')?.focus();
+    }
+    targetPickerClosed(){
+      this.targetPickerKey=null;this.targetPickerGroup=null;
+      const opener=this.targetPickerOpener;this.targetPickerOpener=null;
+      if(opener&&!opener.disabled)opener.focus();
+    }
+    renderTargetPicker(){
+      if(!this.targetPickerKey)return;
+      const groups=E.targetGroups(this.state),selected=E.get(this.state,this.targetPickerKey),active=E.activeTargets(this.state),
+        group=groups.find(g=>g.id===this.targetPickerGroup)||groups[0],create=(tag,className,value)=>{
+          const el=this.doc.createElement(tag);if(className)el.className=className;if(value!==undefined)el.textContent=value;return el;
+        };
+      this.targetPickerGroup=group.id;
+      this.q("[data-target-title]").textContent=TARGET_FIELDS[this.targetPickerKey];
+      this.q("[data-target-current]").textContent="Current: "+(active[selected]?.[0]||"None");
+      const categories=this.q("[data-target-groups]"),options=this.q("[data-target-options]");
+      categories.replaceChildren();options.replaceChildren();
+      let category="";
+      for(const g of groups){
+        if(g.category!==category){category=g.category;categories.append(create("p","it-target-category-label",category));}
+        const button=create("button","it-target-category");button.type="button";button.dataset.action="target-group";button.dataset.group=g.id;
+        button.setAttribute("aria-pressed",String(g.id===group.id));
+        button.append(create("span","",g.label));if(g.detail)button.append(create("small","",g.detail));
+        categories.append(button);
+      }
+      options.append(create("h3","",group.label));
+      for(const section of group.sections){
+        if(group.category==="Channels")options.append(create("p","it-target-section-label",section.label));
+        const grid=create("div","it-target-options-grid");
+        for(const target of section.targets){
+          const button=create("button","it-target-option");button.type="button";button.dataset.action="target-select";button.dataset.target=target.key;
+          const name=active[target.key]?.[0]||target.label;
+          button.setAttribute("aria-label",name);button.setAttribute("aria-pressed",String(target.key===selected));
+          button.append(create("span","",target.label),create("small","",target.min+"–"+target.max+target.unit));grid.append(button);
+        }
+        options.append(grid);
+      }
+    }
+    selectTargetGroup(id){
+      if(!this.targetPickerKey||!E.targetGroups(this.state).some(g=>g.id===id))return;
+      this.targetPickerGroup=id;this.renderTargetPicker();
+      this.q("[data-target-groups]").querySelector('[aria-pressed="true"]')?.focus();
+    }
+    pickTarget(target){
+      const key=this.targetPickerKey;
+      if(this.exporting||!TARGET_FIELDS[key]||!E.activeTargets(this.state)[target])return;
+      E.set(this.state,key,target);this.syncTargetButtons();this.mark();this.targetDialog.close();
     }
     syncLayers(){
       const order=this.state.layerOrder,desired=[...order,...E.CHANNEL_IDS.filter(id=>!order.includes(id))],
@@ -205,7 +270,11 @@
       const action=button.dataset.action;
       if(action==="cancel-export"){if(this.exporting)this.exporting.cancelled=true;return;}
       if(this.exporting)return;
-      if(["word","colour"].includes(action)){shuffleProperty(this.state,action);this.sync();}
+      if(action==="target-open")this.openTargetPicker(button.dataset.targetPicker,button);
+      else if(action==="target-group")this.selectTargetGroup(button.dataset.group);
+      else if(action==="target-select")this.pickTarget(button.dataset.target);
+      else if(action==="target-close")this.targetDialog.close();
+      else if(["word","colour"].includes(action)){shuffleProperty(this.state,action);this.sync();}
       else if(action==="font")this.shuffleFont();
       else if(action==="route-text"){
         const id=this.q("[data-text-route]").value;

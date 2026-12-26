@@ -854,8 +854,8 @@
         <div class="it-panel-body">
           <label class="it-check">
             <input type="checkbox" data-key="mod.enabled"> Enable modulation</label>
-          <label>Target<select data-key="mod.target" data-targets>
-            </select>
+          <label>Target
+            <button type="button" class="it-target-trigger" data-action="target-open" data-target-picker="mod.target" aria-haspopup="dialog" aria-controls="it-target-picker"><span data-target-label>A · Distortion</span><span aria-hidden="true">▾</span></button>
           </label>
           <div class="it-wave-preview">
             <svg viewBox="0 0 300 80" role="img" aria-label="Blended modulation waveform" preserveAspectRatio="none">
@@ -936,11 +936,11 @@
             <output data-point-count hidden>0 points</output>
           </div>
           <div class="it-pair">
-            <label>Horizontal<select data-key="xy.targetX" data-targets>
-              </select>
+            <label>Horizontal
+              <button type="button" class="it-target-trigger" data-action="target-open" data-target-picker="xy.targetX" aria-haspopup="dialog" aria-controls="it-target-picker"><span data-target-label>A · Spatial frequency</span><span aria-hidden="true">▾</span></button>
             </label>
-            <label>Vertical<select data-key="xy.targetY" data-targets>
-              </select>
+            <label>Vertical
+              <button type="button" class="it-target-trigger" data-action="target-open" data-target-picker="xy.targetY" aria-haspopup="dialog" aria-controls="it-target-picker"><span data-target-label>A · Distortion</span><span aria-hidden="true">▾</span></button>
             </label>
           </div>
           <div class="it-xy-surface" data-xy-surface tabindex="0" role="group" aria-label="XY modulator. Hold to modulate; Space holds, L toggles latch. Arrow keys move the pad.">
@@ -1053,6 +1053,19 @@
         </div>
       </section>
     </div>
+    <dialog class="it-target-dialog" id="it-target-picker" data-target-dialog aria-labelledby="it-target-picker-title">
+      <div class="it-target-dialog-head">
+        <div>
+          <h2 id="it-target-picker-title" data-target-title>Choose modulation target</h2>
+          <p class="it-note" data-target-current></p>
+        </div>
+        <button type="button" data-action="target-close" aria-label="Close target picker">×</button>
+      </div>
+      <div class="it-target-picker-grid">
+        <div class="it-target-categories" data-target-groups role="group" aria-label="Target categories"></div>
+        <div class="it-target-options" data-target-options role="group" aria-label="Modulation controls"></div>
+      </div>
+    </dialog>
     <p class="it-note it-privacy">Images and exports are processed locally; no images or entered text are uploaded. Choosing Font requests a Google Fonts stylesheet and typeface. The default local typeface and all other controls work without that connection.</p>
     <noscript>
       <p>Enable JavaScript to use Image Toys.</p>

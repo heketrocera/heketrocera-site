@@ -100,8 +100,16 @@ step or an uploaded input. Open `/image-toys/` from the homepage or Audio Toys.
   half-delay and full-delay images with adjustable decay. Clear history
   also resets the existing recursive feedback. Time delay, echo decay,
   colour frequency/saturation/hue phase are modulation targets.
-  Dual waveform modulation can target any active generator's frequency,
-  distortion or opacity, text animation or any effect amount. Enable XY
+  Dual waveform modulation and both XY axes use a shared pop-out
+  target picker. Choose an active channel, Text Animator or an
+  individual effect to see only that category's parameters. Procedural
+  channels expose spatial frequency, distortion, angle, integer cycles
+  per loop and opacity, plus hue, saturation and lightness for each
+  shadow/highlight swatch. Solid sources expose highlight and opacity;
+  uploaded images expose shadow/background and opacity; typography
+  exposes opacity. Inapplicable routes fall back to a valid control when
+  a channel or its source is changed. Modulation affects only the
+  rendered copy of values and leaves the source controls unchanged. Enable XY
   modulation and hold/drag the pad to control two parameters temporarily;
   release to restore their base values. Double-tap, press L, or use Latch
   to keep the pad active (including in exports). Space holds; Escape or

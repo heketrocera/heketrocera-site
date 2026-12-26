@@ -517,7 +517,10 @@ test('layer cards expose source, blend, opacity and controls for every possible 
 test('layer controls are shown in compositing order, and routing options follow the active channels',()=>{
   const state=E.defaults(),fields={},keys=new Map(),option=()=>({value:'',textContent:''});
   const select={value:'a',children:[],replaceChildren(){this.children=[];},append(o){this.children.push(o);}};
-  const targetSelects=Array.from({length:3},()=>({...select,children:[]}));
+  const targetButtons=['mod.target','xy.targetX','xy.targetY'].map(key=>{
+    const label={textContent:''};
+    return {dataset:{targetPicker:key},label,querySelector:()=>label,setAttribute(){},disabled:false};
+  });
   const stack={children:[],append(card){this.children=this.children.filter(c=>c!==card);this.children.push(card);}};
   const cards=new Map();
   const element=()=>({hidden:false,disabled:false,textContent:'',value:''});
@@ -528,17 +531,103 @@ test('layer controls are shown in compositing order, and routing options follow 
     for(const key of ['frequency','distortion','angle','cycles'])fields['[data-key="'+id+'.'+key+'"]']=element();
   }
   fields['[data-layer-count]']=element();fields['[data-action="add-layer"]']=element();fields['[data-text-route]']=select;
-  const ws={state,layerStack:stack,layerCards:cards,exporting:null,q:s=>fields[s],all:s=>targetSelects,doc:{createElement:option}};
+  const ws=Object.assign(Object.create(UI.Workspace.prototype),{state,layerStack:stack,layerCards:cards,exporting:null,q:s=>fields[s],all:s=>targetButtons,doc:{createElement:option}});
   const sync=()=>{UI.Workspace.prototype.syncTargets.call(ws);UI.Workspace.prototype.syncLayers.call(ws);};
   sync();assert.deepEqual(stack.children.filter(c=>!c.hidden).map(c=>c.dataset.layer),['a','b']);
   assert.equal(fields['[data-layer-position="a"]'].textContent,'Top');assert.equal(cards.get('a').querySelector('[data-action="layer-up"]').disabled,true);
   select.value='b';E.addLayer(state);E.addLayer(state);sync();
   assert.deepEqual(stack.children.map(c=>c.dataset.layer),['d','c','a','b']);assert.equal(fields['[data-action="add-layer"]'].disabled,true);
   assert.equal(select.value,'b');assert.deepEqual(select.children.map(o=>o.value),['d','c','a','b']);
-  assert.ok(targetSelects.every(s=>s.children.some(o=>o.value==='d.opacity')));
+  assert.ok(E.targetGroups(state).some(g=>g.id==='channel-d'));
+  state.mod.target='d.angle';sync();assert.match(targetButtons[0].label.textContent,/D · Angle/);
   state.d.source='text';sync();assert.equal(fields['[data-transparent-wrap="d"]'].hidden,false);
+  assert.equal(state.mod.target,'d.opacity');assert.match(targetButtons[0].label.textContent,/D · Opacity/);
   E.removeLayer(state,'b');sync();assert.equal(select.value,'d');assert.equal(cards.get('b').hidden,true);assert.equal(fields['[data-action="add-layer"]'].disabled,false);
-  assert.ok(targetSelects.every(s=>!s.children.some(o=>o.value==='b.opacity')));
+  assert.ok(!E.targetGroups(state).some(g=>g.id==='channel-b'));
+});
+
+test('target groups expose all active source controls, keep effects organised, and omit inactive sources',()=>{
+  const s=E.defaults(),flatten=g=>g.sections.flatMap(section=>section.targets.map(t=>t.key));
+  let groups=E.targetGroups(s),keys=groups.flatMap(flatten);
+  assert.deepEqual(new Set(keys),new Set(Object.keys(E.activeTargets(s))));
+  assert.equal(new Set(keys).size,keys.length);
+  assert.deepEqual(groups.filter(g=>g.category==='Channels').map(g=>g.id),['channel-a','channel-b']);
+  assert.deepEqual(groups.filter(g=>g.category==='Effects').map(g=>g.id),s.order);
+  const a=groups[0],aKeys=flatten(a);
+  assert.deepEqual(aKeys,['a.frequency','a.distortion','a.angle','a.cycles','a.opacity','a.low.hue','a.low.saturation','a.low.lightness','a.high.hue','a.high.saturation','a.high.lightness']);
+  assert.equal(a.sections.length,3);
+  E.addLayer(s);E.addLayer(s);assert.equal(E.targetGroups(s).filter(g=>g.category==='Channels').length,4);
+  s.a.source='solid';s.b.source='text';s.c.source='image';
+  groups=E.targetGroups(s);
+  const targets=id=>flatten(groups.find(g=>g.id===id));
+  assert.deepEqual(targets('channel-a'),['a.opacity','a.high.hue','a.high.saturation','a.high.lightness']);
+  assert.deepEqual(targets('channel-b'),['b.opacity']);
+  assert.deepEqual(targets('channel-c'),['c.opacity','c.low.hue','c.low.saturation','c.low.lightness']);
+  s.mod.target='a.angle';s.xy.targetX='b.frequency';E.repairTargets(s);
+  assert.equal(s.mod.target,'a.opacity');assert.equal(s.xy.targetX,'b.opacity');
+  E.removeLayer(s,'b');assert.ok(E.activeTargets(s)[s.xy.targetX]);assert.ok(!E.activeTargets(s)['b.opacity']);
+});
+
+test('source angle and integer cycles are driven by XY and waveform without changing the channel base',()=>{
+  const s=E.defaults(),base=JSON.stringify(s.a);
+  Object.assign(s.xy,{enabled:true,held:true,targetX:'a.angle',targetY:'a.cycles',x:.25,y:.58});
+  assert.equal(E.parameters(s,.125).a.angle,90);assert.equal(E.parameters(s,.125).a.cycles,5);
+  Object.assign(s.mod,{enabled:true,target:'a.angle',shapeA:'square',mix:0,depth:50});
+  assert.equal(E.parameters(s,.125).a.angle,180);
+  Object.assign(s.mod,{target:'a.cycles',shapeA:'square',depth:50});
+  assert.equal(E.parameters(s,.125).a.cycles,7);
+  assert.equal(JSON.stringify(s.a),base);
+  assert.deepEqual(E.parameters(s,.125),E.parameters(s,1.125));
+});
+
+test('shadow and highlight HSL modulation combines axes and oscillator while preserving independent base colours',()=>{
+  for(const hex of ['#000000','#FFFFFF','#FF0000','#00FF00','#0000FF','#F4D997','#100D14','#ACA0D0','#E5C118']){
+    assert.equal(E.hslToHex(E.hexToHsl(hex)),hex);
+  }
+  const s=E.defaults();s.a.low='#FF0000';s.a.high='#0000FF';s.b.low='#123456';
+  Object.assign(s.xy,{enabled:true,held:true,targetX:'a.low.hue',targetY:'a.low.saturation',x:1/3,y:1});
+  let p=E.parameters(s,.125);assert.equal(p.a.low,'#00FF00');assert.equal(p.a.high,'#0000FF');
+  Object.assign(s.mod,{enabled:true,target:'a.low.lightness',shapeA:'square',mix:0,depth:50});
+  p=E.parameters(s,.125);assert.equal(p.a.low,'#80FF80');assert.equal(p.b.low,s.b.low);
+  assert.equal(s.a.low,'#FF0000');assert.equal(s.a.high,'#0000FF');
+  s.xy.targetX='a.high.hue';s.xy.x=0;s.xy.targetY='a.high.lightness';s.xy.y=.5;s.mod.enabled=false;
+  assert.equal(E.parameters(s,.125).a.high,'#FF0000');
+  const w=12,h=8,original=pixels(w,h),modulated=pixels(w,h);
+  E.procedural(original,w,h,s.a,.125);E.procedural(modulated,w,h,E.parameters(s,.125).a,.125);
+  assert.notDeepEqual(original,modulated);
+});
+
+test('shared pop-out picker opens at current channel, browses categories, picks independently and restores focus',()=>{
+  let focused=null;
+  function element(tag='div'){
+    return {tagName:tag,dataset:{},attributes:{},children:[],disabled:false,open:false,textContent:'',
+      append(...items){this.children.push(...items);},replaceChildren(){this.children=[];},setAttribute(k,v){this.attributes[k]=String(v);},
+      querySelector(sel){if(sel==='[data-target-label]')return this.label;
+        for(const child of this.children){if(sel==='[aria-pressed="true"]'&&child.attributes['aria-pressed']==='true')return child;
+          const nested=child.querySelector(sel);if(nested)return nested;}return null;},
+      focus(){focused=this;},scrollIntoView(){}};
+  }
+  const state=E.defaults(),fields={},buttons=['mod.target','xy.targetX','xy.targetY'].map(key=>{
+    const btn=element('button');btn.dataset.targetPicker=key;btn.label=element();return btn;
+  });
+  for(const sel of ['[data-target-title]','[data-target-current]','[data-target-groups]','[data-target-options]'])fields[sel]=element();
+  const dialog=element('dialog'),ws=Object.assign(Object.create(UI.Workspace.prototype),{state,exporting:null,doc:{createElement:element},
+    q:sel=>fields[sel],all:sel=>buttons,mark(){this.marked=true;},targetDialog:dialog});
+  dialog.showModal=()=>dialog.open=true;dialog.close=()=>{dialog.open=false;ws.targetPickerClosed();};
+  ws.syncTargetButtons();
+  ws.openTargetPicker('xy.targetX',buttons[1]);assert.equal(dialog.open,true);
+  assert.equal(ws.targetPickerGroup,'channel-a');assert.match(fields['[data-target-title]'].textContent,/horizontal/);
+  assert.equal(focused.dataset.target,'a.frequency');
+  const descendants=el=>el.children.flatMap(child=>[child,...descendants(child)]);
+  const optionIds=()=>descendants(fields['[data-target-options]']).filter(e=>e.dataset.action==='target-select').map(e=>e.dataset.target);
+  ws.selectTargetGroup('channel-b');assert.ok(optionIds().includes('b.high.hue'));assert.ok(optionIds().every(key=>key.startsWith('b.')));
+  ws.pickTarget('b.high.hue');assert.equal(state.xy.targetX,'b.high.hue');assert.equal(state.xy.targetY,'a.distortion');assert.equal(state.mod.target,'a.distortion');
+  assert.equal(dialog.open,false);assert.equal(focused,buttons[1]);assert.match(buttons[1].label.textContent,/B · Highlight hue/);
+  ws.openTargetPicker('mod.target',buttons[0]);ws.selectTargetGroup('time');assert.deepEqual(optionIds(),['effects.time.delay','effects.time.decay']);
+  ws.pickTarget('effects.time.delay');assert.equal(state.mod.target,'effects.time.delay');
+  ws.openTargetPicker('xy.targetY',buttons[2]);ws.selectTargetGroup('channel-a');dialog.close();assert.equal(state.xy.targetY,'a.distortion');
+  ws.exporting={};ws.syncTargetButtons();assert.ok(buttons.every(btn=>btn.disabled));ws.openTargetPicker('mod.target',buttons[0]);assert.equal(dialog.open,false);
+  const html=fs.readFileSync(require.resolve('../image-toys/index.html'),'utf8');assert.equal((html.match(/data-action="target-open"/g)||[]).length,3);assert.match(html,/<dialog[^>]*data-target-dialog/);assert.doesNotMatch(html,/data-targets/);
 });
 
 test('routing typography into a new channel leaves its compositing and other channels unchanged',()=>{

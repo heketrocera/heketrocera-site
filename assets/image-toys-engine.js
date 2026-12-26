@@ -20,11 +20,17 @@
     ["add","Add"],["subtract","Subtract"],["hard-light","Hard light"],["soft-light","Soft light"],
     ["mask","Luminance mask"],["displace","Displace layers below"]
   ];
+  const CHANNEL_CONTROL_DEFS=[
+    ["frequency","Spatial frequency",1,24,""],["distortion","Distortion",0,100,"%"],
+    ["angle","Angle",0,360,"°"],["cycles","Cycles per loop",0,8,""],["opacity","Opacity",0,100,"%"]
+  ];
+  const COLOUR_COMPONENTS=[["hue","Hue",0,360,"°"],["saturation","Saturation",0,100,"%"],["lightness","Lightness",0,100,"%"]];
   const CHANNEL_TARGETS=Object.fromEntries(CHANNEL_IDS.flatMap(id=>[
-    [id+".frequency",[id.toUpperCase()+" · Frequency",1,24]],
-    [id+".distortion",[id.toUpperCase()+" · Distortion",0,100]],
-    [id+".opacity",[id.toUpperCase()+" · Opacity",0,100]]
+    ...CHANNEL_CONTROL_DEFS.map(([key,label,min,max])=>[id+"."+key,[id.toUpperCase()+" · "+label,min,max]]),
+    ...["low","high"].flatMap(colour=>COLOUR_COMPONENTS.map(([key,label,min,max])=>
+      [id+"."+colour+"."+key,[id.toUpperCase()+" · "+(colour==="low"?"Shadow":"Highlight")+" "+label.toLowerCase(),min,max]]))
   ]));
+  const SOURCE_LABELS={interference:"Wave interference",stripes:"Sine stripes",radial:"Radial waves",spiral:"Spiral",grid:"Geometric grid",checker:"Checkerboard",noise:"Fractal noise",grain:"Grain",solid:"Solid colour",text:"Typography",image:"Imported image"};
   const GLOBAL_TARGETS={
     "text.amount":["Text animation amount",0,100],
     "effects.displacement.amount":["Displacement amount",0,100],"effects.rgb.amount":["RGB split amount",0,100],"effects.rgb.feather":["RGB feather",0,5],
@@ -33,14 +39,46 @@
     "effects.colour.frequency":["Colour frequency",.25,16],"effects.colour.saturation":["Colour saturation",0,100],"effects.colour.angle":["Colour phase",0,360],"effects.ascii.cell":["ASCII · Cell size",6,32]
   };
   const TARGETS={...CHANNEL_TARGETS,...GLOBAL_TARGETS};
+  function channelSections(state,id){
+    const source=state[id].source,procedural=!["text","image","solid"].includes(source);
+    const section=(label,defs,prefix)=>({label,targets:defs.map(([key,label,min,max,unit])=>({key:prefix+key,label,min,max,unit}))});
+    const sections=[section("Source controls",CHANNEL_CONTROL_DEFS.filter(([key])=>key==="opacity"||procedural),id+".")];
+    if(procedural||source==="image")sections.push(section(source==="image"?"Shadow / background colour":"Shadow colour",COLOUR_COMPONENTS,id+".low."));
+    if(procedural||source==="solid")sections.push(section("Highlight colour",COLOUR_COMPONENTS,id+".high."));
+    return sections;
+  }
   function activeTargets(state){
-    return {...Object.fromEntries(state.layerOrder.flatMap(id=>["frequency","distortion","opacity"].map(key=>[id+"."+key,CHANNEL_TARGETS[id+"."+key]]))),...GLOBAL_TARGETS};
+    return {...Object.fromEntries(state.layerOrder.flatMap(id=>channelSections(state,id).flatMap(section=>
+      section.targets.map(({key})=>[key,CHANNEL_TARGETS[key]])))),...GLOBAL_TARGETS};
+  }
+  const GLOBAL_GROUPS=[
+    ["text","Text Animator",[["text.amount","Animation amount","%"]]],
+    ["displacement","Displacement",[["effects.displacement.amount","Amount","%"]]],
+    ["rgb","RGB separation",[["effects.rgb.amount","Split amount","%"],["effects.rgb.feather","Feather","%"]]],
+    ["colour","Colour Frequency",[["effects.colour.frequency","Frequency",""],["effects.colour.saturation","Saturation","%"],["effects.colour.angle","Hue phase","°"]]],
+    ["dither","Dithering",[["effects.dither.amount","Amount","%"]]],
+    ["bitcrusher","Bitcrusher",[["effects.bitcrusher.bits","Bit depth"," bits"],["effects.bitcrusher.block","Pixel size"," px"]]],
+    ["ascii","ASCII",[["effects.ascii.cell","Cell size"," px"]]],
+    ["time","Time Displacement",[["effects.time.delay","Delay"," ms"],["effects.time.decay","Echo decay","%"]]],
+    ["feedback","Visual feedback",[["effects.feedback.amount","Amount","%"]]]
+  ];
+  function targetGroups(state){
+    const channels=state.layerOrder.map(id=>({id:"channel-"+id,category:"Channels",label:"Channel "+id.toUpperCase(),detail:SOURCE_LABELS[state[id].source]||"",sections:channelSections(state,id)}));
+    const globals=GLOBAL_GROUPS.map(([id,label,defs])=>({id,category:id==="text"?"Text":"Effects",label,sections:[{label:"Controls",targets:defs.map(([key,label,unit])=>{
+      const [,min,max]=GLOBAL_TARGETS[key];return {key,label,min,max,unit};
+    })}]}));
+    return [...channels,...globals.filter(g=>g.id==="text"),...state.order.map(id=>globals.find(g=>g.id===id)).filter(Boolean)];
   }
   function repairTargets(state){
     const targets=activeTargets(state),top=state.layerOrder[0];
-    if(!targets[state.mod.target])state.mod.target=top+".distortion";
-    if(!targets[state.xy.targetX])state.xy.targetX=top+".frequency";
-    if(!targets[state.xy.targetY])state.xy.targetY=top+".opacity";
+    const fallback=(key,preferred)=>{
+      const id=String(key).split(".")[0];
+      if(state.layerOrder.includes(id)&&targets[id+".opacity"])return id+".opacity";
+      return state.layerOrder.map(id=>id+"."+preferred).find(key=>targets[key])||top+".opacity";
+    };
+    if(!targets[state.mod.target])state.mod.target=fallback(state.mod.target,"distortion");
+    if(!targets[state.xy.targetX])state.xy.targetX=fallback(state.xy.targetX,"frequency");
+    if(!targets[state.xy.targetY])state.xy.targetY=fallback(state.xy.targetY,"opacity");
   }
   function channelDefaults(id){
     const common={visible:true,transparent:false,frequency:8,distortion:34,angle:18,cycles:1,opacity:100,blendMode:"normal",low:"#100D14",high:"#FAE5A4"};
@@ -142,16 +180,50 @@
     if(active&&xy.arp.enabled)Object.assign(result,visualArp(base,xy.arp,phase,graph?0:xy.arp.startPhase));
     return result;
   }
+  // Channel colour components are virtual modulation targets: the base
+  // swatch remains a hex string, and only the rendered copy is changed.
+  // Accumulate both XY axes and the waveform in HSL before quantising.
+  function colourTarget(key){return /^([abcd]\.(?:low|high))\.(hue|saturation|lightness)$/.exec(key);}
+  function readTarget(s,key,swatches){
+    const match=colourTarget(key);if(!match)return get(s,key);
+    const [,path,component]=match;
+    if(!swatches.has(path))swatches.set(path,hexToHsl(get(s,path)));
+    return swatches.get(path)[component];
+  }
+  function writeTarget(s,key,value,swatches){
+    const match=colourTarget(key);
+    if(match){
+      const [,path,component]=match;
+      if(!swatches.has(path))swatches.set(path,hexToHsl(get(s,path)));
+      swatches.get(path)[component]=value;
+    }else set(s,key,/^[abcd]\.cycles$/.test(key)?Math.round(value):value);
+  }
+  function hexToHsl(hex){
+    const [r,g,b]=colour(hex).map(v=>v/255),hi=Math.max(r,g,b),lo=Math.min(r,g,b),d=hi-lo,l=(hi+lo)/2;
+    let h=0,s=0;
+    if(d){
+      s=d/(1-Math.abs(2*l-1));
+      h=hi===r?(g-b)/d:hi===g?2+(b-r)/d:4+(r-g)/d;
+    }
+    return {hue:mod(h*60,360),saturation:s*100,lightness:l*100};
+  }
+  function hslToHex({hue,saturation,lightness}){
+    const h=mod(hue,360)/60,s=clamp(saturation/100),l=clamp(lightness/100),c=(1-Math.abs(2*l-1))*s,
+      x=c*(1-Math.abs(h%2-1)),m=l-c/2;
+    const rgb=h<1?[c,x,0]:h<2?[x,c,0]:h<3?[0,c,x]:h<4?[0,x,c]:h<5?[x,0,c]:[c,0,x];
+    return "#"+rgb.map(v=>Math.round(clamp(v+m)*255).toString(16).padStart(2,"0")).join("").toUpperCase();
+  }
   function parameters(state,phase){
-    const s=JSON.parse(JSON.stringify(state)),xy=s.xy,m=s.mod,targets=activeTargets(s);
+    const s=JSON.parse(JSON.stringify(state)),xy=s.xy,m=s.mod,targets=activeTargets(s),swatches=new Map();
     const p=xyPosition(xy,phase);
     if(p.active)for(const [key,v] of [[xy.targetX,p.x],[xy.targetY,p.y]]){
-      const range=targets[key];if(range)set(s,key,range[1]+clamp(v)*(range[2]-range[1]));
+      const range=targets[key];if(range)writeTarget(s,key,range[1]+clamp(v)*(range[2]-range[1]),swatches);
     }
     if(m.enabled&&targets[m.target]){
       const [,lo,hi]=targets[m.target],v=wave(m.shapeA,phase*m.cyclesA)*(1-m.mix/100)+wave(m.shapeB,phase*m.cyclesB)*m.mix/100;
-      set(s,m.target,clamp(get(s,m.target)+v*(m.depth/100)*(hi-lo)*.5,lo,hi));
+      writeTarget(s,m.target,clamp(readTarget(s,m.target,swatches)+v*(m.depth/100)*(hi-lo)*.5,lo,hi),swatches);
     }
+    for(const [key,value] of swatches)set(s,key,hslToHex(value));
     return s;
   }
   function colour(hex){const n=Number.parseInt(hex.slice(1),16);return [(n>>16)&255,(n>>8)&255,n&255];}
@@ -618,5 +690,5 @@
     }
     finish(){if(!this.frames)throw Error("No GIF frames");return new Blob([...this.parts,Uint8Array.of(0x3b)],{type:"image/gif"});}
   }
-  return {defaults,WORDS,FONTS,CHANNEL_IDS,BLEND_MODES,ARP_PATTERNS,arpPlan,visualArp,xyPosition,TARGETS,channelDefaults,activeTargets,repairTargets,addLayer,removeLayer,randomOther,randomColour,contrastRatio,randomContrastPair,get,set,parameters,wave,procedural,paintText,composite,effect,Renderer,TimeHistory,MAX_DELAY_SECONDS,GifWriter,clamp,mod,path};
+  return {defaults,WORDS,FONTS,CHANNEL_IDS,BLEND_MODES,ARP_PATTERNS,arpPlan,visualArp,xyPosition,TARGETS,channelDefaults,activeTargets,targetGroups,repairTargets,hexToHsl,hslToHex,addLayer,removeLayer,randomOther,randomColour,contrastRatio,randomContrastPair,get,set,parameters,wave,procedural,paintText,composite,effect,Renderer,TimeHistory,MAX_DELAY_SECONDS,GifWriter,clamp,mod,path};
 });
