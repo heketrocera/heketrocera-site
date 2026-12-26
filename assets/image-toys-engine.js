@@ -24,6 +24,27 @@
     const choices=items.filter(v=>v!==current);return choices[Math.min(choices.length-1,Math.floor(rng()*choices.length))]??current;
   };
   const randomColour=(rng=Math.random)=>"#"+Math.floor(clamp(rng(),0,.99999999)*0x1000000).toString(16).padStart(6,"0").toUpperCase();
+  function relativeLuminance(hex){
+    const channels=colour(hex).map(v=>{const c=v/255;return c<=.04045?c/12.92:Math.pow((c+.055)/1.055,2.4);});
+    return .2126*channels[0]+.7152*channels[1]+.0722*channels[2];
+  }
+  function contrastRatio(a,b){
+    const x=relativeLuminance(a),y=relativeLuminance(b);
+    return (Math.max(x,y)+.05)/(Math.min(x,y)+.05);
+  }
+  function randomContrastPair(previousText,previousBackground,rng=Math.random){
+    const oldText=previousText.toUpperCase(),oldBackground=previousBackground.toUpperCase();
+    const valid=(a,b)=>a!==oldText&&b!==oldBackground&&contrastRatio(a,b)>=4.5;
+    // Sample freely in RGB space so both dark-on-light and light-on-dark
+    // combinations are possible. Bound rejection sampling for every RNG.
+    for(let i=0;i<64;i++){
+      const text=randomColour(rng),background=randomColour(rng);
+      if(valid(text,background))return {text,background};
+    }
+    const fallback=[["#F4E2A8","#101B35"],["#252343","#F5CEA1"],["#E2F8E4","#2E1640"],["#1F342D","#F9D3EC"]];
+    const [text,background]=fallback.find(([a,b])=>valid(a,b));
+    return {text,background};
+  }
   function defaults(){
     return {
       a:{source:"interference",frequency:8,distortion:34,angle:18,cycles:1,low:"#100D14",high:"#FAE5A4"},
@@ -244,5 +265,5 @@
     }
     finish(){if(!this.frames)throw Error("No GIF frames");return new Blob([...this.parts,Uint8Array.of(0x3b)],{type:"image/gif"});}
   }
-  return {defaults,WORDS,FONTS,TARGETS,randomOther,randomColour,get,set,parameters,wave,procedural,paintText,composite,effect,Renderer,GifWriter,clamp,mod,path};
+  return {defaults,WORDS,FONTS,TARGETS,randomOther,randomColour,contrastRatio,randomContrastPair,get,set,parameters,wave,procedural,paintText,composite,effect,Renderer,GifWriter,clamp,mod,path};
 });

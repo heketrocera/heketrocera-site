@@ -16,11 +16,37 @@ test('all page controls map to a defined state, and the independent typography w
 
 test('shuffling the word and colour never changes the font or animation; choosing a font never mutates text',()=>{
   const s=E.defaults(),t={...s.text},rng=()=>.5;
-  UI.shuffleProperty(s,'word',rng);assert.notEqual(s.text.word,t.word);assert.equal(s.text.font,t.font);assert.equal(s.text.colour,t.colour);
-  s.text.word='Entered text';UI.shuffleProperty(s,'colour',rng);assert.equal(s.text.word,'Entered text');assert.equal(s.text.font,t.font);assert.notEqual(s.text.colour,t.colour);
+  UI.shuffleProperty(s,'word',rng);assert.notEqual(s.text.word,t.word);assert.equal(s.text.font,t.font);assert.equal(s.text.colour,t.colour);assert.equal(s.text.background,t.background);
+  s.text.word='Entered text';UI.shuffleProperty(s,'colour',rng);assert.equal(s.text.word,'Entered text');assert.equal(s.text.font,t.font);assert.notEqual(s.text.colour,t.colour);assert.notEqual(s.text.background,t.background);
+  assert.ok(E.contrastRatio(s.text.colour,s.text.background)>=4.5);
   const before={...s.text},candidate=UI.shuffleProperty(s,'font',rng);
   assert.ok(E.FONTS.includes(candidate));assert.notEqual(candidate,s.text.font);assert.deepEqual(s.text,before);
   assert.equal(E.randomOther(['a','b'],'a',()=>0),'b');
+});
+
+test('colour shuffling always changes both colours and guarantees high luminance contrast in either direction',()=>{
+  assert.equal(E.contrastRatio('#FFFFFF','#000000'),21);
+  assert.equal(E.contrastRatio('#888888','#888888'),1);
+  let seed=0x5ac742d1;
+  const rng=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+  const s=E.defaults(),original={...s.text};let lightText=0,darkText=0;
+  for(let i=0;i<1000;i++){
+    const prev={...s.text};UI.shuffleProperty(s,'colour',rng);
+    assert.notEqual(s.text.colour,prev.colour);assert.notEqual(s.text.background,prev.background);
+    assert.match(s.text.colour,/^#[0-9A-F]{6}$/);assert.match(s.text.background,/^#[0-9A-F]{6}$/);
+    assert.ok(E.contrastRatio(s.text.colour,s.text.background)>=4.5);
+    // Contrast is symmetric; preserve all other typography and animation fields.
+    assert.equal(E.contrastRatio(s.text.colour,s.text.background),E.contrastRatio(s.text.background,s.text.colour));
+    const contrastBlack=colour=>E.contrastRatio(colour,'#000000');
+    if(contrastBlack(s.text.colour)>contrastBlack(s.text.background))lightText++;else darkText++;
+    assert.deepEqual({...s.text,colour:original.colour,background:original.background},original);
+  }
+  assert.ok(lightText>0&&darkText>0);
+  for(let i=0;i<10;i++){
+    const prev={...s.text};UI.shuffleProperty(s,'colour',()=>.5);
+    assert.notEqual(s.text.colour,prev.colour);assert.notEqual(s.text.background,prev.background);
+    assert.ok(E.contrastRatio(s.text.colour,s.text.background)>=4.5);
+  }
 });
 
 test('Google font requests only update the font after a successful font load',async()=>{

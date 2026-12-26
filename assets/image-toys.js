@@ -10,7 +10,10 @@
   const clone=s=>JSON.parse(JSON.stringify(s));
   function shuffleProperty(state,key,rng=Math.random){
     if(key==="word")state.text.word=E.randomOther(E.WORDS,state.text.word,rng);
-    if(key==="colour"){let c=E.randomColour(rng);if(c.toLowerCase()===state.text.colour.toLowerCase())c=E.randomColour(()=>((rng()+.5)%1));state.text.colour=c;}
+    if(key==="colour"){
+      const pair=E.randomContrastPair(state.text.colour,state.text.background,rng);
+      state.text.colour=pair.text;state.text.background=pair.background;
+    }
     if(key==="font")return E.randomOther(E.FONTS,state.text.font,rng);
     return state.text[key];
   }
