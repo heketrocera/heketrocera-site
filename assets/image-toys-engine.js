@@ -88,7 +88,7 @@
     return {
       ...Object.fromEntries(CHANNEL_IDS.map(id=>[id,channelDefaults(id)])),
       layerOrder:["a","b"],
-      text:{word:"Chrysalis",font:"WF Schelter Antiqua",colour:"#F4D997",background:"#100D14",size:80,mode:"wave",scope:"character",amount:55,cycles:1,offset:18,tracking:0,enabled:true},
+      text:{word:"Chrysalis",font:"WF Schelter Antiqua",colour:"#F4D997",background:"#100D14",noFill:false,size:80,mode:"wave",scope:"character",amount:55,cycles:1,offset:18,tracking:0,enabled:true},
       effects:{displacement:{enabled:false,amount:35,mix:100,param:5},rgb:{enabled:false,amount:35,mix:100,param:0},
         dither:{enabled:false,amount:50,mix:100,param:4},feedback:{enabled:false,amount:65,mix:65,param:6}},
       order:["displacement","rgb","dither","feedback"],
@@ -159,7 +159,7 @@
   function fontString(s,size){return size+'px "'+s.font.replace(/["\\]/g,"")+'", Georgia, serif';}
   function paintText(ctx,w,h,s,phase,animated=true,transparent=false){
     ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,w,h);
-    if(!transparent){ctx.fillStyle=s.background;ctx.fillRect(0,0,w,h);}
+    if(!transparent&&!s.noFill){ctx.fillStyle=s.background;ctx.fillRect(0,0,w,h);}
     const lines=String(s.word).slice(0,160).split(/\n/).slice(0,5),enabled=animated&&s.enabled,scope=animated?s.scope:"line",trackingControl=animated?s.tracking:0;
     let size=Math.min(h*.48,w*.29)*s.size/100;
     ctx.font=fontString(s,size);const longest=Math.max(1,...lines.map(line=>ctx.measureText(line).width));

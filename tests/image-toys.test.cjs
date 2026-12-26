@@ -275,3 +275,34 @@ test('routing typography into a new channel leaves its compositing and other cha
   UI.Workspace.prototype.onClick.call(ws,{target:{closest:()=>({disabled:false,dataset:{action:'route-text'}})}});
   assert.equal(state.c.source,'text');assert.deepEqual({...state.c,source:before.source},before);assert.deepEqual(state.a,oldA);
 });
+
+test('No fill clears the actual background in both static and animated typography, retaining the layer override',()=>{
+  const s=E.defaults().text,c=fakeCanvas(240,100);let clears=0,fills=0,glyphs=0;
+  c.ctx.clearRect=()=>clears++;c.ctx.fillRect=()=>fills++;c.ctx.fillText=()=>glyphs++;
+  E.paintText(c.ctx,240,100,s,0,false);assert.equal(clears,1);assert.equal(fills,1);assert.ok(glyphs);
+  s.noFill=true;
+  for(const animated of [false,true])E.paintText(c.ctx,240,100,s,.25,animated);
+  assert.equal(clears,3);assert.equal(fills,1);
+  s.noFill=false;E.paintText(c.ctx,240,100,s,.25,true,true);assert.equal(clears,4);assert.equal(fills,1);
+  E.paintText(c.ctx,240,100,s,.25,true,false);assert.equal(fills,2);
+});
+
+test('background picker keeps No fill while shuffling and a new colour restores solid fill',()=>{
+  const state=E.defaults(),swatch={dataset:{},style:{}},readout={},check={},root={dataset:{}};
+  const selectors={'[data-background-swatch]':swatch,'[data-background-value]':readout,'[data-key="text.noFill"]':check};
+  const ws={state,root,exporting:null,q:s=>selectors[s],syncTextBackground:UI.Workspace.prototype.syncTextBackground,mark(text){this.textDirty=text;}};
+  const input=(key,type,value,checked=false)=>UI.Workspace.prototype.onInput.call(ws,{target:{dataset:{key},type,value,checked,hasAttribute:()=>false}});
+  ws.syncTextBackground();assert.equal(swatch.style.backgroundColor,state.text.background);
+  const old=state.text.background;
+  input('text.noFill','checkbox','',true);
+  assert.equal(state.text.noFill,true);assert.equal(state.text.background,old);assert.equal(readout.textContent,'No fill');
+  assert.equal(root.dataset.textNoFill,'true');assert.equal(swatch.dataset.noFill,'true');assert.equal(swatch.style.backgroundColor,'');assert.equal(ws.textDirty,true);
+  UI.shuffleProperty(state,'colour',()=>.5);ws.syncTextBackground();
+  assert.equal(state.text.noFill,true);assert.notEqual(state.text.background,old);assert.equal(readout.textContent,'No fill');
+  assert.ok(E.contrastRatio(state.text.colour,state.text.background)>=4.5);
+  input('text.background','color','#224466');
+  assert.equal(state.text.noFill,false);assert.equal(check.checked,false);assert.equal(root.dataset.textNoFill,'false');
+  assert.equal(swatch.style.backgroundColor,'#224466');assert.equal(readout.textContent,'#224466');
+  const html=fs.readFileSync(require.resolve('../image-toys/index.html'),'utf8');
+  assert.match(html,/<details class="it-background-picker">[\s\S]*?data-key="text.background"[\s\S]*?data-key="text.noFill"[\s\S]*?<\/details>/);
+});

@@ -470,8 +470,16 @@
           <div class="it-pair">
             <label class="it-colour">Text colour<input type="color" data-key="text.colour" value="#F4D997">
             </label>
-            <label class="it-colour">Background<input type="color" data-key="text.background" value="#100D14">
-            </label>
+            <div class="it-background-control">
+              <span class="it-background-label" id="text-background-label">Background</span>
+              <details class="it-background-picker">
+                <summary aria-labelledby="text-background-label text-background-value"><span class="it-background-swatch" data-background-swatch data-no-fill="false" style="background-color:#100D14" aria-hidden="true"></span><span id="text-background-value" data-background-value>#100D14</span></summary>
+                <div class="it-background-options">
+                  <label class="it-colour">Colour<input type="color" data-key="text.background" value="#100D14"></label>
+                  <label class="it-check"><input type="checkbox" data-key="text.noFill"> No fill</label>
+                </div>
+              </details>
+            </div>
           </div>
           <div class="it-triple it-text-route">
             <label>Route text to<select data-text-route aria-label="Typography destination channel"><option value="a">Channel A</option><option value="b">Channel B</option></select></label>

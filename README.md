@@ -62,6 +62,10 @@ step or an uploaded input. Open `/image-toys/` from the homepage or Audio Toys.
 - The Typographic Generator changes word, font and the text/background colour
   pair independently. Colour shuffling selects contrasting pairs of at least
   4.5:1 luminance contrast; manual colour pickers remain unrestricted.
+  The typography background picker includes No fill. This removes the actual
+  background pixels in text previews and all text-source layers, preserves
+  No fill when shuffling colours, and restores the fill when a colour is
+  selected or No fill is unchecked.
   Enter your own text; the font remains the same until Font is clicked again.
   The local default uses Schelter Antiqua. Font shuffling chooses from a bundled
   selection of Google Fonts families and loads the actual typeface on demand;

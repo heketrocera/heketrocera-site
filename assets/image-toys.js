@@ -129,6 +129,13 @@
       this.uploadEpoch[id]++;this.uploads[id]=null;
       this.q('[data-upload="'+id+'"]').value="";this.q('[data-upload-name="'+id+'"]').textContent="No file selected";
     }
+    syncTextBackground(){
+      const {background,noFill}=this.state.text,swatch=this.q("[data-background-swatch]");
+      this.root.dataset.textNoFill=String(!!noFill);
+      swatch.dataset.noFill=String(!!noFill);swatch.style.backgroundColor=noFill?"":background;
+      this.q("[data-background-value]").textContent=noFill?"No fill":background.toUpperCase();
+      this.q('[data-key="text.noFill"]').checked=!!noFill;
+    }
     sync(){
       this.syncTargets();
       for(const el of this.all("[data-key]")){
@@ -141,6 +148,7 @@
         }
       }
       this.syncLayers();
+      this.syncTextBackground();
       this.q("[data-feedback-warning]").hidden=!this.state.effects.feedback.enabled;
       this.q("[data-graph-tools]").hidden=this.state.xy.mode!=="graph";
       this.q("[data-point-count]").textContent=this.state.xy.points.length+" point"+(this.state.xy.points.length===1?"":"s");
@@ -180,6 +188,8 @@
       const prev=E.get(this.state,key),value=el.type==="checkbox"?el.checked:typeof prev==="number"?Number(el.value):el.value;
       if(typeof prev==="number"&&!Number.isFinite(value))return;
       E.set(this.state,key,value);
+      if(key==="text.background")this.state.text.noFill=false;
+      if(key==="text.background"||key==="text.noFill")this.syncTextBackground();
       if(key==="resolution"||key==="effects.feedback.enabled")this.renderer.reset();
       if(key==="xy.mode")this.selected=-1;
       // Do not detach and reappend the effect controls while a slider is being dragged.
