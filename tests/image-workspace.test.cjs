@@ -97,3 +97,9 @@ test('Synaesthetic storage uses its own consent category and key and sanitises r
   allow=false;assert.equal(loadSignalLayout(env,ids),null);assert.equal(saveSignalLayout(env,layout,ids),false);
   assert.deepEqual(calls,[['write',SIGNAL_STORAGE],['read',SIGNAL_STORAGE]]);
 });
+
+test('hidden instruments do not distort free layout dimensions',()=>{
+  const {grid,c,free}=harness();c.hidden=true;free.setPreferred(true);
+  assert.equal(free.positions[c.dataset.panel],undefined);
+  const before=grid.style.height;c.offsetHeight=9000;free.updateHeight();assert.equal(grid.style.height,before);
+});

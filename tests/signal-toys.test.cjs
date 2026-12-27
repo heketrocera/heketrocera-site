@@ -409,3 +409,37 @@ test('recording timer advances, stops automatically for linked and ping-pong, an
   choose('recordMode','continuous');h.action('play').click();h.action('record').click();h.advance(1250);h.action('stop-record').click();assert.equal(h.q('[data-record-time]').textContent,'0:01.2');assert.equal(h.action('play').textContent,'Pause');
   h.advance(800);assert.equal(h.q('[data-record-time]').textContent,'0:01.2');
 });
+
+test('Remember layout toolbar opts in independently, saves every arrangement and reflects cookie withdrawal',()=>{
+  const h=harness(),button=h.action('remember-layout'),order=()=>h.q('[data-panels]').children.map(p=>p.dataset.panel);
+  assert.equal(button.getAttribute('aria-pressed'),'false');assert.ok(!h.values.has(W.SIGNAL_STORAGE));
+  h.consent.set({workspace:true,imageWorkspace:true,youtube:true,googleFonts:false,adobe:false});
+  h.action('arrange').click();
+  h.q('[data-panel="routing"]').querySelector('[data-move-order="-1"]').click();
+  h.action('free').click();h.freeLayout.positions.preview={x:.17,y:160,w:.6,z:3};
+  h.freeLayout.onPersist();assert.ok(!h.values.has(W.SIGNAL_STORAGE));
+  button.click();
+  assert.equal(button.getAttribute('aria-pressed'),'true');
+  for(const key of ['workspace','imageWorkspace','youtube'])assert.equal(h.consent.allows(key),true);
+  for(const key of ['adobe','googleFonts'])assert.equal(h.consent.allows(key),false);
+  assert.equal(h.consent.allows('signalWorkspace'),true);
+  const initial=JSON.parse(h.values.get(W.SIGNAL_STORAGE));assert.deepEqual(initial.order,order());assert.equal(initial.positions.preview.y,160);
+  h.freeLayout.positions.preview={x:.19,y:270,w:.7,z:4};h.freeLayout.onPersist();
+  const restored=harness(h.values),restoredButton=restored.action('remember-layout');
+  assert.equal(restoredButton.getAttribute('aria-pressed'),'true');assert.equal(restored.freeLayout.preferred,true);
+  assert.deepEqual(restored.freeLayout.positions.preview,{x:.19,y:270,w:.7,z:4});
+  restoredButton.click();
+  assert.equal(restoredButton.getAttribute('aria-pressed'),'false');assert.ok(!h.values.has(W.SIGNAL_STORAGE));
+  assert.equal(restored.freeLayout.positions.preview.y,270);assert.equal(restored.consent.allows('workspace'),true);
+  restored.consent.set({...restored.consent.get(),signalWorkspace:true});
+  assert.equal(restoredButton.getAttribute('aria-pressed'),'true');assert.ok(h.values.has(W.SIGNAL_STORAGE));
+});
+test('an opt-in in another tab does not overwrite its saved Synaesthetic layout on a consent notification',()=>{
+  const h=harness(),other=harness(h.values);
+  other.action('free').click();other.freeLayout.positions.preview={x:.2,y:420,w:.5,z:4};other.action('remember-layout').click();
+  const saved=h.values.get(W.SIGNAL_STORAGE);assert.ok(saved);
+  for(const key of C.CATEGORIES.filter(k=>k!=='signalWorkspace'))assert.equal(other.consent.allows(key),false);
+  h.consent.refresh(true);
+  assert.equal(h.action('remember-layout').getAttribute('aria-pressed'),'true');
+  assert.equal(h.values.get(W.SIGNAL_STORAGE),saved);
+});

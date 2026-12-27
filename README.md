@@ -12,7 +12,9 @@ Open this folder in VS Code and launch Live Server from the root `index.html`. Y
 - `/heketroceran-songs/` and `/musical-tele-visions/` give the former homepage sections their own pages.
 - `/kafkatron/` is the intro. Its eleven scenes are direct subfolders and follow the existing adventure branches. Exhibition material belongs at `/kafkatron/about/`.
 - `/leahs-cv/`, `/zines/` and `/ccsources/` keep their current paths. Acoustic Cabinet uses `/acoustic-cabinet/`.
-- `/optical-cabinet/` is the new visual synthesis and animation workstation.
+- `/optical-cabinet/` is the visual synthesis and animation workstation.
+- `/synaesthetic-cabinet/` combines visual and acoustic synthesis.
+- `/compression-cabinet/` is the media encoding and colour laboratory.
 
 ## Acoustic Cabinet · Stridulator
 
@@ -246,7 +248,7 @@ redirects or server configuration are installed by this change.
 A shared floating phosphermoth notice appears until a visitor makes a
 choice. Essential consent storage lasts up to 90 days. YouTube embeds,
 Adobe InDesign embeds, saving the Acoustic Cabinet arrangement, saving the Optical
-Cabinet arrangement, saving the Synaesthetic Cabinet arrangement, and Google Fonts requests are separate optional choices
+Cabinet arrangement, saving the Synaesthetic Cabinet arrangement, saving the Compression Cabinet arrangement, and Google Fonts requests are separate optional choices
 and remain off until accepted. Older choices preserve their original expiry;
 new categories default to off. Revoking a layout preference removes that
 layout’s storage. Revoking Google Fonts restores the local typeface. Declining does not block
@@ -329,9 +331,11 @@ are required.
 - Save/Open JSON stores the generator parameters, modulation routes and
   editable graph, not uploaded images, generated media or playback state.
   Opening a project stops audio and motion; reselect any imported image.
-  Layouts use the existing arrange/free-drag geometry and stay in the session
-  unless the optional Synaesthetic Cabinet layout preference is allowed.
-  Withdrawing consent removes only the saved arrangement.
+  Layouts use the existing arrange/free-drag geometry. Enable Remember layout
+  in the Cabinet toolbar (or Cookie preferences) to automatically save and
+  restore the panel order, free/docked mode, positions and sizes in the same
+  browser; narrower screens still fall back to a docked grid. Turning it off
+  removes only the saved arrangement, not the current workspace.
 
 Run the combined regression suite with `node --test tests/*.test.cjs`.
 
@@ -369,3 +373,45 @@ redirect pages, with a no-JavaScript fallback link and meta refresh. The
 navigation, canonical/social metadata and sitemap use the new paths.
 Internal module names, existing storage keys and versioned JSON formats
 are retained for compatibility.
+
+## Compression Cabinet
+
+The fourth Cabinet is a browser-local compression and colour laboratory at
+`/compression-cabinet/`. Begin with procedural colour bars, gradients, chroma
+resolution patterns, zone plates, noise, transparency ramps or test tones, or
+inspect an uploaded image, audio file, video or Cabinet project. File signatures
+identify media before decoding; ambiguous WebM/MP4 track types are resolved by
+the browser. Project files restore validated settings, with Optical/Synaesthetic
+procedural renderers and an approximate offline Acoustic/Synaesthetic synth
+render. Recorded samples, external fonts, and audio-reactive measurements are
+not embedded; uploaded image layers may be reattached.
+
+- The colour lab demonstrates full/limited-range BT.601, BT.709 and BT.2020
+  non-constant-luminance YCbCr matrices, an analogue PAL YUV model, reversible
+  YCoCg (as used by FLIF), RGB and greyscale. Decode matrix/range deliberately
+  may differ from encoding; view components, sample individual pixels, and
+  compare scopes, output and absolute error. Chroma sampling and quantisation
+  are raster preprocessing, not direct control of the browser's internal
+  JPEG/WebP codec.
+- Chain real JPEG, PNG, WebP (browser capability dependent), QOI, binary
+  Netpbm and RLE TGA round-trips, repeatedly from the original, cumulatively,
+  or with feedback. Creative DCT, wavelet, progressive reconstruction,
+  bitplane, dithering, row displacement and packet-loss experiments are models
+  rather than implementations of the named codecs. Encoded-byte mutation is
+  separate; invalid streams are downloadable with an explicit clean-preview
+  fallback. FLIF/BPG files are identified but not decoded; JPEG XL and JPEG
+  2000 input require native browser support. No FLIF encoder is bundled.
+- Combine two modulation envelopes or plot an editable, curved or stepped
+  time graph. Target generation counts, quality, chroma/luma controls,
+  artefacts, byte mutation or effective audio bit depth. Export still images,
+  GIF, APNG, animated WebP, PNG sequence ZIP or supported native WebM/MP4
+  recordings; linked and ping-pong render finite loops, continuous records
+  a silent processed canvas. Native video transparency and precise timing
+  are not guaranteed. Audio supports resampling, channel conversion, bit
+  depth and PCM WAV, with optional native Opus/AAC containers and requested
+  bitrate. Video audio is not carried into the visual exports.
+- Resource caps keep experiments bounded (64 MiB source, working dimensions,
+  30 seconds of audio, frame/generation budgets and a two-minute live capture).
+  Browser output format support is checked before recording. Recipe JSON stores
+  settings, not source media. Position/size/order of instruments can be saved
+  only with the independent Compression Cabinet layout preference.

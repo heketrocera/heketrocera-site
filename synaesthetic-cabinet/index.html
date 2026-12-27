@@ -48,6 +48,7 @@
         <li><a href="../acoustic-cabinet/">Acoustic Cabinet</a></li>
         <li><a href="../optical-cabinet/">Optical Cabinet</a></li>
         <li><a href="./" aria-current="page">Synaesthetic Cabinet</a></li>
+        <li><a href="../compression-cabinet/">Compression Cabinet</a></li>
         <li><a href="../zines/">Zines</a></li>
         <li><a href="../ccsources/">Media Resources</a></li>
       </ul>
@@ -63,12 +64,14 @@
         <button type="button" data-action="free" aria-pressed="false">Free drag</button>
         <button type="button" data-action="arrange" aria-pressed="false">Arrange windows</button>
         <button type="button" data-action="reset-layout">Reset layout</button>
+        <button type="button" data-action="remember-layout" aria-pressed="false" title="Save the window arrangement in this browser">Remember layout</button>
         <button type="button" data-action="save">Save JSON</button>
         <button type="button" data-action="open">Open JSON</button>
         <input type="file" data-project-file accept=".json,application/json" hidden>
       </div>
     </div>
     <p class="it-flash-warning" id="st-warning"><strong>Photosensitivity warning:</strong> The Synaesthetic Cabinet can produce flashing, flickering and high-contrast imagery and sudden sounds. Playback starts paused and sound disabled. Take care when playing or sharing outputs.</p>
+    <p class="it-status st-project-status" data-layout-status role="status"></p>
     <p class="it-status st-project-status" data-project-status role="status"></p>
     <div class="it-grid st-grid" data-panels data-layout-mode="docked">
       <section class="it-panel st-preview" data-panel="preview" aria-labelledby="st-preview-title">
@@ -249,7 +252,7 @@
         </div>
       </section>
     </div>
-    <p class="it-note it-privacy">Processing is local. JSON projects contain settings, graph points and routing, not uploaded images or recordings. Window arrangements stay in this session unless you allow saving the Synaesthetic Cabinet layout in Cookie preferences. Sound and motion remain off after opening a project.</p>
+    <p class="it-note it-privacy">Processing is local. JSON projects contain settings, graph points and routing, not uploaded images or recordings. Enable Remember layout to restore your window arrangement on subsequent visits. You can also manage this optional setting in Cookie preferences. Sound and motion remain off after opening a project.</p>
     <noscript><p>Enable JavaScript to use the Synaesthetic Cabinet.</p></noscript>
   </main>
   <footer class="site-footer">

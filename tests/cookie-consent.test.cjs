@@ -1,7 +1,7 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path');
-const {KEY,TTL,VERSION,CATEGORIES,WORKSPACE_KEYS,IMAGE_WORKSPACE_KEY,SIGNAL_WORKSPACE_KEY,all,createConsent,applyMedia}=require('../assets/cookie-consent.js');
+const {KEY,TTL,VERSION,CATEGORIES,WORKSPACE_KEYS,IMAGE_WORKSPACE_KEY,SIGNAL_WORKSPACE_KEY,COMPRESSION_WORKSPACE_KEY,all,createConsent,applyMedia}=require('../assets/cookie-consent.js');
 
 function storageHarness(){
   const values=new Map(),read=[],written=[],removed=[];
@@ -19,7 +19,7 @@ test('no decision is fail-closed: only essential choice is inspected or saved',(
   assert.deepEqual(h.read,[KEY]);assert.deepEqual(h.written,[]);
   consent.set(all(false));
   assert.deepEqual(h.written,[KEY]);
-  assert.deepEqual(h.removed,[...WORKSPACE_KEYS,IMAGE_WORKSPACE_KEY,SIGNAL_WORKSPACE_KEY]);
+  assert.deepEqual(h.removed,[...WORKSPACE_KEYS,IMAGE_WORKSPACE_KEY,SIGNAL_WORKSPACE_KEY,COMPRESSION_WORKSPACE_KEY]);
   const next=createConsent(h.storage,()=>2000);
   assert.equal(next.get().expiresAt,1000+TTL);
   assert.equal(next.allows('youtube'),false);
@@ -158,4 +158,15 @@ test('every public page loads the consent controller and offers privacy/preferen
       assert.ok(html.includes('data-cookie-script="../assets/television.js" data-cookie-category="youtube"'));
     }
   }
+});
+
+test('version-three decisions retain earlier layout permissions; Compression layout requires separate consent',()=>{
+  const h=storageHarness(),expiresAt=1500+TTL;
+  h.values.set(KEY,JSON.stringify({version:3,expiresAt,youtube:true,adobe:false,workspace:true,imageWorkspace:true,googleFonts:true,signalWorkspace:true}));
+  h.values.set(SIGNAL_WORKSPACE_KEY,'signal');h.values.set(COMPRESSION_WORKSPACE_KEY,'orphan');
+  const c=createConsent(h.storage,()=>2000);
+  assert.equal(c.get().version,VERSION);assert.equal(c.get().expiresAt,expiresAt);
+  assert.equal(c.allows('signalWorkspace'),true);assert.equal(c.allows('compressionWorkspace'),false);assert.ok(!h.values.has(COMPRESSION_WORKSPACE_KEY));
+  c.set({...c.get(),compressionWorkspace:true});h.values.set(COMPRESSION_WORKSPACE_KEY,'saved');assert.equal(createConsent(h.storage,()=>2100).allows('compressionWorkspace'),true);
+  c.set({...c.get(),compressionWorkspace:false});assert.equal(h.values.get(SIGNAL_WORKSPACE_KEY),'signal');assert.ok(!h.values.has(COMPRESSION_WORKSPACE_KEY));
 });

@@ -316,9 +316,27 @@
   makeControls();drawRoutes();updateControls();drawPath();
   const grid=q("[data-panels]"),initialOrder=Array.from(grid.children);
   function reflectLayout(){if(!layout)return;const free=layout.active;action("free").setAttribute("aria-pressed",layout.preferred);action("arrange").setAttribute("aria-pressed",arranging);grid.dataset.arranging=String(arranging);for(const panel of grid.children){panel.querySelector(".it-panel-tools").hidden=!arranging;panel.querySelector("[data-free-move]").hidden=!free;panel.querySelector("[data-free-resize]").hidden=!free;for(const b of panel.querySelectorAll("[data-move-order]"))b.hidden=free;}}
-  const panelIds=initialOrder.map(p=>p.dataset.panel);
+  const panelIds=initialOrder.map(p=>p.dataset.panel),consent=env.HeketroceraCookies;
+  const rememberButton=action("remember-layout"),layoutStatus=q("[data-layout-status]");
+  function reflectRememberLayout(message){
+    const enabled=consent?.allows("signalWorkspace")===true;
+    rememberButton.disabled=typeof consent?.set!=="function";
+    rememberButton.setAttribute("aria-pressed",String(enabled));
+    const text=message??(enabled?"Layout remembered in this browser.":"Layout is kept for this visit only.");
+    if(layoutStatus.textContent!==text)layoutStatus.textContent=text;
+  }
   function saveLayout(){
-    return env.ImageToysWorkspace.saveSignalLayout(env,{order:Array.from(grid.children,p=>p.dataset.panel),preferred:layout.preferred,positions:layout.positions},panelIds);
+    const saved=env.ImageToysWorkspace.saveSignalLayout(env,{order:Array.from(grid.children,p=>p.dataset.panel),preferred:layout.preferred,positions:layout.positions},panelIds);
+    if(consent?.allows("signalWorkspace"))reflectRememberLayout(saved?"Layout saved in this browser.":"Browser storage unavailable; this layout may not survive a reload.");
+    return saved;
+  }
+  function toggleRememberLayout(){
+    if(!consent?.set)return;
+    const remember=rememberButton.getAttribute("aria-pressed")!=="true";
+    consent.refresh?.(true);
+    // This is a narrowly scoped opt-in; never turn on other optional features.
+    consent.set({...consent.get(),signalWorkspace:remember});
+    if(remember)saveLayout();
   }
   let layout=new env.ImageToysWorkspace.FreeLayout(grid,env,()=>reflectLayout(),saveLayout);
   const savedLayout=env.ImageToysWorkspace.loadSignalLayout(env,panelIds);
@@ -327,8 +345,15 @@
     for(const id of savedLayout.order)grid.append(panels.get(id));
     layout.restore(savedLayout);
   }
-  env.HeketroceraCookies?.subscribe((choice,previous)=>{
-    if(choice?.signalWorkspace&&!previous?.signalWorkspace)saveLayout();
+  reflectRememberLayout();
+  if(consent?.allows("signalWorkspace")&&!savedLayout)saveLayout();
+  consent?.subscribe((choice,previous)=>{
+    reflectRememberLayout();
+    if(choice?.signalWorkspace&&!previous?.signalWorkspace){
+      // A different tab may have opted in and saved its layout already.
+      // Do not replace that layout with this tab's stale arrangement.
+      if(!env.ImageToysWorkspace.loadSignalLayout(env,panelIds))saveLayout();
+    }
   });
   for(const button of qa("[data-move-order]"))button.addEventListener("click",()=>{
     if(!arranging||layout.active)return;const panel=button.closest("[data-panel]");
@@ -347,12 +372,12 @@
     "reset-routes":()=>{state.routes=E.defaults().routes;drawRoutes();invalidate();},
     "add-point":()=>{if(state.points.length<32){state.points.push({x:state.values.x,y:state.values.y});selected=state.points.length-1;drawPath();invalidate();}},
     "delete-point":deletePoint,"clear-points":()=>{state.points=[];selected=-1;drawPath();invalidate();},"reset-points":()=>{state.points=E.defaults().points;selected=-1;drawPath();invalidate();},
-    free:()=>{arranging=true;layout.setArranging(true);layout.setPreferred(!layout.preferred);reflectLayout();},"arrange":()=>{arranging=!arranging;layout.setArranging(arranging);reflectLayout();},"reset-layout":()=>{layout.reset();arranging=false;layout.setArranging(false);initialOrder.forEach(p=>grid.append(p));reflectLayout();saveLayout();}
+    free:()=>{arranging=true;layout.setArranging(true);layout.setPreferred(!layout.preferred);reflectLayout();},"remember-layout":toggleRememberLayout,"arrange":()=>{arranging=!arranging;layout.setArranging(arranging);reflectLayout();},"reset-layout":()=>{layout.reset();arranging=false;layout.setArranging(false);initialOrder.forEach(p=>grid.append(p));reflectLayout();saveLayout();}
   };
   for(const [name,handler] of Object.entries(handlers))action(name).addEventListener("click",handler);
   q("[data-project-file]").addEventListener("change",event=>{const f=event.target.files[0];event.target.value="";openProject(f);});
   q("[data-upload]").addEventListener("change",event=>importImage(event.target.files[0]));
   q("[data-scan-toggle]").addEventListener("change",()=>q("[data-scanline]").hidden=!q("[data-scan-toggle]").checked);
-  env.addEventListener("pagehide",()=>{pause();disableSound();});doc.addEventListener("visibilitychange",()=>{if(doc.hidden&&playing)pause("Paused because the page is hidden.");});
+  env.addEventListener("pagehide",()=>{if(layout.gesture)layout.finish();pause();disableSound();});doc.addEventListener("visibilitychange",()=>{if(doc.hidden&&playing)pause("Paused because the page is hidden.");});
   reflectLayout();updateTransport();invalidate();
 })();

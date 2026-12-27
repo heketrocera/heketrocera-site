@@ -6,7 +6,7 @@
 })(typeof window==="object"?window:globalThis,function(geometry){
   "use strict";
   const {freeBounds,fixedPlace}=geometry,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-  const STORAGE="heketrocera.image-workspace.layout.v1",SIGNAL_STORAGE="heketrocera.signal-workspace.layout.v1";
+  const STORAGE="heketrocera.image-workspace.layout.v1",SIGNAL_STORAGE="heketrocera.signal-workspace.layout.v1",COMPRESSION_STORAGE="heketrocera.compression-workspace.layout.v1";
   function normaliseLayout(input,ids){
     const order=[],positions={};
     for(const id of [...(Array.isArray(input?.order)?input.order:[]),...ids])if(ids.includes(id)&&!order.includes(id))order.push(id);
@@ -31,7 +31,9 @@
   const loadLayout=(env,ids)=>loadStoredLayout(env,ids,"imageWorkspace",STORAGE),
     saveLayout=(env,value,ids)=>saveStoredLayout(env,value,ids,"imageWorkspace",STORAGE),
     loadSignalLayout=(env,ids)=>loadStoredLayout(env,ids,"signalWorkspace",SIGNAL_STORAGE),
-    saveSignalLayout=(env,value,ids)=>saveStoredLayout(env,value,ids,"signalWorkspace",SIGNAL_STORAGE);
+    saveSignalLayout=(env,value,ids)=>saveStoredLayout(env,value,ids,"signalWorkspace",SIGNAL_STORAGE),
+    loadCompressionLayout=(env,ids)=>loadStoredLayout(env,ids,"compressionWorkspace",COMPRESSION_STORAGE),
+    saveCompressionLayout=(env,value,ids)=>saveStoredLayout(env,value,ids,"compressionWorkspace",COMPRESSION_STORAGE);
   class FreeLayout{
     constructor(grid,env,onChange=()=>{},onPersist=()=>{}){
       this.grid=grid;this.env=env;this.onChange=onChange;this.onPersist=onPersist;this.panels=new Map(Array.from(grid.children,p=>[p.dataset.panel,p]));
@@ -71,7 +73,7 @@
     measure(){
       const rect=this.grid.getBoundingClientRect(),width=this.width(),out={};
       Array.from(this.grid.children).forEach((panel,i)=>{
-        const id=panel.dataset.panel,b=panel.getBoundingClientRect();
+        if(panel.hidden)return;const id=panel.dataset.panel,b=panel.getBoundingClientRect();
         out[id]=fixedPlace({z:i+1},width,b.left-rect.left,b.top-rect.top,b.width,id);
       });
       return out;
@@ -87,7 +89,7 @@
     }
     reset(){this.finish();this.preferred=false;this.positions={};if(this.active)this.exit();this.onChange();}
     applyPanel(id){
-      const p=this.positions[id],panel=this.panels.get(id);if(!p||!panel)return;
+      const p=this.positions[id],panel=this.panels.get(id);if(!p||!panel||panel.hidden)return;
       const b=freeBounds(p,this.width());
       Object.assign(panel.style,{left:b.left+"px",top:b.top+"px",width:b.width+"px",zIndex:String(b.z)});
     }
@@ -100,7 +102,7 @@
     updateHeight(){
       if(!this.active)return;
       let height=360;
-      for(const [id,panel] of this.panels)height=Math.max(height,(this.positions[id]?.y??0)+panel.offsetHeight+20);
+      for(const [id,panel] of this.panels)if(!panel.hidden)height=Math.max(height,(this.positions[id]?.y??0)+panel.offsetHeight+20);
       const h=Math.ceil(height)+"px";if(this.grid.style.height!==h)this.grid.style.height=h;
     }
     bringFront(id){
@@ -222,5 +224,5 @@
       if(kind==="move")this.place(left+dx,top+dy,width);else this.place(left,top,width+(dx||dy));
     }
   }
-  return {FreeLayout,FloatingWindow,STORAGE,SIGNAL_STORAGE,normaliseLayout,loadLayout,saveLayout,loadSignalLayout,saveSignalLayout};
+  return {FreeLayout,FloatingWindow,STORAGE,SIGNAL_STORAGE,COMPRESSION_STORAGE,normaliseLayout,loadLayout,saveLayout,loadSignalLayout,saveSignalLayout,loadCompressionLayout,saveCompressionLayout};
 });

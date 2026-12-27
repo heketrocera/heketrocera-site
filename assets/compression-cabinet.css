@@ -1,0 +1,38 @@
+/* The Compression Cabinet uses the shared optical instrument chassis. */
+.cc-grid { gap:1rem; }
+.cc-source { grid-column:span 4; }
+.cc-monitor-panel { grid-column:span 8; }
+.cc-monitors { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.7rem; }
+.cc-monitors[data-compare="split"],.cc-monitors[data-compare="difference"] { grid-template-columns:minmax(0,1fr); }
+.cc-monitors label { text-align:center; margin-top:.25rem; }
+.cc-monitor { background:#090705; min-height:4rem; border:1px solid #6b583c; border-radius:.25rem; overflow:hidden; }
+.cc-monitor canvas { display:block; width:100%; height:auto; max-height:36rem; object-fit:contain; background:repeating-conic-gradient(#595753 0% 25%,#898680 0% 50%) 0 0/16px 16px; }
+[data-original] { cursor:crosshair; }
+.cc-inspector { display:grid; grid-template-columns:minmax(5rem,.7fr) minmax(0,1.3fr); margin:0; gap:.3rem .7rem; font-size:.86rem; line-height:1.35; }
+.cc-inspector dt { color:var(--it-muted); }
+.cc-inspector dd { margin:0; overflow-wrap:anywhere; color:var(--it-gold); font-variant-numeric:tabular-nums; }
+.cc-planes { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.3rem; }
+.cc-planes div { min-width:0; }
+.cc-planes canvas,.cc-scope { display:block; width:100%; height:auto; border:1px solid #6b583c; background:#090705; }
+.cc-planes span { display:block; text-align:center; font-size:.78rem; color:var(--it-muted); overflow-wrap:anywhere; }
+.cc-pixel { display:flex; gap:.6rem; align-items:center; }
+.cc-pixel output { overflow-wrap:anywhere; font-size:.85rem; }
+.cc-swatch { width:2.5rem; height:2.5rem; flex:none; border:1px solid #bd9550; border-radius:.2rem; }
+.cc-stage-list { display:grid; gap:.5rem; }
+.cc-stage { padding:.55rem; border:1px solid #655033; border-radius:.25rem; background:#100e0b; display:grid; gap:.5rem; }
+.cc-stage-header { display:flex; justify-content:space-between; align-items:center; gap:.4rem; font-size:.85rem; color:var(--it-gold); }
+.cc-stage-header button { min-width:2rem; padding:.1rem .4rem; }
+.cc-generation-log { margin:0; padding-left:1.5rem; font-size:.85rem; color:var(--it-muted); overflow-wrap:anywhere; }
+.cc-mod-graph { background:#090705; border:1px solid #6b583c; border-radius:.25rem; aspect-ratio:2/1; min-height:6rem; overflow:hidden; }
+.cc-mod-graph svg { display:block; width:100%; height:100%; touch-action:none; user-select:none; }
+.cc-mod-graph svg[data-editable="true"] { cursor:crosshair; }
+.cc-mod-graph [data-point] { cursor:move; }
+.cc-hex { font: .72rem/1.4 monospace; color:#f4d997; white-space:pre-wrap; overflow-wrap:anywhere; max-height:10rem; overflow:auto; background:#090705; padding:.65rem; border:1px solid #6b583c; }
+.cc-scope { aspect-ratio:2/1; }
+.cc-layout-status:empty,[data-export-status]:empty { display:none; }
+.cc-layout-status { margin:0 0 .75rem; }
+.compression-cabinet audio { width:100%; max-width:100%; }
+.compression-cabinet [data-progress] { width:100%; accent-color:#d6ad60; }
+.compression-cabinet [hidden] { display:none!important; }
+@container(max-width:380px) { .cc-monitors { grid-template-columns:1fr; } .cc-planes { grid-template-columns:1fr; } }
+@media(max-width:60rem) { .cc-source,.cc-monitor-panel { grid-column:1/-1; } }

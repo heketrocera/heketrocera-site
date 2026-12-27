@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Compression Cabinet — Media encoding and colour laboratory | Heketrocera</title>
+  <meta name="description" content="The Compression Cabinet experiments with media codecs, compression generations, colour transforms, broadcast scopes and animated degradation.">
+  <link rel="canonical" href="https://heketrocera.co.uk/compression-cabinet/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Heketrocera">
+  <meta property="og:title" content="Compression Cabinet — Media encoding and colour laboratory | Heketrocera">
+  <meta property="og:description" content="The Compression Cabinet experiments with media codecs, compression generations, colour transforms, broadcast scopes and animated degradation.">
+  <meta property="og:url" content="https://heketrocera.co.uk/compression-cabinet/">
+  <meta property="og:image" content="https://heketrocera.co.uk/assets/images/HeketroceraFavicon.png">
+  <meta property="og:image:alt" content="Heketrocera moth emblem">
+  <meta name="twitter:card" content="summary">
+  <link rel="stylesheet" href="../assets/site.css">
+  <script src="../assets/site-motion.js" defer></script>
+  <script src="../assets/site-navigation.js" defer></script>
+  <link rel="stylesheet" href="../assets/cookie-consent.css">
+  <link rel="stylesheet" href="../assets/image-toys.css">
+  <link rel="stylesheet" href="../assets/toy-graph.css">
+  <link rel="icon" type="image/png" href="../assets/images/HeketroceraFavicon.png">
+  <script src="../assets/cookie-consent.js" defer></script>
+  <script src="../assets/kaoss-pad.js" defer></script>
+  <script src="../assets/image-toys-engine.js" defer></script>
+  <script src="../assets/audio-workspace.js" defer></script>
+  <script src="../assets/image-workspace.js" defer></script>
+  <script src="../assets/signal-toys-engine.js" defer></script>
+  <script src="../assets/audio-toys-project.js" defer></script>
+  <script src="../assets/image-toys-export.js" defer></script>
+  <script src="../assets/compression-engine.js" defer></script>
+  <script src="../assets/compression-cabinet.js" defer></script>
+  <link rel="stylesheet" href="../assets/compression-cabinet.css">
+</head>
+<body class="image-toys-page compression-cabinet-page">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <a class="site-banner" href="../" aria-label="Heketrocera home">
+      <img src="../assets/images/Heketrocera2026BannerMoths.svg" width="1186" height="226" alt="">
+    </a>
+    <nav class="site-nav" aria-label="Main navigation">
+      <ul>
+        <li><a href="../#about">About</a></li>
+        <li>
+          <a class="songs-nav-desktop" href="../#heketroceran-songs">Heketroceran Songs</a>
+          <a class="songs-nav-mobile" href="../heketroceran-songs/">Heketroceran Songs</a>
+        </li>
+        <li><a href="../kafkatron/">K.A.F.K.A-TRON</a></li>
+        <li><a href="../musical-tele-visions/">Musical Tele-Visions</a></li>
+        <li><a href="../acoustic-cabinet/">Acoustic Cabinet</a></li>
+        <li><a href="../optical-cabinet/">Optical Cabinet</a></li>
+        <li><a href="../synaesthetic-cabinet/">Synaesthetic Cabinet</a></li>
+        <li><a href="./" aria-current="page">Compression Cabinet</a></li>
+        <li><a href="../zines/">Zines</a></li>
+        <li><a href="../ccsources/">Media Resources</a></li>
+      </ul>
+    </nav>
+    <div class="site-motion-control">
+      <button type="button" data-site-motion aria-label="Pause or resume decorative motion across this site" aria-pressed="false" hidden>Pause motion</button>
+    </div>
+  </header>
+    <main id="main" class="image-toys compression-cabinet" data-compression-cabinet>
+    <div class="it-heading">
+      <div><h1>Compression Cabinet</h1><p>Media encoding, signal degradation and colour experiments.</p></div>
+      <div class="it-transport">
+        <button type="button" data-action="free" aria-pressed="false">Free drag</button>
+        <button type="button" data-action="arrange" aria-pressed="false">Arrange windows</button>
+        <button type="button" data-action="reset-layout">Reset layout</button>
+        <button type="button" data-action="remember-layout" aria-pressed="false">Remember layout</button>
+        <button type="button" data-action="save-recipe">Save recipe JSON</button>
+      </div>
+    </div>
+    <p class="it-flash-warning" id="cc-warning"><strong>Photosensitivity warning:</strong> Compression and corrupted data can produce rapid changes, flashing images and abrupt sounds. Playback starts paused and silent.</p>
+    <p class="it-status cc-layout-status" data-layout-status role="status"></p>
+    <div class="it-grid cc-grid" data-panels data-layout-mode="docked">
+      <section class="it-panel cc-source" data-panel="source" aria-labelledby="cc-source" >
+        <header class="it-panel-header">
+          <h2 id="cc-source">Media inspector</h2>
+          <div class="it-panel-tools" hidden>
+            <button type="button" data-move-order="-1" aria-label="Move Media inspector earlier">↑</button>
+            <button type="button" data-move-order="1" aria-label="Move Media inspector later">↓</button>
+            <button type="button" class="it-grip" data-free-move aria-label="Move Media inspector window" title="Drag or use arrow keys">⠿</button>
+            <button type="button" class="it-resize" data-free-resize aria-label="Resize Media inspector window" title="Drag or use arrow keys">↔</button>
+          </div>
+        </header>
+        <div class="it-panel-body"><div class="it-pair"><label>Built-in source<select data-key="pattern"><option value="bars" selected>Colour bars</option><option value="gradient">Colour / tonal gradient</option><option value="chroma">Chroma resolution chart</option><option value="zone">Zone plate</option><option value="noise">Seeded noise</option><option value="alpha">Transparency ramp</option><option value="tone">Audio · 440 Hz tone</option><option value="sweep">Audio · frequency sweep</option></select></label><label>Working longest edge<select data-key="resolution"><option value="160">160 px</option><option value="320" selected>320 px</option><option value="480">480 px</option><option value="640">640 px</option></select></label></div><button type="button" data-action="pattern" >Use test source</button>
+<label>Import media or project JSON <input type="file" data-source-file accept="image/*,audio/*,video/*,.json,.qoi,.ppm,.pgm,.pbm,.pnm,.tga,.flif,.jxl,.jp2,.bpg,.mkv,.ogg,.wav,.flac"></label>
+<dl class="cc-inspector" data-inspector aria-label="Source metadata"></dl>
+<div data-attach-group hidden><label>Project image channel<select data-attach-channel></select></label><label>Reattach local image <input type="file" data-attach-file accept="image/*,.qoi,.ppm,.pgm,.pbm,.tga"></label></div>
+<div class="it-export" data-project-audio hidden><button type="button" data-action="patch-audio" >Render patch audio</button><button type="button" data-action="patch-image" >Return to project image</button></div><p class="it-note" data-source-note></p></div>
+      </section>
+      <section class="it-panel cc-monitor-panel" data-panel="monitor" aria-labelledby="cc-monitor" >
+        <header class="it-panel-header">
+          <h2 id="cc-monitor">Comparison monitor</h2>
+          <div class="it-panel-tools" hidden>
+            <button type="button" data-move-order="-1" aria-label="Move Comparison monitor earlier">↑</button>
+            <button type="button" data-move-order="1" aria-label="Move Comparison monitor later">↓</button>
+            <button type="button" class="it-grip" data-free-move aria-label="Move Comparison monitor window" title="Drag or use arrow keys">⠿</button>
+            <button type="button" class="it-resize" data-free-resize aria-label="Resize Comparison monitor window" title="Drag or use arrow keys">↔</button>
+          </div>
+        </header>
+        <div class="it-panel-body"><div class="cc-monitors" data-monitors>
+  <div data-original-pane><div class="cc-monitor"><canvas data-original width="320" height="180" role="img" aria-label="Original media. Click to inspect a pixel"></canvas></div><label>Original</label></div>
+  <div><div class="cc-monitor"><canvas data-processed width="320" height="180" role="img" aria-label="Processed media"></canvas></div><label data-processed-label>Processed</label></div>
+</div><div class="it-pair"><label>Comparison<select data-key="compare"><option value="side" selected>Side by side</option><option value="split">Split view</option><option value="difference">Absolute difference × 3</option></select></label><label class="it-slider"><span>Split position <output data-value="split">50%</output></span><input type="range" data-key="split" min="0" max="100" step="1" value="50" data-unit="%"></label></div><div class="it-transport"><button type="button" data-action="play" aria-pressed="false">Play</button><button type="button" data-action="restart" >Restart</button><button type="button" data-action="render" >Process frame</button><output data-phase-label>0.00 s</output></div>
+<label>Loop position<input type="range" min="0" max="1000" value="0" data-scrub aria-label="Loop position"></label>
+<p class="it-status" data-process-status role="status">Ready</p></div>
+      </section>
+      <section class="it-panel cc-visual" data-panel="colour" aria-labelledby="cc-colour" >
+        <header class="it-panel-header">
+          <h2 id="cc-colour">Colour laboratory</h2>
+          <div class="it-panel-tools" hidden>
+            <button type="button" data-move-order="-1" aria-label="Move Colour laboratory earlier">↑</button>
+            <button type="button" data-move-order="1" aria-label="Move Colour laboratory later">↓</button>
+            <button type="button" class="it-grip" data-free-move aria-label="Move Colour laboratory window" title="Drag or use arrow keys">⠿</button>
+            <button type="button" class="it-resize" data-free-resize aria-label="Resize Colour laboratory window" title="Drag or use arrow keys">↔</button>
+          </div>
+        </header>
+        <div class="it-panel-body"><div class="it-pair"><label>Encoding transform<select data-key="space"><option value="601" selected>YCbCr · BT.601</option><option value="709">YCbCr · BT.709</option><option value="2020">YCbCr · BT.2020 NCL</option><option value="ycocg">YCoCg · FLIF transform</option><option value="yuv">YUV · analogue PAL model</option><option value="rgb">RGB</option><option value="gray">Greyscale</option></select></label><label>Decode interpretation<select data-key="decodeSpace"><option value="same" selected>Match encoding</option><option value="601">YCbCr · BT.601</option><option value="709">YCbCr · BT.709</option><option value="2020">YCbCr · BT.2020 NCL</option><option value="ycocg">YCoCg · FLIF transform</option><option value="yuv">YUV · analogue PAL model</option><option value="rgb">RGB</option><option value="gray">Greyscale</option></select></label><label>Encoding range<select data-key="range"><option value="full" selected>Full</option><option value="limited">Limited</option></select></label><label>Decode range<select data-key="decodeRange"><option value="same" selected>Match encoding</option><option value="full">Full</option><option value="limited">Limited</option></select></label></div>
+<label>Chroma sampling preset<select data-chroma-preset><option value="444">4:4:4</option><option value="422">4:2:2</option><option value="420">4:2:0</option><option value="411">4:1:1</option><option value="custom">Custom</option></select></label><div class="it-pair"><label>Channel 2 · horizontal<select data-key="c1x"><option value="1" selected>Full (1×)</option><option value="2">Half (2×)</option><option value="4">Quarter (4×)</option></select></label><label>Channel 2 · vertical<select data-key="c1y"><option value="1" selected>Full (1×)</option><option value="2">Half (2×)</option><option value="4">Quarter (4×)</option></select></label><label>Channel 3 · horizontal<select data-key="c2x"><option value="1" selected>Full (1×)</option><option value="2">Half (2×)</option><option value="4">Quarter (4×)</option></select></label><label>Channel 3 · vertical<select data-key="c2y"><option value="1" selected>Full (1×)</option><option value="2">Half (2×)</option><option value="4">Quarter (4×)</option></select></label></div><div class="it-pair"><label class="it-slider"><span>Effective precision <output data-value="bits">8 bit</output></span><input type="range" data-key="bits" min="1" max="8" step="1" value="8" data-unit=" bit"></label><label class="it-slider"><span>Luma / first channel step <output data-value="lumaQuant">1</output></span><input type="range" data-key="lumaQuant" min="1" max="64" step="1" value="1" data-unit=""></label><label class="it-slider"><span>Colour difference step <output data-value="chromaQuant">1</output></span><input type="range" data-key="chromaQuant" min="1" max="64" step="1" value="1" data-unit=""></label></div>
+<div class="cc-planes">
+  <div><canvas width="160" height="90" data-plane="0"></canvas><span data-plane-label="0">Y</span></div>
+  <div><canvas width="160" height="90" data-plane="1"></canvas><span data-plane-label="1">Cb</span></div>
+  <div><canvas width="160" height="90" data-plane="2"></canvas><span data-plane-label="2">Cr</span></div>
+</div>
+<p class="it-note" data-colour-note></p>
+<div class="cc-pixel"><span class="cc-swatch" data-swatch></span><output data-pixel></output></div>
+<p class="it-note">Click the original image to inspect a pixel. Calculations operate on an 8-bit SDR canvas; range and matrix experiments are not HDR or colour-managed broadcast masters.</p></div>
+      </section>
+      <section class="it-panel cc-visual" data-panel="generations" aria-labelledby="cc-generations" >
+        <header class="it-panel-header">
+          <h2 id="cc-generations">Encoding generations</h2>
+          <div class="it-panel-tools" hidden>
+            <button type="button" data-move-order="-1" aria-label="Move Encoding generations earlier">↑</button>
+            <button type="button" data-move-order="1" aria-label="Move Encoding generations later">↓</button>
+            <button type="button" class="it-grip" data-free-move aria-label="Move Encoding generations window" title="Drag or use arrow keys">⠿</button>
+            <button type="button" class="it-resize" data-free-resize aria-label="Resize Encoding generations window" title="Drag or use arrow keys">↔</button>
+          </div>
+        </header>
+        <div class="it-panel-body"><div class="it-pair"><label class="it-slider"><span>Generation count <output data-value="generations">1</output></span><input type="range" data-key="generations" min="1" max="8" step="1" value="1" data-unit=""></label><label>Processing mode<select data-key="genMode"><option value="independent">Independent</option><option value="cumulative" selected>Cumulative</option><option value="feedback">Feedback</option></select></label><label class="it-slider"><span>Prior generation blend <output data-value="feedback">65%</output></span><input type="range" data-key="feedback" min="0" max="100" step="1" value="65" data-unit="%"></label></div><div data-stage-list class="cc-stage-list"></div><div class="it-export"><button type="button" data-action="add-stage" >Add codec stage</button><button type="button" data-action="stream" disabled>Download encoded stream</button></div><ol class="cc-generation-log" data-generation-log></ol><p class="it-note">Codec stages repeat in order. Every real encoding is decoded before the next stage; independent generations start from the source. Stream download preserves the last encoded bytes, including any deliberate corruption.</p></div>
+      </section>
+      <section class="it-panel cc-visual" data-panel="artefacts" aria-labelledby="cc-artefacts" >
+        <header class="it-panel-header">
+          <h2 id="cc-artefacts">Compression artefacts</h2>
+          <div class="it-panel-tools" hidden>
+            <button type="button" data-move-order="-1" aria-label="Move Compression artefacts earlier">↑</button>
+            <button type="button" data-move-order="1" aria-label="Move Compression artefacts later">↓</button>
+            <button type="button" class="it-grip" data-free-move aria-label="Move Compression artefacts window" title="Drag or use arrow keys">⠿</button>
+            <button type="button" class="it-resize" data-free-resize aria-label="Resize Compression artefacts window" title="Drag or use arrow keys">↔</button>
+          </div>
+        </header>
+        <div class="it-panel-body"><label>Creative artefact<select data-key="effect"><option value="none" selected>None</option><option value="dct">DCT coefficient loss</option><option value="wavelet">Wavelet-inspired detail loss</option><option value="progressive">FLIF-inspired progressive reconstruction</option><option value="bitplane">Bitplane loss</option><option value="dither">Ordered palette reduction</option><option value="databend">Databending · row displacement</option><option value="packet">Packet loss / frame persistence</option></select></label><div class="it-pair"><label class="it-slider"><span>Intensity <output data-value="strength">55%</output></span><input type="range" data-key="strength" min="0" max="100" step="1" value="55" data-unit="%"></label><label class="it-slider"><span>Wet mix <output data-value="effectMix">100%</output></span><input type="range" data-key="effectMix" min="0" max="100" step="1" value="100" data-unit="%"></label><label class="it-slider"><span>Reconstruction data (simulated) <output data-value="progressive">40%</output></span><input type="range" data-key="progressive" min="0" max="100" step="1" value="40" data-unit="%"></label><label class="it-slider"><span>Seed <output data-value="seed">1</output></span><input type="range" data-key="seed" min="0" max="99999" step="1" value="1" data-unit=""></label><label class="it-slider"><span>Encoded byte mutation <output data-value="corruption">0%</output></span><input type="range" data-key="corruption" min="0" max="100" step="1" value="0" data-unit="%"></label></div><p class="it-note">The artefact models are labelled separately from actual codec stages. Byte mutation modifies the encoded payload; undecodable streams are reported instead of crashing the preview.</p>
+<p class="it-note">Colour controls and coefficient effects preprocess the raster; browser JPEG/WebP encoders choose their own internal quantisation and chroma sampling. Native recording codecs expose requested bitrate, not their internal quantiser.</p><details><summary>Experimental formats</summary><p class="it-note">QOI, binary Netpbm and RLE TGA have local encoders and decoders. FLIF and BPG are detected but not decoded. JPEG XL and JPEG 2000 can be imported where the browser has a decoder; no encoders are bundled. FLIF-inspired YCoCg and reconstruction experiments do not produce FLIF files.</p></details></div>
+      </section>
+      <section class="it-panel " data-panel="modulation" aria-labelledby="cc-modulation" >
+        <header class="it-panel-header">
+          <h2 id="cc-modulation">Parameter modulation</h2>
+          <div class="it-panel-tools" hidden>
+            <button type="button" data-move-order="-1" aria-label="Move Parameter modulation earlier">↑</button>
+            <button type="button" data-move-order="1" aria-label="Move Parameter modulation later">↓</button>
+            <button type="button" class="it-grip" data-free-move aria-label="Move Parameter modulation window" title="Drag or use arrow keys">⠿</button>
+            <button type="button" class="it-resize" data-free-resize aria-label="Resize Parameter modulation window" title="Drag or use arrow keys">↔</button>
+          </div>
+        </header>
+        <div class="it-panel-body"><label class="it-check"><input type="checkbox" data-key="mod"> Enable parameter animation</label><div class="it-pair"><label>Target<select data-key="target"><option value="quality1" selected>Stage 1 · quality</option><option value="quality2">Stage 2 · quality</option><option value="quality3">Stage 3 · quality</option><option value="quality4">Stage 4 · quality</option><option value="generations">Generation count</option><option value="bits">Channel precision</option><option value="lumaQuant">Luma quantisation</option><option value="chromaQuant">Chroma quantisation</option><option value="c1x">Channel 2 horizontal sampling</option><option value="c1y">Channel 2 vertical sampling</option><option value="c2x">Channel 3 horizontal sampling</option><option value="c2y">Channel 3 vertical sampling</option><option value="strength">Artefact intensity</option><option value="effectMix">Wet mix</option><option value="progressive">Progressive reconstruction</option><option value="corruption">Byte mutation intensity</option><option value="feedback">Feedback</option><option value="audioBits">Audio bit depth</option></select></label><label>Automation<select data-key="modMode"><option value="envelope" selected>Dual envelope</option><option value="graph">Graph · curved</option><option value="steps">Graph · stepped</option></select></label><label class="it-slider"><span>Minimum <output data-value="modLow">5%</output></span><input type="range" data-key="modLow" min="0" max="100" step="1" value="5" data-unit="%"></label><label class="it-slider"><span>Maximum <output data-value="modHigh">95%</output></span><input type="range" data-key="modHigh" min="0" max="100" step="1" value="95" data-unit="%"></label></div><div data-envelope-controls><div class="it-pair"><label>Envelope A<select data-key="shapeA"><option value="flat">Flat</option><option value="sine" selected>Sine</option><option value="triangle">Triangle</option><option value="square">Square</option><option value="saw">Saw</option></select></label><label>Envelope B<select data-key="shapeB"><option value="flat">Flat</option><option value="sine">Sine</option><option value="triangle" selected>Triangle</option><option value="square">Square</option><option value="saw">Saw</option></select></label><label class="it-slider"><span>A cycles <output data-value="cyclesA">1</output></span><input type="range" data-key="cyclesA" min="1" max="8" step="1" value="1" data-unit=""></label><label class="it-slider"><span>B cycles <output data-value="cyclesB">2</output></span><input type="range" data-key="cyclesB" min="1" max="8" step="1" value="2" data-unit=""></label><label class="it-slider"><span>Blend A → B <output data-value="modMix">0%</output></span><input type="range" data-key="modMix" min="0" max="100" step="1" value="0" data-unit="%"></label></div></div><div class="cc-mod-graph"><svg viewBox="0 0 100 100" preserveAspectRatio="none" data-mod-graph role="img" tabindex="0" aria-label="Modulation graph. Add points by clicking; drag a point; Alt-drag curves">
+<path d="M0 25H100 M0 50H100 M0 75H100 M25 0V100 M50 0V100 M75 0V100" stroke="#766343" stroke-width=".35" fill="none"/><path data-mod-path fill="none" stroke="#f4d997" stroke-width=".8"/><line data-mod-cursor x1="0" x2="0" y1="0" y2="100" stroke="#d4ae69" stroke-width=".5"/><g data-mod-points></g></svg></div>
+<div class="it-export" data-mod-graph-tools hidden><button type="button" data-action="undo-point" >Remove last point</button><button type="button" data-action="reset-points" >Reset graph</button></div><output data-mod-value></output><p class="it-note">Envelope or graph controls a parameter across one loop. In graph mode, click to add, drag to move, or Alt-drag to curve an anchor; step mode holds each point.</p></div>
+      </section>
+      <section class="it-panel cc-visual" data-panel="analysis" aria-labelledby="cc-analysis" >
+        <header class="it-panel-header">
+          <h2 id="cc-analysis">Signal analysis</h2>
+          <div class="it-panel-tools" hidden>
+            <button type="button" data-move-order="-1" aria-label="Move Signal analysis earlier">↑</button>
+            <button type="button" data-move-order="1" aria-label="Move Signal analysis later">↓</button>
+            <button type="button" class="it-grip" data-free-move aria-label="Move Signal analysis window" title="Drag or use arrow keys">⠿</button>
+            <button type="button" class="it-resize" data-free-resize aria-label="Resize Signal analysis window" title="Drag or use arrow keys">↔</button>
+          </div>
+        </header>
+        <div class="it-panel-body"><label>Scope<select data-key="scope"><option value="waveform" selected>Luma waveform</option><option value="vectorscope">Cb/Cr vectorscope</option><option value="parade">RGB parade</option><option value="gamut">Chromaticity · SDR approximation</option></select></label><canvas class="cc-scope" data-scope width="384" height="192" role="img" aria-label="Image analysis scope"></canvas><output data-scope-note></output><dl class="cc-inspector" data-metrics></dl><details><summary>Encoded bytes</summary><pre data-hex class="cc-hex" tabindex="0">No encoded stream</pre></details><p class="it-note">PSNR and error compare the working-resolution RGBA frames, not the original file’s compressed bytes. The vectorscope uses the selected YCbCr matrix (BT.601 for other transforms).</p></div>
+      </section>
+      <section class="it-panel cc-audio" data-panel="audio" aria-labelledby="cc-audio" hidden>
+        <header class="it-panel-header">
+          <h2 id="cc-audio">Audio laboratory</h2>
+          <div class="it-panel-tools" hidden>
+            <button type="button" data-move-order="-1" aria-label="Move Audio laboratory earlier">↑</button>
+            <button type="button" data-move-order="1" aria-label="Move Audio laboratory later">↓</button>
+            <button type="button" class="it-grip" data-free-move aria-label="Move Audio laboratory window" title="Drag or use arrow keys">⠿</button>
+            <button type="button" class="it-resize" data-free-resize aria-label="Resize Audio laboratory window" title="Drag or use arrow keys">↔</button>
+          </div>
+        </header>
+        <div class="it-panel-body"><div class="it-pair"><label>Test / patch length<select data-key="duration"><option value="1">1 s</option><option value="2">2 s</option><option value="3">3 s</option><option value="4" selected>4 s</option><option value="6">6 s</option><option value="8">8 s</option></select></label><label>Output sample rate<select data-key="audioRate"><option value="4000">4,000 Hz</option><option value="8000">8,000 Hz</option><option value="11025">11,025 Hz</option><option value="22050" selected>22,050 Hz</option><option value="44100">44,100 Hz</option><option value="48000">48,000 Hz</option></select></label><label class="it-slider"><span>Effective quantisation <output data-value="audioBits">8 bit</output></span><input type="range" data-key="audioBits" min="2" max="16" step="1" value="8" data-unit=" bit"></label><label>Channels<select data-key="audioChannels"><option value="original" selected>As decoded</option><option value="mono">Mono</option><option value="stereo">Stereo</option></select></label><label>Resampling<select data-key="audioResample"><option value="hold" selected>Sample hold</option><option value="linear">Linear</option><option value="average">Window averaging</option></select></label></div><div class="it-pair"><label>Audio codec / container<select data-key="audioCodec"><option value="wav" selected>PCM · WAV</option><option value="opus-webm">Opus · WebM</option><option value="opus-ogg">Opus · Ogg</option><option value="aac-mp4">AAC · MP4</option></select></label><label class="it-slider"><span>Lossy target bitrate <output data-value="audioBitrate">96 kb/s</output></span><input type="range" data-key="audioBitrate" min="16" max="256" step="1" value="96" data-unit=" kb/s"></label></div><div class="it-export"><button type="button" data-action="listen-original" >Listen original</button><button type="button" data-action="listen-processed" >Listen processed</button><button type="button" data-action="audio-export" >Export audio</button></div><audio data-audio-player controls preload="none"></audio><p class="it-note" data-audio-note>Audio quantisation runs locally. PCM WAV is available; other containers depend on the browser. Playback is explicit.</p></div>
+      </section>
+      <section class="it-panel cc-visual" data-panel="export" aria-labelledby="cc-export" >
+        <header class="it-panel-header">
+          <h2 id="cc-export">Export</h2>
+          <div class="it-panel-tools" hidden>
+            <button type="button" data-move-order="-1" aria-label="Move Export earlier">↑</button>
+            <button type="button" data-move-order="1" aria-label="Move Export later">↓</button>
+            <button type="button" class="it-grip" data-free-move aria-label="Move Export window" title="Drag or use arrow keys">⠿</button>
+            <button type="button" class="it-resize" data-free-resize aria-label="Resize Export window" title="Drag or use arrow keys">↔</button>
+          </div>
+        </header>
+        <div class="it-panel-body"><fieldset class="it-export-group"><legend>Still output</legend><div class="it-pair"><label>Format<select data-key="output"><option value="jpeg">JPEG</option><option value="png" selected>PNG</option><option value="webp">WebP</option><option value="qoi">QOI</option><option value="ppm">PPM</option><option value="pgm">PGM</option><option value="pbm">PBM</option><option value="tga">TGA · RLE</option></select></label><label class="it-slider"><span>JPEG / WebP quality <output data-value="outputQuality">90%</output></span><input type="range" data-key="outputQuality" min="0" max="100" step="1" value="90" data-unit="%"></label></div><button type="button" data-action="still-export" >Export still</button></fieldset><fieldset class="it-export-group"><legend>Animation output</legend><div class="it-pair"><label>Mode<select data-key="loop"><option value="linked" selected>Linked · one loop</option><option value="pingpong">Ping-pong · forward / reverse</option><option value="continuous">Continuous · manual video</option></select></label><label>Loop duration<select data-key="duration"><option value="1">1 s</option><option value="2">2 s</option><option value="3">3 s</option><option value="4" selected>4 s</option><option value="6">6 s</option><option value="8">8 s</option></select></label><label>Frame rate<select data-key="fps"><option value="4">4 fps</option><option value="8" selected>8 fps</option><option value="12">12 fps</option><option value="15">15 fps</option><option value="24">24 fps</option></select></label><label>Format<select data-key="animFormat"><option value="gif" selected>GIF</option><option value="apng">APNG</option><option value="animated-webp">Animated WebP</option><option value="png-sequence">PNG sequence (.zip)</option><option value="webm">WebM</option><option value="mp4">MP4 (if supported)</option></select></label><label>Video codec<select data-key="videoCodec"><option value="vp8" selected>VP8</option><option value="vp9">VP9</option><option value="avc">H.264 / AVC</option></select></label><label class="it-slider"><span>Video bitrate <output data-value="videoBitrate">1000 kb/s</output></span><input type="range" data-key="videoBitrate" min="100" max="5000" step="1" value="1000" data-unit=" kb/s"></label></div><div class="it-export"><button type="button" data-action="animation-export" >Export animation</button><button type="button" data-action="stop-record" hidden disabled>Stop recording</button></div><p class="it-note" data-export-note>Linked and Ping-pong render the modulated sequence. Continuous captures the live processed canvas as video. Video exports are silent in this first version.</p></fieldset><div class="it-export"><button type="button" data-action="cancel" hidden disabled>Cancel export</button></div><progress data-progress value="0" max="1" aria-label="Export progress" hidden></progress><p class="it-status" data-export-status role="status"></p></div>
+      </section>
+    </div>
+    <p class="it-note it-privacy">All media stays in this browser. Recipes contain only processing settings and automation, not uploaded media. Cabinet project files can restore supported generator settings, but source media and recordings must be supplied separately. The optional Remember layout preference saves only the window arrangement.</p>
+  </main>
+  <footer class="site-footer">
+    <div class="footer-banner">
+      <img class="footer-ornament" src="../assets/images/Heketrocera2026FooterBannerMoths.svg" width="593" height="113" alt="" loading="lazy">
+      <p>Here the Heteroceran creatures dwell.</p>
+      <img class="footer-bat-moth" src="../assets/images/PhospherBatMoth1.svg" width="434" height="398" alt="" loading="lazy">
+    </div>
+    <div class="footer-links">
+      <a class="footer-home" href="../" aria-label="Heketrocera home">
+        <img src="../assets/images/MothLogo.svg" width="32" height="34" alt="" loading="lazy">
+      </a>
+      <ul class="social-links" aria-label="Social links">
+        <li><a href="https://www.youtube.com/channel/UCK04lLnmAcRGU2-MKUA8-Qg" aria-label="YouTube">Y</a></li>
+        <li><a href="https://www.instagram.com/heketrocera" aria-label="Instagram">I</a></li>
+        <li><a href="https://www.facebook.com/profile.php?id=61552263463189" aria-label="Facebook">F</a></li>
+        <li><a href="https://www.linkedin.com/in/leaheketrocera" aria-label="LinkedIn">L</a></li>
+      </ul>
+      <a class="footer-email" href="mailto:heketrocera@gmail.com">heketrocera@gmail.com</a>
+      <div class="footer-privacy-links">
+        <a href="../leahs-cv/">CV</a>
+        <a href="../privacy-policy/">Privacy policy</a>
+        <button type="button" data-cookie-settings hidden>Cookie preferences</button>
+      </div>
+      <small>© 2026 Leah Georgiades</small>
+    </div>
+  </footer>
+</body>
+</html>

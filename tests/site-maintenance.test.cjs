@@ -3,9 +3,9 @@ const root=path.resolve(__dirname,'..'),read=p=>fs.readFileSync(path.join(root,p
 function pages(dir=root){return fs.readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.name.startsWith('.')||e.name==='assets'||e.name==='tests'?[]:e.isDirectory()?pages(path.join(dir,e.name)):e.name.endsWith('.html')?[path.relative(root,path.join(dir,e.name)).split(path.sep).join('/')]:[]);}
 const all=pages(),normal=all.filter(p=>read(p).includes('<nav class="site-nav"'));
 const canonical=p=>'https://heketrocera.co.uk/'+p.replace(/index\.html$/,'');
-test('23 ordinary pages share the same ordered menu, consent and motion/navigation scripts',()=>{
-  const expect=['About','Heketroceran Songs','Heketroceran Songs','K.A.F.K.A-TRON','Musical Tele-Visions','Acoustic Cabinet','Optical Cabinet','Synaesthetic Cabinet','Zines','Media Resources'];
-  assert.equal(normal.length,23);
+test('24 ordinary pages share the same ordered menu, consent and motion/navigation scripts',()=>{
+  const expect=['About','Heketroceran Songs','Heketroceran Songs','K.A.F.K.A-TRON','Musical Tele-Visions','Acoustic Cabinet','Optical Cabinet','Synaesthetic Cabinet','Compression Cabinet','Zines','Media Resources'];
+  assert.equal(normal.length,24);
   for(const page of normal){
     const html=read(page),menu=html.match(/<nav class="site-nav"[^>]*>([\s\S]*?)<\/nav>/)[1];
     const links=[...menu.matchAll(/<a\b[^>]*href="([^"]+)"[^>]*>(.*?)<\/a>/g)];
@@ -17,7 +17,7 @@ test('23 ordinary pages share the same ordered menu, consent and motion/navigati
 });
 test('ordinary pages have unique descriptions, canonical URLs and social metadata; sitemap excludes error pages',()=>{
   const sitemap=read('sitemap.xml'),locs=[...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map(m=>m[1]);
-  assert.deepEqual(locs.sort(),normal.map(canonical).sort());assert.equal(new Set(locs).size,23);
+  assert.deepEqual(locs.sort(),normal.map(canonical).sort());assert.equal(new Set(locs).size,24);
   assert.match(read('robots.txt'),/Sitemap: https:\/\/heketrocera\.co\.uk\/sitemap\.xml/);
   const descriptions=[];
   for(const page of normal){const html=read(page);
@@ -64,7 +64,7 @@ test('GitHub workflow includes full regression suite and syntax checks',()=>{
   const workflow=read('.github/workflows/site-checks.yml');assert.match(workflow,/push:/);assert.match(workflow,/pull_request:/);assert.match(workflow,/node --check/);assert.match(workflow,/node --test tests\/\*\.test\.cjs/);
 });
 test('Cabinet display names appear on every menu, page title, description, social metadata and cookie preferences and new canonical URLs',()=>{
-  const names={'acoustic-cabinet':'Acoustic Cabinet','optical-cabinet':'Optical Cabinet','synaesthetic-cabinet':'Synaesthetic Cabinet'};
+  const names={'acoustic-cabinet':'Acoustic Cabinet','optical-cabinet':'Optical Cabinet','synaesthetic-cabinet':'Synaesthetic Cabinet','compression-cabinet':'Compression Cabinet'};
   for(const [route,name] of Object.entries(names)){
     const page=route+'/index.html',html=read(page);
     assert.ok(html.includes('<h1>'+name+'</h1>'));
@@ -82,6 +82,7 @@ test('Cabinet display names appear on every menu, page title, description, socia
   assert.match(read('assets/cookie-consent.js'),/Remember Acoustic Cabinet layout/);
   assert.match(read('assets/cookie-consent.js'),/Remember Optical Cabinet layout/);
   assert.match(read('assets/cookie-consent.js'),/Remember Synaesthetic Cabinet layout/);
+  assert.match(read('assets/cookie-consent.js'),/Remember Compression Cabinet layout/);
 });
 
 test('legacy cabinet URLs redirect to the renamed pages without instantiating duplicate workstations',()=>{
