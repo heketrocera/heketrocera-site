@@ -605,10 +605,16 @@
       group.replaceChildren();
       const selected=points[this.selected];
       if(selected?.handle)for(const sign of [-1,1]){
-        const h=E.path.pathHandle(selected,sign);group.append(this.svg("line",{x1:selected.x*100,y1:(1-selected.y)*100,x2:h.x*100,y2:(1-h.y)*100,stroke:"#b5a17c","stroke-width":.45,"stroke-dasharray":"1 1"}));
-        group.append(this.svg("circle",{cx:h.x*100,cy:(1-h.y)*100,r:1.7,fill:"#c1a86a","data-handle":sign}));
+        const h=E.path.pathHandle(selected,sign),x1=selected.x*100,y1=(1-selected.y)*100,x2=h.x*100,y2=(1-h.y)*100;
+        if(Math.hypot(x2-x1,y2-y1)<.25)continue;
+        group.append(this.svg("line",{class:"path-handle-line",x1,y1,x2,y2}));
+        group.append(this.svg("circle",{class:"path-handle",cx:x2,cy:y2,r:1.55,"data-handle":sign}));
       }
-      points.forEach((p,i)=>group.append(this.svg("circle",{cx:p.x*100,cy:(1-p.y)*100,r:i===this.selected?2.1:1.6,fill:i===this.selected?"#ffffff":"#d5a84e",stroke:"#3e2c14","stroke-width":.4,"data-anchor":i})));
+      points.forEach((p,i)=>{
+        const x=p.x*100,y=(1-p.y)*100;
+        group.append(this.svg("circle",{class:i===this.selected?"path-point-selected":"path-point",cx:x,cy:y,r:2.4,"data-anchor":i}));
+        const label=this.svg("text",{class:"path-point-label",x:E.clamp(x,2,98),y:E.clamp(y,2,98)});label.textContent=String(i+1);group.append(label);
+      });
       this.syncXYControls();this.updateCursor();
     }
     updateCursor(){

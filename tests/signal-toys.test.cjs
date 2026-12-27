@@ -119,3 +119,40 @@ test('page starts paused and silent, live graph edits, explicit enable, and AV c
   // Restore while sound is enabled; it must turn sound off and remain paused.
   h.q('[data-project-file]').files=[new Blob([JSON.stringify(project)])];h.q('[data-project-file]').emit('change');await flush();assert.equal(h.action('sound').textContent,'Enable sound');assert.equal(h.action('play').textContent,'Play');assert.ok(h.calls.includes('disposed'));
 });
+
+test('arp cursor follows the musical pattern, preserves the base XY anchor and returns to it on rests',()=>{
+  const state=E.defaults(),v={...state.values,pattern:'octaves',octaves:3,steps:3,direction:'up',division:'8',gate:50},base={x:.4,y:.6};
+  const first=E.arpDisplay(v,base,E.timing(v,0),true),second=E.arpDisplay(v,base,E.timing(v,.5),true),third=E.arpDisplay(v,base,E.timing(v,1),true);
+  assert.ok(first.x<second.x&&second.x<third.x);assert.equal(second.y,base.y);assert.equal(second.baseX,base.x);assert.equal(second.baseY,base.y);assert.equal(second.step,2);assert.equal(second.total,3);assert.equal(second.note,E.noteFor(v,1).label);
+  const rest=E.arpDisplay(v,base,E.timing(v,.3),true);assert.equal(rest.x,base.x);assert.equal(rest.y,base.y);assert.equal(rest.active,true);assert.equal(rest.gateOpen,false);
+  assert.equal(E.arpDisplay(v,base,E.timing(v,.5),false).active,false);
+  assert.equal(E.arpDisplay({...v,arp:false},base,E.timing(v,.5),true).active,false);
+  for(const x of [0,1])for(const direction of ['up','down','updown'])for(let i=0;i<3;i++){
+    const p=E.arpDisplay({...v,direction},{x,y:.5},E.timing(v,i*.5),true);assert.ok(p.x>=0&&p.x<=1);assert.equal(p.baseX,x);
+  }
+  assert.ok(E.arpDisplay({...v,direction:'down'},base,E.timing(v,0),true).x>E.arpDisplay({...v,direction:'down'},base,E.timing(v,1),true).x);
+});
+test('Signal Toys displays the arpeggio cursor and numbered anchors while the silent preview plays',()=>{
+  const h=harness(),ring=h.q('[data-arp-anchor]'),dot=h.q('[data-cursor]'),step=h.q('[data-pad-arp-step]');
+  const attr=(el,key)=>Number(el.getAttribute(key));
+  assert.equal(ring.getAttribute('visibility'),'hidden');
+  h.action('play').click();h.advance(50);assert.equal(h.created(),0);assert.equal(ring.getAttribute('visibility'),'visible');assert.match(step.textContent,/1 \/ 8 · /);assert.notEqual(attr(ring,'cx'),attr(dot,'cx'));
+  const base=attr(ring,'cx');h.advance(180);assert.match(step.textContent,/rest/);assert.equal(attr(dot,'cx'),base);
+  h.advance(100);assert.match(step.textContent,/2 \/ 8/);assert.equal(attr(ring,'cx'),base);
+  h.action('play').click();assert.equal(ring.getAttribute('visibility'),'hidden');assert.equal(step.textContent,'—');assert.equal(attr(dot,'cx'),base);
+  const mode=h.q('[data-field="mode"]').querySelector('select');mode.value='graph';mode.emit('input');
+  const group=h.q('[data-points]'),points=group.querySelectorAll('[data-point]'),labels=group.querySelectorAll('.path-point-label');
+  assert.equal(points.length,4);assert.equal(labels.length,4);assert.equal(points[0].getAttribute('r'),'2.4');assert.equal(points[0].getAttribute('class'),'path-point');
+  assert.equal(labels[0].textContent,1);assert.equal(labels[0].getAttribute('x'),points[0].getAttribute('cx'));assert.equal(labels[0].getAttribute('y'),points[0].getAttribute('cy'));
+});
+test('all three graph editors share the Audio Toys anchor stylesheet and numbered-circle classes',()=>{
+  for(const name of ['audio-toys','image-toys','signal-toys']){
+    const page=fs.readFileSync(require.resolve('../'+name+'/index.html'),'utf8');
+    assert.match(page,/href="\.\.\/assets\/toy-graph\.css"/);assert.match(page,/<svg[^>]*class="[^"]*toy-graph[^"]*"/);
+  }
+  for(const file of ['kaoss-pad.js','image-toys.js','signal-toys.js']){
+    const js=fs.readFileSync(require.resolve('../assets/'+file),'utf8');for(const style of ['path-point','path-point-selected','path-point-label','path-handle-line','path-handle'])assert.ok(js.includes(style),file+' '+style);
+  }
+  const css=fs.readFileSync(require.resolve('../assets/toy-graph.css'),'utf8');
+  assert.match(css,/fill:#23170a;stroke:#ffc15d/);assert.match(css,/fill:#654219;stroke:#fff1bd/);assert.match(css,/text-anchor:middle;dominant-baseline:central;pointer-events:none/);
+});

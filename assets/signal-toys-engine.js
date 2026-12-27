@@ -85,5 +85,19 @@
   }
   function smoothFeatures(previous,next,amount){return Object.fromEntries(Object.entries(next).filter(([,v])=>Number.isFinite(v)).map(([k,v])=>[k,Number.isFinite(previous[k])?previous[k]*amount+v*(1-amount):v]));}
   function noteFor(v,index){const key=Pad.manualKey(v.key),base=Pad.padNote(v.pitch,key,v.octave);return v.arp?Pad.arpNote(base,key,index,v.octaves,v.direction,v.pattern,v.steps):base;}
-  return {schema,defaults,field,validate,project,SOURCE_LABELS,TARGET_LABELS,route,timing,signals,routed,visualState,sampleImage,audioFeatures,smoothFeatures,noteFor,clamp};
+  // The shared XY position still controls the routing matrix. Draw a
+  // separate, relative pitch cursor using the same musical sequence and
+  // clock as note scheduling, rather than modifying the control position.
+  function arpDisplay(v,base,t,playing){
+    const active=!!v.arp&&playing,result={active,x:base.x,y:base.y,baseX:base.x,baseY:base.y,step:t.step+1,total:v.steps,gateOpen:false};
+    if(!active||!t.gate)return result;
+    const notes=Array.from({length:v.steps},(_,i)=>noteFor(v,i)),pitches=notes.map(n=>n.midi),lo=Math.min(...pitches),hi=Math.max(...pitches),note=notes[t.step];
+    result.gateOpen=true;result.note=note.label;
+    if(hi>lo){
+      const span=Math.min(.85,(hi-lo)/36),left=clamp(base.x-span/2,0,1-span);
+      result.x=left+span*(note.midi-lo)/(hi-lo);
+    }
+    return result;
+  }
+  return {schema,defaults,field,validate,project,SOURCE_LABELS,TARGET_LABELS,route,timing,signals,routed,visualState,sampleImage,audioFeatures,smoothFeatures,noteFor,arpDisplay,clamp};
 });

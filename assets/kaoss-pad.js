@@ -911,7 +911,7 @@
         points.forEach((p,index)=>{
           const [x,y]=coord(p),active=index===this.pathSelected;
           make("circle",{class:active?"path-point-selected":"path-point",cx:x,cy:y,r:2.4});
-          make("text",{x:clamp(x,2,98),y:clamp(y,2,98)},String(index+1));
+          make("text",{class:"path-point-label",x:clamp(x,2,98),y:clamp(y,2,98)},String(index+1));
         });
       }
       this.updatePathEditCursor();this.updatePathControls();

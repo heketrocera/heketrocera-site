@@ -467,10 +467,6 @@
 .pad-path-plot [data-pad-path-line]{stroke:#ffc15d;stroke-width:1.5;stroke-linejoin:round;fill:none}
 .pad-path-plot [data-pad-path-close]{stroke:#be8b4b;stroke-width:1.2;stroke-dasharray:5 4;fill:none}
 .pad-path-plot circle{fill:#23170a;stroke:#ffc15d;stroke-width:.85;vector-effect:non-scaling-stroke}
-.pad-path-plot text{fill:#ffe6ad;font:3.3px var(--instrument-type);text-anchor:middle;dominant-baseline:central}
-.pad-path-plot .path-handle-line{stroke:#d7a469;stroke-width:1;stroke-dasharray:3 2;vector-effect:non-scaling-stroke}
-.pad-path-plot .path-handle{fill:#c58b46;stroke:#ffe4a2;stroke-width:1.1}
-.pad-path-plot .path-point-selected{fill:#654219;stroke:#fff1bd;stroke-width:1.5}
 
 .kaoss-instrument[data-pad-surface-mode="graph"] .pad-latch-control{display:none}
 .kaoss-instrument[data-pad-surface-mode="graph"] .pad-surface{cursor:crosshair}

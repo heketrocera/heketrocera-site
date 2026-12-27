@@ -831,3 +831,16 @@ test('background picker keeps No fill while shuffling and a new colour restores 
   const html=fs.readFileSync(require.resolve('../image-toys/index.html'),'utf8');
   assert.match(html,/<details class="it-background-picker">[\s\S]*?data-key="text.background"[\s\S]*?data-key="text.noFill"[\s\S]*?<\/details>/);
 });
+
+test('image graph draws numbered Audio Toys anchors and keeps editable Bézier handle targets',()=>{
+  const w=Object.create(UI.Workspace.prototype);
+  const make=tag=>({tag,attributes:{},children:[],setAttribute(k,v){this.attributes[k]=String(v);},append(n){this.children.push(n);},replaceChildren(){this.children=[];}});
+  const line=make('path'),group=make('g');
+  w.doc={createElementNS:(_,tag)=>make(tag)};w.q=sel=>sel==='[data-xy-line]'?line:group;
+  w.state=E.defaults();Object.assign(w.state.xy,{mode:'graph',points:[{x:.2,y:.3,handle:{x:.1,y:.1}},{x:.8,y:.7}]});w.selected=0;w.syncXYControls=()=>{};w.updateCursor=()=>{};
+  w.drawPath();
+  const anchors=group.children.filter(n=>n.attributes['data-anchor']!==undefined),labels=group.children.filter(n=>n.attributes.class==='path-point-label'),handles=group.children.filter(n=>n.attributes['data-handle']!==undefined);
+  assert.equal(anchors.length,2);assert.equal(anchors[0].attributes.class,'path-point-selected');assert.equal(anchors[1].attributes.class,'path-point');assert.equal(anchors[0].attributes.r,'2.4');
+  assert.deepEqual(labels.map(n=>n.textContent),['1','2']);assert.equal(labels[0].attributes.x,anchors[0].attributes.cx);assert.equal(labels[0].attributes.y,anchors[0].attributes.cy);
+  assert.deepEqual(handles.map(n=>n.attributes['data-handle']),['-1','1']);assert.match(line.attributes.d,/C/);
+});

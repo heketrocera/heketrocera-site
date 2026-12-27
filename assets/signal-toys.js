@@ -15,6 +15,7 @@
   let state=E.defaults(),selected=-1,gesture=null,playing=false,beats=0,anchor=0,anchorBeats=0,raf=0,lastFrame=-Infinity,graph=null,context=null,starting=false,generation=0,timer=null,lastScheduled=-1,lastArp=null,lastNote=null,features={},renderError=false,upload=null,uploadEpoch=0,projectEpoch=0,opening=false,recording=null,take=null,arranging=false;
   const canvas=q("[data-preview]"),renderer=new I.Renderer(canvas,()=>doc.createElement("canvas")),pad=q("[data-pad]"),scope=q("[data-scope]"),scopeCtx=scope.getContext("2d");
   let waveSamples=null,bins=null;
+  const scheduledSteps=new Map();
   const controlMap=new Map();
   function format(key,v){if(percentages.has(key))return Math.round(v*100)+"%";if(key==="cutoff")return Math.round(P.cutoff(v))+" Hz";return Number(v.toFixed(3)).toString();}
   function makeControls(){
@@ -94,29 +95,34 @@
     g.replaceChildren();h.replaceChildren();
     points.forEach((p,i)=>{
       const [x,y]=coords(p);
-      if(i===selected&&p.handle){const a=coords(P.pathHandle(p,-1)),b=coords(P.pathHandle(p,1));h.append(svg("line",{x1:a[0],y1:a[1],x2:b[0],y2:b[1],stroke:"#bb934f","stroke-dasharray":"1 1","stroke-width":".5","pointer-events":"none"}));}
-      g.append(svg("circle",{cx:x,cy:y,r:i===selected?2.5:1.9,fill:i===selected?"#ffe5a4":"#a67d3b",stroke:"#f4d997","stroke-width":".35","data-point":i}));
-      const text=svg("text",{x:x+2.7,y:Math.max(3,y-2.7),fill:"#ffedb0","font-size":"3.2","pointer-events":"none"});text.textContent=i+1;g.append(text);
+      if(i===selected&&p.handle)for(const sign of [-1,1]){
+        const [hx,hy]=coords(P.pathHandle(p,sign));if(Math.hypot(hx-x,hy-y)<.25)continue;
+        h.append(svg("line",{class:"path-handle-line",x1:x,y1:y,x2:hx,y2:hy}));
+        h.append(svg("circle",{class:"path-handle",cx:hx,cy:hy,r:1.55,"data-handle":sign}));
+      }
+      g.append(svg("circle",{class:i===selected?"path-point-selected":"path-point",cx:x,cy:y,r:2.4,"data-point":i}));
+      const text=svg("text",{class:"path-point-label",x:E.clamp(x,2,98),y:E.clamp(y,2,98)});text.textContent=i+1;g.append(text);
     });
     action("delete-point").disabled=selected<0;action("add-point").disabled=state.points.length>=32;
   }
   function pointFrom(event){const r=pad.getBoundingClientRect();return{x:E.clamp((event.clientX-r.left)/r.width),y:E.clamp(1-(event.clientY-r.top)/r.height)};}
-  function changePoint(p,curve=false){
+  function changePoint(p,curve=false,sign=1){
     if(state.values.mode==="pad"){state.values.x=p.x;state.values.y=p.y;updateControls();}
-    else if(state.points[selected]){if(curve){const a=state.points[selected];a.handle={x:p.x-a.x,y:p.y-a.y};}else Object.assign(state.points[selected],p);drawPath();}
+    else if(state.points[selected]){if(curve){const a=state.points[selected];a.handle={x:(p.x-a.x)*sign,y:(p.y-a.y)*sign};}else Object.assign(state.points[selected],p);drawPath();}
     invalidate();
   }
   pad.addEventListener("pointerdown",event=>{
     if(event.button!==0)return;event.preventDefault();pad.focus({preventScroll:true});
-    const p=pointFrom(event);let curve=false;
+    const p=pointFrom(event);let curve=false,sign=1;
     if(state.values.mode==="graph"){
-      const index=event.target.getAttribute("data-point");
-      if(index!==null){selected=Number(index);curve=event.altKey;drawPath();}
+      const index=event.target.getAttribute("data-point"),handle=event.target.getAttribute("data-handle");
+      if(handle!==null&&selected>=0){curve=true;sign=Number(handle);}
+      else if(index!==null){selected=Number(index);curve=event.altKey;drawPath();}
       else if(state.points.length<32){state.points.push(p);selected=state.points.length-1;drawPath();}else return;
     }else changePoint(p);
-    gesture={id:event.pointerId,curve,initial:p};pad.setPointerCapture(event.pointerId);invalidate();
+    gesture={id:event.pointerId,curve,sign,initial:p};pad.setPointerCapture(event.pointerId);invalidate();
   });
-  pad.addEventListener("pointermove",event=>{if(gesture?.id===event.pointerId)changePoint(pointFrom(event),gesture.curve||event.altKey);});
+  pad.addEventListener("pointermove",event=>{if(gesture?.id===event.pointerId)changePoint(pointFrom(event),gesture.curve||event.altKey,gesture.sign);});
   for(const type of ["pointerup","pointercancel","lostpointercapture"])pad.addEventListener(type,event=>{if(gesture?.id===event.pointerId)gesture=null;});
   function deletePoint(){if(selected<0)return;state.points.splice(selected,1);selected=Math.min(selected,state.points.length-1);drawPath();invalidate();}
   pad.addEventListener("keydown",event=>{
@@ -131,7 +137,7 @@
   function clock(){return context?context.currentTime:env.performance.now()/1000;}
   function currentBeats(){return playing?anchorBeats+Math.max(0,clock()-anchor)*state.values.bpm/60:beats;}
   function reanchor(value=currentBeats()){beats=value;anchorBeats=value;anchor=clock();}
-  function resetScheduling(){lastScheduled=-1;if(graph){graph.stopArp();graph.release({...state.values,release:.025},true);}lastArp=null;lastNote=null;}
+  function resetScheduling(){scheduledSteps.clear();lastScheduled=-1;if(graph){graph.stopArp();graph.release({...state.values,release:.025},true);}lastArp=null;lastNote=null;}
   function settings(v){return {...v,envAShape:"flat",envBShape:"flat",envMix:0,envARate:1,envBRate:1,volume:E.clamp(v.volume,0,.4),fmHigh:Math.min(v.fmHigh,v.fmLow)};}
   function routedAt(b){return E.routed(state,E.signals(state,b,features));}
   function tick(){
@@ -152,11 +158,12 @@
           const startBeat=idx*sub,when=now+Math.max(.005,(startBeat-b)*60/v.bpm);
           const nv=routedAt(Math.max(startBeat,b)),note=E.noteFor(nv,idx);
           const duration=(startBeat+sub*nv.gate/100-Math.max(startBeat,b))*60/v.bpm;
-          if(duration>=.015)graph.playArpNote(note,settings(nv),when,duration);lastScheduled=idx;
+          if(duration>=.015){graph.playArpNote(note,settings(nv),when,duration);scheduledSteps.set(idx,{values:nv,note,when,end:when+duration});}lastScheduled=idx;
         }
         // This describes the note belonging to the current visual step,
         // not the one scheduled slightly ahead of it.
-        const note=E.noteFor(v,timing.index);lastNote=note;features.note=E.clamp((note.midi-36)/60);
+        for(const index of scheduledSteps.keys())if(index<timing.index)scheduledSteps.delete(index);
+        const note=E.noteFor(v,timing.index);lastNote=scheduledSteps.get(timing.index)?.note||null;features.note=E.clamp((note.midi-36)/60);
       }else{const note=E.noteFor(v,0);graph.press(note,s);lastNote=note;features.note=E.clamp((note.midi-36)/60);}
     }catch(error){pause("Audio error: "+error.message);disableSound();}
   }
@@ -179,7 +186,7 @@
   async function disableSound(){
     ++generation;starting=false;const position=currentBeats();stopRecording("Sound disabled.");
     if(timer!==null){env.clearInterval(timer);timer=null;}
-    const c=context,g=graph;context=null;graph=null;reanchor(position);lastNote=null;lastArp=null;lastScheduled=-1;
+    const c=context,g=graph;context=null;graph=null;scheduledSteps.clear();reanchor(position);lastNote=null;lastArp=null;lastScheduled=-1;
     try{g?.dispose();}catch{}clearAudioFeatures();updateTransport();invalidate();status(playing?"Playing · sound off":"Paused · sound off");
     if(c&&c.state!=="closed")await c.close().catch(()=>{});
   }
@@ -188,11 +195,25 @@
     if(!waveSamples||!graph||!playing)return;
     scopeCtx.strokeStyle="#ffd563";scopeCtx.beginPath();for(let i=0;i<w;i++){const y=h/2-waveSamples[Math.floor(i*waveSamples.length/w)]*h*2;scopeCtx[i?"lineTo":"moveTo"](i,E.clamp(y,1,h-1));}scopeCtx.stroke();
   }
-  function updateReadouts(b,p,t){
+  function updatePadArp(p,t,effective){
+    // In silent preview use the same planned sequence. With sound enabled,
+    // retain the settings of the scheduled note so live graph motion cannot
+    // change its displayed pitch halfway through a gate.
+    const scheduled=graph&&scheduledSteps.get(t.index),gate=graph&&playing?Number(!!scheduled&&context.currentTime>=scheduled.when&&context.currentTime<scheduled.end&&!!t.gate):t.gate;
+    const display=E.arpDisplay(scheduled?.values||effective,p,{...t,gate},playing),cursor=q("[data-cursor]"),ring=q("[data-arp-anchor]");
+    for(const [node,x,y] of [[cursor,display.x,display.y],[ring,display.baseX,display.baseY]]){
+      node.setAttribute("cx",x*100);node.setAttribute("cy",(1-y)*100);
+    }
+    ring.setAttribute("visibility",display.active?"visible":"hidden");
+    pad.dataset.active=String(playing);pad.dataset.arp=String(display.active);
+    q("[data-pad-arp-step]").textContent=display.active?display.step+" / "+display.total+(display.gateOpen?" · "+display.note:" · rest"):"—";
+    q("[data-pad-arp-help]").hidden=!state.values.arp;
+  }
+  function updateReadouts(b,p,t,effective){
     q("[data-clock]").textContent="Beat "+(Math.floor(b)% (state.values.bars*4)+1)+(state.values.arp?" · Step "+(t.step+1):"")+(lastNote?" · "+lastNote.label:"");
-    const cursor=q("[data-cursor]");cursor.setAttribute("cx",p.x*100);cursor.setAttribute("cy",(1-p.y)*100);
+    updatePadArp(p,t,effective);
     q("[data-pad-readout]").textContent="X "+p.x.toFixed(2)+" · Y "+p.y.toFixed(2);
-    Array.from(q("[data-steps]").children).forEach((e,i)=>e.classList.toggle("active",state.values.arp&&i===t.step&&t.gate===1));
+    Array.from(q("[data-steps]").children).forEach((e,i)=>e.classList.toggle("active",playing&&state.values.arp&&i===t.step&&t.gate===1));
     for(const m of qa("[data-meter]"))m.value=features[m.dataset.meter]??0;
     const line=q("[data-scanline]");line.hidden=!q("[data-scan-toggle]").checked;line.style.top=(t.phase*100)+"%";
   }
@@ -205,13 +226,13 @@
     // When paused, refresh only if settings change; while running, sample one
     // completed frame and feed its features into the next modulation tick.
     Object.assign(features,E.smoothFeatures(features,E.sampleImage(frame,t.phase),v.smooth));
-    updateReadouts(b,p,t);drawScope();
+    updateReadouts(b,p,t,effective);drawScope();
   }
   function safeRender(advance){try{render(advance);renderError=false;}catch(error){if(!renderError){renderError=true;pause("Rendering stopped: "+error.message);}}}
   function animation(now){raf=0;if(!playing)return;if(now-lastFrame>=1000/24){lastFrame=now;safeRender(true);}if(playing)raf=env.requestAnimationFrame(animation);}
   function invalidate(){if(!playing)safeRender(false);}
   function play(){if(playing||opening)return;reanchor();playing=true;lastFrame=-Infinity;resetScheduling();updateTransport();status(graph?"Playing · sound enabled":"Playing · sound off");tick();raf=env.requestAnimationFrame(animation);}
-  function pause(message){if(playing){reanchor();playing=false;}if(raf)env.cancelAnimationFrame(raf);raf=0;stopRecording();resetScheduling();if(graph){const p=graph.master.gain;p.cancelScheduledValues(context.currentTime);p.setValueAtTime(0,context.currentTime);}clearAudioFeatures();updateTransport();status(message||"Paused · "+(graph?"sound enabled":"sound off"));}
+  function pause(message){if(playing){reanchor();playing=false;}if(raf)env.cancelAnimationFrame(raf);raf=0;stopRecording();resetScheduling();if(graph){const p=graph.master.gain;p.cancelScheduledValues(context.currentTime);p.setValueAtTime(0,context.currentTime);}clearAudioFeatures();const p=E.signals(state,beats,features);updateReadouts(beats,p,E.timing(state.values,beats),E.routed(state,p));updateTransport();status(message||"Paused · "+(graph?"sound enabled":"sound off"));}
   function restart(){reanchor(0);renderer.reset();features={};resetScheduling();invalidate();}
   function updateTransport(){
     action("play").textContent=playing?"Pause":"Play";action("play").setAttribute("aria-pressed",playing);action("play").disabled=opening;

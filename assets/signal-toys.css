@@ -10,9 +10,13 @@
 .st-scope canvas { width:100%; height:3.4rem; display:block; }
 .st-meters { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.65rem; color:var(--it-muted); font:300 .8rem/1.25 "Copperplate Light",Georgia,serif; }
 .st-meters meter { display:block; width:100%; height:.8rem; margin-top:.25rem; accent-color:#d6ad60; }
-.st-pad { aspect-ratio:1.45; background:#090705; border:1px solid #7c633e; border-radius:.3rem; overflow:hidden; touch-action:none; user-select:none; cursor:crosshair; }
+.st-pad { aspect-ratio:1; width:100%; max-width:28rem; margin-inline:auto; background:#090705; border:1px solid #7c633e; border-radius:.3rem; overflow:hidden; touch-action:none; user-select:none; cursor:crosshair; }
 .st-pad svg { width:100%; height:100%; display:block; }
 .st-pad [data-point] { cursor:move; }
+.st-pad [data-handle] { cursor:crosshair; }
+.st-pad[data-active="false"] [data-cursor] { opacity:.48; }
+.st-pad[data-active="true"] [data-cursor] { filter:drop-shadow(0 0 1.2px #ffd563); }
+.st-pad-readouts { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:.65rem; }
 .st-adsr,.st-wave { display:block; width:100%; height:4.6rem; background:#090705; border:1px solid #6b583c; border-radius:.25rem; }
 .st-steps { display:grid; grid-template-columns:repeat(8,minmax(0,1fr)); gap:.25rem; }
 .st-steps span { background:#100e0b; border:1px solid #655033; text-align:center; font-size:.85rem; padding:.15rem; border-radius:.2rem; color:#bfac89; }

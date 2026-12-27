@@ -262,7 +262,11 @@ are required.
 - A shared XY pad or closed Bézier graph drives any of its assigned routes.
   Click to add points, drag to move, Alt-drag or Alt-arrow to shape the curve.
   Points remain editable during playback. Trace and stepped motion share the
-  tempo-based loop phase.
+  tempo-based loop phase. All three toy graphs share the numbered Audio Toys
+  anchors and curve-handle styling. During playback, Signal Toys displays a
+  dashed ring for the shared XY control and a moving relative-pitch cursor
+  for the current arp step, returning to the ring on rests. This is a display
+  only: the underlying XY routes are unchanged.
 - The audio engine has oscillator, white/pink noise and FM sources, key and
   octave, ADSR/pitch envelope, filter, delay, chorus and flanger. The arp
   uses the common clock, with up to 16 steps and four octaves.
