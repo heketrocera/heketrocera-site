@@ -49,6 +49,8 @@ Run the audio tests with `node --test tests/kaoss-pad.test.cjs tests/audio-*.tes
 
 The first visual workstation runs locally in the browser, without a build
 step or an uploaded input. Open `/image-toys/` from the homepage or Audio Toys.
+The workspace warns about flashing, flicker and high-contrast patterns, and
+starts paused; exported animations can also contain flashing imagery.
 
 - The generator layer stack starts with A above B and supports one to four
   active channels. Add a channel above the stack; reorder using the grip or
@@ -56,7 +58,12 @@ step or an uploaded input. Open `/image-toys/` from the homepage or Audio Toys.
   blend mode. Normal, multiply, screen, overlay, difference, exclusion,
   darken, lighten, add, subtract, hard/soft light, luminance mask and
   displacement are available. Each layer can generate a procedural pattern,
-  use an imported local image or receive typography. Imported images and text
+  use an imported local image or receive typography. Geometric/fractal
+  sources include Sierpiński triangle, Sierpiński carpet, Mandelbrot,
+  Julia set, hexagonal lattice and Truchet tiles. Spatial frequency sets
+  repetition density or fractal zoom; distortion warps the geometry,
+  and angle, colours and loop cycles behave like the other sources.
+  Imported images and text
   can optionally have transparent backgrounds for compositing; the final
   output is flattened onto black before the effects rack.
 - The Typographic Generator changes word, font and the text/background colour
@@ -69,7 +76,7 @@ step or an uploaded input. Open `/image-toys/` from the homepage or Audio Toys.
   Enter your own text; the font remains the same until Font is clicked again.
   The local default uses Schelter Antiqua. Font shuffling chooses from a bundled
   selection of Google Fonts families and loads the actual typeface on demand;
-  no API key or full library download is needed. Failed requests retain the
+  Google Fonts requires its own optional consent. No API key or full library download is needed. Failed requests retain the
   previous font. The linked specimen page opens only when requested.
 - Text Animator is a separate movable panel with 11 animation modes, scope,
   amount, character phase, tracking and loop cycles. Route text to any
@@ -101,7 +108,9 @@ step or an uploaded input. Open `/image-toys/` from the homepage or Audio Toys.
   also resets the existing recursive feedback. Time delay, echo decay,
   colour frequency/saturation/hue phase are modulation targets.
   Dual waveform modulation and both XY axes use a shared pop-out
-  target picker. Choose an active channel, Text Animator or an
+  target picker. It is a modeless floating window with move and resize controls;
+  playback, the pad and other windows remain interactive while it is open.
+  Choose an active channel, Text Animator or an
   individual effect to see only that category's parameters. Procedural
   channels expose spatial frequency, distortion, angle, integer cycles
   per loop and opacity, plus hue, saturation and lightness for each
@@ -131,7 +140,8 @@ step or an uploaded input. Open `/image-toys/` from the homepage or Audio Toys.
   resize geometry as Audio Toys. Move by the grip, resize with ↔, or use
   the arrow keys; click a window to raise it. Switch back to the normal
   grid without losing either arrangement. Both layouts stay in memory for
-  the page session. Narrow screens fall back to the grid. The default
+  the page session, or across visits when the optional Image Toys layout
+  preference is enabled. Narrow screens fall back to the grid. The default
   respects reduced-motion preferences.
 - PNG exports the displayed image. GIF renders the selected loop offline
   using a 256-colour palette and a 25-million-frame-pixel budget. WebM uses
@@ -187,8 +197,11 @@ redirects or server configuration are installed by this change.
 
 A shared floating phosphermoth notice appears until a visitor makes a
 choice. Essential consent storage lasts up to 90 days. YouTube embeds,
-Adobe InDesign embeds and saving the Audio Toys arrangement are separate
-optional choices and remain off until accepted. Declining does not block
+Adobe InDesign embeds, saving the Audio Toys arrangement, saving the Image
+Toys arrangement, and Google Fonts requests are separate optional choices
+and remain off until accepted. Older choices preserve their original expiry;
+new categories default to off. Revoking a layout preference removes that
+layout’s storage. Revoking Google Fonts restores the local typeface. Declining does not block
 ordinary local content or the Audio Toys themselves. A visitor can change
 or withdraw choices through the footer or the privacy page.
 

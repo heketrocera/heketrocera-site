@@ -7,26 +7,39 @@
 })(typeof window==="object"?window:globalThis,function(){
   "use strict";
   const KEY="heketrocera.cookie-preferences.v1";
-  const VERSION=1,TTL=90*24*60*60*1000;
-  const CATEGORIES=["youtube","adobe","workspace"];
+  const VERSION=2,TTL=90*24*60*60*1000;
+  const CATEGORIES=["youtube","adobe","workspace","imageWorkspace","googleFonts"];
   const WORKSPACE_KEYS=["heketrocera.audio-workspace.layout.v1","heketrocera.audio-workspace.free.v1"];
+  const IMAGE_WORKSPACE_KEY="heketrocera.image-workspace.layout.v1";
   const all=value=>Object.fromEntries(CATEGORIES.map(key=>[key,value===true]));
   function createConsent(storage,now=Date.now){
     const subscribers=new Set();
     const remove=key=>{try{storage?.removeItem(key);}catch{}};
-    const clearWorkspace=()=>WORKSPACE_KEYS.forEach(remove);
+    const clearDisallowed=value=>{
+      if(!value?.workspace)WORKSPACE_KEYS.forEach(remove);
+      if(!value?.imageWorkspace)remove(IMAGE_WORKSPACE_KEY);
+    };
     function read(){
       let raw;
       try{raw=storage?.getItem(KEY);}catch{return undefined;}
       if(!raw)return null;
       try{
         const value=JSON.parse(raw);
-        if(value?.version!==VERSION||!Number.isFinite(value.expiresAt)||value.expiresAt<=now()||
-            !CATEGORIES.every(key=>typeof value[key]==="boolean")){
-          remove(KEY);clearWorkspace();return null;
+        if(!Number.isFinite(value?.expiresAt)||value.expiresAt<=now()){
+          remove(KEY);clearDisallowed(null);return null;
+        }
+        // Preserve existing decisions and their original expiry. New uses
+        // require their own opt-in, rather than inheriting older acceptance.
+        if(value.version===1&&["youtube","adobe","workspace"].every(key=>typeof value[key]==="boolean")){
+          const migrated={version:VERSION,expiresAt:value.expiresAt,...all(false),youtube:value.youtube,adobe:value.adobe,workspace:value.workspace};
+          try{storage?.setItem(KEY,JSON.stringify(migrated));}catch{}
+          clearDisallowed(migrated);return migrated;
+        }
+        if(value.version!==VERSION||!CATEGORIES.every(key=>typeof value[key]==="boolean")){
+          remove(KEY);clearDisallowed(null);return null;
         }
         return {version:VERSION,expiresAt:value.expiresAt,...Object.fromEntries(CATEGORIES.map(key=>[key,value[key]]))};
-      }catch{remove(KEY);return null;}
+      }catch{remove(KEY);clearDisallowed(null);return null;}
     }
     let choice=read()??null;
     function get(){
@@ -40,7 +53,7 @@
       const previous=get();
       choice={version:VERSION,expiresAt:now()+TTL,...Object.fromEntries(CATEGORIES.map(key=>[key,values[key]===true]))};
       try{storage?.setItem(KEY,JSON.stringify(choice));}catch{}
-      if(!choice.workspace)clearWorkspace();
+      clearDisallowed(choice);
       notify(previous);
       return {...choice};
     }
@@ -49,10 +62,10 @@
       if(fromStorage||expired){
         const next=read();
         if(expired&&next===undefined){
-          choice=null;clearWorkspace();notify(previous);
+          choice=null;clearDisallowed(null);notify(previous);
         }else if(next!==undefined&&JSON.stringify(next)!==JSON.stringify(choice)){
           choice=next;
-          if(!choice?.workspace)clearWorkspace();
+          clearDisallowed(choice);
           notify(previous);
         }
       }
@@ -110,7 +123,7 @@
     floater.innerHTML=`
       <div class="cookie-moth-bubble">
         <h2 tabindex="-1" data-cookie-heading>May I use optional cookies?</h2>
-        <p>Allow YouTube and Adobe embeds and remember your Audio Toys layout? I remember your choice for 90 days.</p>
+        <p>Allow optional media, Google Fonts and saved instrument layouts? I remember your choices for 90 days.</p>
         <div class="cookie-choice-buttons">
           <button type="button" data-cookie-accept>Accept</button>
           <button type="button" data-cookie-decline>Decline</button>
@@ -125,6 +138,8 @@
           <label><input type="checkbox" data-cookie-category-choice="youtube"> YouTube television embeds</label>
           <label><input type="checkbox" data-cookie-category-choice="adobe"> Adobe CV and zine embeds</label>
           <label><input type="checkbox" data-cookie-category-choice="workspace"> Remember Audio Toys layout</label>
+          <label><input type="checkbox" data-cookie-category-choice="imageWorkspace"> Remember Image Toys layout</label>
+          <label><input type="checkbox" data-cookie-category-choice="googleFonts"> Google Fonts typeface requests</label>
           <button type="button" data-cookie-save>Save preferences</button>
         </div>
       </div>
@@ -161,16 +176,22 @@
     for(const control of document.querySelectorAll("[data-cookie-settings]")){
       control.hidden=false;control.addEventListener("click",()=>open(control,true));
     }
+    let expiryTimer=null;
+    function scheduleExpiry(){
+      if(expiryTimer!==null)env.clearTimeout(expiryTimer);
+      const choice=consent.get();
+      if(choice)expiryTimer=env.setTimeout(()=>{consent.refresh();scheduleExpiry();},Math.max(1,Math.min(2147483647,choice.expiresAt-Date.now()+1)));
+    }
     consent.subscribe(choice=>{
       if(choice)close();else open();
-      applyMedia(document,consent,env);
+      applyMedia(document,consent,env);scheduleExpiry();
     });
     env.addEventListener("storage",event=>{if(event.key===KEY||event.key===null)consent.refresh(true);});
     env.addEventListener("pageshow",()=>consent.refresh());
     document.addEventListener("visibilitychange",()=>{if(!document.hidden)consent.refresh();});
     if(!consent.get())open(null,false);
-    applyMedia(document,consent,env);
-    return consent;
+    applyMedia(document,consent,env);scheduleExpiry();
+    return Object.assign(consent,{openPreferences:trigger=>open(trigger,true)});
   }
-  return {KEY,TTL,CATEGORIES,WORKSPACE_KEYS,all,createConsent,applyMedia,mount};
+  return {KEY,TTL,VERSION,CATEGORIES,WORKSPACE_KEYS,IMAGE_WORKSPACE_KEY,all,createConsent,applyMedia,mount};
 });

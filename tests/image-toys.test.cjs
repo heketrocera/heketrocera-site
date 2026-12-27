@@ -51,7 +51,7 @@ test('colour shuffling always changes both colours and guarantees high luminance
 
 test('Google font requests only update the font after a successful font load',async()=>{
   const status={},s=E.defaults();let behaviour='success',removed=0,requests=[];
-  const ws={state:s,fontBusy:false,fontEpoch:0,fontSheet:null,q:()=>status,sync(){},env:{setTimeout(){}},
+  const ws={state:s,fontBusy:false,fontEpoch:0,fontSheet:null,q:()=>status,sync(){},env:{setTimeout(){},HeketroceraCookies:{allows:key=>key==="googleFonts"}},
     doc:{createElement(){const events={};return {events,addEventListener(n,fn){events[n]=fn;},remove(){removed++;}};},
       head:{append(link){requests.push(link.href);link.events[behaviour==='success'?'load':'error']();}},
       fonts:{async load(){return [{status:'loaded'}];}}}};
@@ -63,14 +63,56 @@ test('Google font requests only update the font after a successful font load',as
   assert.equal(s.text.font,selected);assert.match(status.textContent,/Kept the previous/);assert.equal(removed,1);assert.equal(ws.fontBusy,false);
 });
 
+test('Google Fonts stays local and opens preferences before consent, and withdrawal removes an in-flight request',async()=>{
+  const s=E.defaults(),status={},requests=[];let allowed=false,opened=0,loads=0,removed=0,link;
+  const ws=Object.assign(Object.create(UI.Workspace.prototype),{state:s,fontBusy:false,fontEpoch:0,fontSheet:null,pendingFontSheet:null,exporting:null,q:()=>status,sync(){},mark(){},
+    env:{setTimeout(){},HeketroceraCookies:{allows:key=>key==='googleFonts'&&allowed,openPreferences(){opened++;}}},
+    doc:{createElement(){const events={};return {events,addEventListener(n,fn){events[n]=fn;},remove(){removed++;}};},
+      head:{append(l){requests.push(l.href);link=l;}},fonts:{async load(){loads++;return [{status:'loaded'}];}}}});
+  await ws.shuffleFont();assert.equal(opened,1);assert.deepEqual(requests,[]);assert.equal(s.text.font,E.defaults().text.font);
+  allowed=true;const loading=ws.shuffleFont();assert.equal(requests.length,1);
+  allowed=false;ws.updateFontPermission();assert.ok(removed>0);assert.equal(ws.fontBusy,false);
+  link.events.load();await loading;assert.equal(loads,0);assert.equal(s.text.font,E.defaults().text.font);
+});
 test('procedural generators are deterministic, animated and periodic for a complete loop',()=>{
   const s=E.defaults().a,w=42,h=28;
-  for(const source of ['interference','radial','spiral','stripes','grid','checker','noise','grain','solid']){
+  for(const source of ['interference','radial','spiral','stripes','grid','checker','noise','grain','sierpinski','carpet','mandelbrot','julia','hexagonal','truchet','solid']){
     const settings={...s,source,cycles:2},a=pixels(w,h),b=pixels(w,h),c=pixels(w,h);
     E.procedural(a,w,h,settings,.125);E.procedural(b,w,h,settings,1.125);E.procedural(c,w,h,settings,.29);
     assert.deepEqual(a,b,source);if(source!=='solid')assert.notDeepEqual(a,c,source);
     assert.ok(a.every((n,i)=>i%4!==3||n===255));
   }
+});
+
+test('all four sources can select geometrical patterns; their controls modify the rendered image',()=>{
+  const html=fs.readFileSync(require.resolve('../image-toys/index.html'),'utf8'),s=E.defaults(),w=96,h=64;
+  const sources=['sierpinski','carpet','mandelbrot','julia','hexagonal','truchet'],samples=[];
+  for(const id of E.CHANNEL_IDS){
+    const select=html.match(new RegExp('<select data-key="'+id+'\\.source">([\\s\\S]*?)</select>'))[1];
+    for(const source of sources)assert.ok(select.includes('value="'+source+'"'),id+'.'+source);
+  }
+  for(const source of sources){
+    const cfg={...s.a,source,frequency:4,angle:0,distortion:12,cycles:1};
+    const frame=(settings,phase=.125)=>E.procedural(pixels(w,h),w,h,settings,phase);
+    const a=frame(cfg);samples.push(a);
+    assert.ok(new Set(a.filter((_,i)=>i%4===0)).size>1,source+' tonal variation');
+    for(const [key,value] of [['frequency',9],['angle',41],['distortion',48],['cycles',3]]){
+      assert.notDeepEqual(frame({...cfg,[key]:value}),a,source+' '+key);
+    }
+    assert.deepEqual(frame(cfg,1.125),a,source+' loop');
+    assert.deepEqual(frame({...cfg,cycles:0},.1),frame({...cfg,cycles:0},.77),source+' static');
+    s.a.source=source;
+    const targets=E.activeTargets(s);assert.ok(targets['a.frequency']&&targets['a.cycles']&&targets['a.high.hue'],source+' targets');
+  }
+  for(let i=0;i<samples.length;i++)for(let j=i+1;j<samples.length;j++)assert.notDeepEqual(samples[i],samples[j],sources[i]+' vs '+sources[j]);
+});
+
+test('the photosensitivity warning precedes the preview, and playback starts paused',()=>{
+  const html=fs.readFileSync(require.resolve('../image-toys/index.html'),'utf8');
+  const js=fs.readFileSync(require.resolve('../assets/image-toys.js'),'utf8');
+  assert.match(html,/id="flash-warning"[\s\S]*?Photosensitivity warning[\s\S]*?flashing[\s\S]*?data-preview/);
+  assert.match(html,/data-action="play" aria-pressed="false"[^>]*>Play<\/button>/);
+  assert.match(js,/this\.playing=false;/);
 });
 
 test('channel blend and every effect have dry bypasses, and mix endpoints are exact',()=>{
@@ -613,7 +655,8 @@ test('shared pop-out picker opens at current channel, browses categories, picks 
   for(const sel of ['[data-target-title]','[data-target-current]','[data-target-groups]','[data-target-options]'])fields[sel]=element();
   const dialog=element('dialog'),ws=Object.assign(Object.create(UI.Workspace.prototype),{state,exporting:null,doc:{createElement:element},
     q:sel=>fields[sel],all:sel=>buttons,mark(){this.marked=true;},targetDialog:dialog});
-  dialog.showModal=()=>dialog.open=true;dialog.close=()=>{dialog.open=false;ws.targetPickerClosed();};
+  dialog.show=()=>dialog.open=true;dialog.showModal=()=>{throw Error('Must remain modeless');};dialog.close=()=>{dialog.open=false;ws.targetPickerClosed();};
+  ws.targetWindow={open(){dialog.show();},fit(){},finish(){}};
   ws.syncTargetButtons();
   ws.openTargetPicker('xy.targetX',buttons[1]);assert.equal(dialog.open,true);
   assert.equal(ws.targetPickerGroup,'channel-a');assert.match(fields['[data-target-title]'].textContent,/horizontal/);
@@ -621,11 +664,15 @@ test('shared pop-out picker opens at current channel, browses categories, picks 
   const descendants=el=>el.children.flatMap(child=>[child,...descendants(child)]);
   const optionIds=()=>descendants(fields['[data-target-options]']).filter(e=>e.dataset.action==='target-select').map(e=>e.dataset.target);
   ws.selectTargetGroup('channel-b');assert.ok(optionIds().includes('b.high.hue'));assert.ok(optionIds().every(key=>key.startsWith('b.')));
+  ws.targetSignature=state.layerOrder.join(',');state.b.source='text';ws.syncTargets();assert.deepEqual(optionIds(),['b.opacity']);assert.equal(dialog.open,true);
+  state.b.source='julia';ws.syncTargets();assert.ok(optionIds().includes('b.high.hue'));assert.equal(dialog.open,true);
   ws.pickTarget('b.high.hue');assert.equal(state.xy.targetX,'b.high.hue');assert.equal(state.xy.targetY,'a.distortion');assert.equal(state.mod.target,'a.distortion');
   assert.equal(dialog.open,false);assert.equal(focused,buttons[1]);assert.match(buttons[1].label.textContent,/B · Highlight hue/);
   ws.openTargetPicker('mod.target',buttons[0]);ws.selectTargetGroup('time');assert.deepEqual(optionIds(),['effects.time.delay','effects.time.decay']);
   ws.pickTarget('effects.time.delay');assert.equal(state.mod.target,'effects.time.delay');
-  ws.openTargetPicker('xy.targetY',buttons[2]);ws.selectTargetGroup('channel-a');dialog.close();assert.equal(state.xy.targetY,'a.distortion');
+  ws.openTargetPicker('xy.targetY',buttons[2]);ws.selectTargetGroup('channel-a');
+  ws.openTargetPicker('mod.target',buttons[0]);assert.equal(dialog.open,true);assert.equal(ws.targetPickerKey,'mod.target');assert.equal(ws.targetPickerGroup,'time');
+  dialog.close();assert.equal(state.xy.targetY,'a.distortion');
   ws.exporting={};ws.syncTargetButtons();assert.ok(buttons.every(btn=>btn.disabled));ws.openTargetPicker('mod.target',buttons[0]);assert.equal(dialog.open,false);
   const html=fs.readFileSync(require.resolve('../image-toys/index.html'),'utf8');assert.equal((html.match(/data-action="target-open"/g)||[]).length,3);assert.match(html,/<dialog[^>]*data-target-dialog/);assert.doesNotMatch(html,/data-targets/);
 });

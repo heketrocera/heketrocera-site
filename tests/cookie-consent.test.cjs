@@ -1,7 +1,7 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path');
-const {KEY,TTL,WORKSPACE_KEYS,all,createConsent,applyMedia}=require('../assets/cookie-consent.js');
+const {KEY,TTL,VERSION,CATEGORIES,WORKSPACE_KEYS,IMAGE_WORKSPACE_KEY,all,createConsent,applyMedia}=require('../assets/cookie-consent.js');
 
 function storageHarness(){
   const values=new Map(),read=[],written=[],removed=[];
@@ -15,11 +15,11 @@ test('no decision is fail-closed: only essential choice is inspected or saved',(
   const h=storageHarness();
   const consent=createConsent(h.storage,()=>1000);
   assert.equal(consent.get(),null);
-  for(const key of ['youtube','adobe','workspace'])assert.equal(consent.allows(key),false);
+  for(const key of CATEGORIES)assert.equal(consent.allows(key),false);
   assert.deepEqual(h.read,[KEY]);assert.deepEqual(h.written,[]);
   consent.set(all(false));
   assert.deepEqual(h.written,[KEY]);
-  assert.deepEqual(h.removed,WORKSPACE_KEYS);
+  assert.deepEqual(h.removed,[...WORKSPACE_KEYS,IMAGE_WORKSPACE_KEY]);
   const next=createConsent(h.storage,()=>2000);
   assert.equal(next.get().expiresAt,1000+TTL);
   assert.equal(next.allows('youtube'),false);
@@ -35,6 +35,28 @@ test('separate permissions persist; revoking workspace removes its two saved lay
   restored.set({youtube:true,adobe:false,workspace:false});
   assert.equal(restored.allows('youtube'),true);assert.equal(restored.allows('adobe'),false);
   assert.ok(WORKSPACE_KEYS.every(key=>!h.values.has(key)));
+});
+test('version-one choices migrate with their expiry intact and both new purposes denied',()=>{
+  const h=storageHarness(),expiresAt=1000+TTL;
+  h.values.set(KEY,JSON.stringify({version:1,expiresAt,youtube:true,adobe:false,workspace:true}));
+  for(const key of WORKSPACE_KEYS)h.values.set(key,'audio');
+  h.values.set(IMAGE_WORKSPACE_KEY,'orphan');
+  const c=createConsent(h.storage,()=>2000);
+  assert.equal(c.get().version,VERSION);assert.equal(c.get().expiresAt,expiresAt);
+  assert.equal(c.allows('youtube'),true);assert.equal(c.allows('workspace'),true);
+  assert.equal(c.allows('imageWorkspace'),false);assert.equal(c.allows('googleFonts'),false);
+  assert.ok(WORKSPACE_KEYS.every(key=>h.values.has(key)));assert.ok(!h.values.has(IMAGE_WORKSPACE_KEY));
+  assert.equal(JSON.parse(h.values.get(KEY)).version,VERSION);
+});
+test('new font and layout preferences are independent and revocation removes only the relevant saved layout',()=>{
+  const h=storageHarness(),c=createConsent(h.storage,()=>1000);
+  c.set({workspace:true,imageWorkspace:true,googleFonts:true});
+  for(const key of WORKSPACE_KEYS)h.values.set(key,'audio');h.values.set(IMAGE_WORKSPACE_KEY,'image');
+  const other=createConsent(h.storage,()=>2000);other.set({workspace:true,imageWorkspace:false,googleFonts:false});
+  c.refresh(true);assert.equal(c.allows('googleFonts'),false);assert.equal(c.allows('imageWorkspace'),false);
+  assert.ok(WORKSPACE_KEYS.every(key=>h.values.has(key)));assert.ok(!h.values.has(IMAGE_WORKSPACE_KEY));
+  c.set({workspace:false,imageWorkspace:true,googleFonts:false});h.values.set(IMAGE_WORKSPACE_KEY,'image');
+  assert.ok(WORKSPACE_KEYS.every(key=>!h.values.has(key)));assert.ok(h.values.has(IMAGE_WORKSPACE_KEY));
 });
 test('choices expire and a cross-tab refusal updates other open pages',()=>{
   const h=storageHarness();let now=1000;
@@ -100,6 +122,12 @@ test('every public page loads the consent controller and offers privacy/preferen
     assert.ok(/<script src="[^"]*assets\/cookie-consent\.js" defer><\/script>/.test(html),page);
     assert.ok(/href="[^"]*privacy-policy\/">Privacy policy<\/a>/.test(html),page);
     assert.ok(html.includes('data-cookie-settings hidden>Cookie preferences'),page);
+    const foot=html.match(/<footer\b[\s\S]*?<\/footer>/i)?.[0]||'';
+    const cv=foot.match(/<a href="([^"]+)"[^>]*>CV<\/a>/);
+    assert.ok(cv,page+' footer CV');
+    const destination=cv[1].startsWith('/')?path.join(root,cv[1]):path.resolve(path.dirname(page),cv[1]);
+    assert.equal(path.resolve(destination),path.join(root,'leahs-cv'));
+    assert.doesNotMatch(html.match(/<header\b[\s\S]*?<\/header>/i)?.[0]||'',/>CV<\/a>/);
     for(const tag of html.matchAll(/<(?:script|iframe)\b[^>]*>/gi))
       assert.ok(!/\ssrc\s*=\s*["'](?:https?:)?\/\//i.test(tag[0]),page+' eager external resource');
     if(page.includes('audio-toys'))assert.ok(html.indexOf('cookie-consent.js')<html.indexOf('audio-workspace.js'));

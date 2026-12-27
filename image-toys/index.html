@@ -24,7 +24,6 @@
     <nav class="site-nav" aria-label="Main navigation">
       <ul>
         <li><a href="../#about">About</a></li>
-        <li><a href="../leahs-cv/">CV</a></li>
         <li>
           <a class="songs-nav-desktop" href="../#heketroceran-songs">Heketroceran Songs</a>
           <a class="songs-nav-mobile" href="../heketroceran-songs/">Heketroceran Songs</a>
@@ -50,6 +49,7 @@
         <button type="button" data-action="reset-layout">Reset layout</button>
       </div>
     </div>
+    <p class="it-flash-warning" id="flash-warning"><strong>Photosensitivity warning:</strong> Image Toys can produce rapid flashing, flickering and high-contrast patterns that may trigger seizures or discomfort in people with photosensitivity. Playback starts paused. Take care when playing or sharing animated outputs.</p>
     <p class="it-note it-layout-help" data-layout-help hidden>Drag window grips or use the arrow buttons to arrange windows.</p>
     <div class="it-grid" data-panels data-layout-mode="docked">
       <section class="it-panel it-preview" data-panel="preview" aria-labelledby="preview-title">
@@ -64,10 +64,10 @@
         </header>
         <div class="it-panel-body">
           <div class="it-monitor">
-            <canvas data-preview width="480" height="270" role="img" aria-label="Live composite output">Enable JavaScript to render the visual signal.</canvas>
+            <canvas data-preview width="480" height="270" role="img" aria-label="Live composite output" aria-describedby="flash-warning">Enable JavaScript to render the visual signal.</canvas>
           </div>
           <div class="it-transport">
-            <button type="button" data-action="play" aria-pressed="true">Pause</button>
+            <button type="button" data-action="play" aria-pressed="false" aria-describedby="flash-warning">Play</button>
             <button type="button" data-action="restart">Restart</button>
             <button type="button" data-action="reset-feedback">Clear history</button>
             <output data-time>0.00 / 4.00 s</output>
@@ -154,6 +154,14 @@
                     <option value="checker">Checkerboard</option>
                     <option value="noise">Fractal noise</option>
                     <option value="grain">Grain</option>
+                    <optgroup label="Geometric and fractal">
+                      <option value="sierpinski">Sierpiński triangle</option>
+                      <option value="carpet">Sierpiński carpet</option>
+                      <option value="mandelbrot">Mandelbrot</option>
+                      <option value="julia">Julia set</option>
+                      <option value="hexagonal">Hexagonal lattice</option>
+                      <option value="truchet">Truchet tiles</option>
+                    </optgroup>
                     <option value="solid">Solid colour</option>
                     <option value="text">Typography</option>
                     <option value="image">Imported image</option>
@@ -230,6 +238,14 @@
                     <option value="checker">Checkerboard</option>
                     <option value="noise" selected>Fractal noise</option>
                     <option value="grain">Grain</option>
+                    <optgroup label="Geometric and fractal">
+                      <option value="sierpinski">Sierpiński triangle</option>
+                      <option value="carpet">Sierpiński carpet</option>
+                      <option value="mandelbrot">Mandelbrot</option>
+                      <option value="julia">Julia set</option>
+                      <option value="hexagonal">Hexagonal lattice</option>
+                      <option value="truchet">Truchet tiles</option>
+                    </optgroup>
                     <option value="solid">Solid colour</option>
                     <option value="text">Typography</option>
                     <option value="image">Imported image</option>
@@ -306,6 +322,14 @@
                     <option value="checker">Checkerboard</option>
                     <option value="noise">Fractal noise</option>
                     <option value="grain">Grain</option>
+                    <optgroup label="Geometric and fractal">
+                      <option value="sierpinski">Sierpiński triangle</option>
+                      <option value="carpet">Sierpiński carpet</option>
+                      <option value="mandelbrot">Mandelbrot</option>
+                      <option value="julia">Julia set</option>
+                      <option value="hexagonal">Hexagonal lattice</option>
+                      <option value="truchet">Truchet tiles</option>
+                    </optgroup>
                     <option value="solid">Solid colour</option>
                     <option value="text">Typography</option>
                     <option value="image">Imported image</option>
@@ -382,6 +406,14 @@
                     <option value="checker">Checkerboard</option>
                     <option value="noise">Fractal noise</option>
                     <option value="grain">Grain</option>
+                    <optgroup label="Geometric and fractal">
+                      <option value="sierpinski">Sierpiński triangle</option>
+                      <option value="carpet">Sierpiński carpet</option>
+                      <option value="mandelbrot">Mandelbrot</option>
+                      <option value="julia">Julia set</option>
+                      <option value="hexagonal">Hexagonal lattice</option>
+                      <option value="truchet">Truchet tiles</option>
+                    </optgroup>
                     <option value="solid">Solid colour</option>
                     <option value="text">Typography</option>
                     <option value="image">Imported image</option>
@@ -466,7 +498,7 @@
             <span data-font-name>WF Schelter Antiqua</span>
             <a data-font-link href="https://fonts.google.com/" target="_blank" rel="noopener noreferrer" hidden>View on Google Fonts ↗</a>
           </div>
-          <p class="it-note" data-font-status role="status">Font shuffling requests the selected typeface from Google Fonts.</p>
+          <p class="it-note" data-font-status role="status">Google Fonts is optional. Allow it in Cookie preferences to shuffle typefaces.</p>
           <div class="it-pair">
             <label class="it-colour">Text colour<input type="color" data-key="text.colour" value="#F4D997">
             </label>
@@ -855,7 +887,7 @@
           <label class="it-check">
             <input type="checkbox" data-key="mod.enabled"> Enable modulation</label>
           <label>Target
-            <button type="button" class="it-target-trigger" data-action="target-open" data-target-picker="mod.target" aria-haspopup="dialog" aria-controls="it-target-picker"><span data-target-label>A · Distortion</span><span aria-hidden="true">▾</span></button>
+            <button type="button" class="it-target-trigger" data-action="target-open" data-target-picker="mod.target" aria-haspopup="dialog" aria-expanded="false" aria-controls="it-target-picker"><span data-target-label>A · Distortion</span><span aria-hidden="true">▾</span></button>
           </label>
           <div class="it-wave-preview">
             <svg viewBox="0 0 300 80" role="img" aria-label="Blended modulation waveform" preserveAspectRatio="none">
@@ -937,10 +969,10 @@
           </div>
           <div class="it-pair">
             <label>Horizontal
-              <button type="button" class="it-target-trigger" data-action="target-open" data-target-picker="xy.targetX" aria-haspopup="dialog" aria-controls="it-target-picker"><span data-target-label>A · Spatial frequency</span><span aria-hidden="true">▾</span></button>
+              <button type="button" class="it-target-trigger" data-action="target-open" data-target-picker="xy.targetX" aria-haspopup="dialog" aria-expanded="false" aria-controls="it-target-picker"><span data-target-label>A · Spatial frequency</span><span aria-hidden="true">▾</span></button>
             </label>
             <label>Vertical
-              <button type="button" class="it-target-trigger" data-action="target-open" data-target-picker="xy.targetY" aria-haspopup="dialog" aria-controls="it-target-picker"><span data-target-label>A · Distortion</span><span aria-hidden="true">▾</span></button>
+              <button type="button" class="it-target-trigger" data-action="target-open" data-target-picker="xy.targetY" aria-haspopup="dialog" aria-expanded="false" aria-controls="it-target-picker"><span data-target-label>A · Distortion</span><span aria-hidden="true">▾</span></button>
             </label>
           </div>
           <div class="it-xy-surface" data-xy-surface tabindex="0" role="group" aria-label="XY modulator. Hold to modulate; Space holds, L toggles latch. Arrow keys move the pad.">
@@ -1059,14 +1091,18 @@
           <h2 id="it-target-picker-title" data-target-title>Choose modulation target</h2>
           <p class="it-note" data-target-current></p>
         </div>
-        <button type="button" data-action="target-close" aria-label="Close target picker">×</button>
+        <div class="it-target-window-tools">
+          <button type="button" class="it-grip" data-target-move aria-label="Move target window" title="Drag to move or use arrow keys">⠿</button>
+          <button type="button" class="it-resize" data-target-resize aria-label="Resize target window" title="Drag horizontally or use arrow keys">↔</button>
+          <button type="button" data-action="target-close" aria-label="Close target picker">×</button>
+        </div>
       </div>
       <div class="it-target-picker-grid">
         <div class="it-target-categories" data-target-groups role="group" aria-label="Target categories"></div>
         <div class="it-target-options" data-target-options role="group" aria-label="Modulation controls"></div>
       </div>
     </dialog>
-    <p class="it-note it-privacy">Images and exports are processed locally; no images or entered text are uploaded. Choosing Font requests a Google Fonts stylesheet and typeface. The default local typeface and all other controls work without that connection.</p>
+    <p class="it-note it-privacy">Images and exports are processed locally; no images or entered text are uploaded. With your permission, choosing Font requests a Google Fonts stylesheet and typeface. Layout saving is also optional. The local typeface and other controls work without these preferences.</p>
     <noscript>
       <p>Enable JavaScript to use Image Toys.</p>
     </noscript>
@@ -1089,6 +1125,7 @@
       </ul>
       <a class="footer-email" href="mailto:heketrocera@gmail.com">heketrocera@gmail.com</a>
       <div class="footer-privacy-links">
+        <a href="../leahs-cv/">CV</a>
         <a href="../privacy-policy/">Privacy policy</a>
         <button type="button" data-cookie-settings hidden>Cookie preferences</button>
       </div>

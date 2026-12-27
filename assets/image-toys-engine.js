@@ -30,7 +30,7 @@
     ...["low","high"].flatMap(colour=>COLOUR_COMPONENTS.map(([key,label,min,max])=>
       [id+"."+colour+"."+key,[id.toUpperCase()+" · "+(colour==="low"?"Shadow":"Highlight")+" "+label.toLowerCase(),min,max]]))
   ]));
-  const SOURCE_LABELS={interference:"Wave interference",stripes:"Sine stripes",radial:"Radial waves",spiral:"Spiral",grid:"Geometric grid",checker:"Checkerboard",noise:"Fractal noise",grain:"Grain",solid:"Solid colour",text:"Typography",image:"Imported image"};
+  const SOURCE_LABELS={interference:"Wave interference",stripes:"Sine stripes",radial:"Radial waves",spiral:"Spiral",grid:"Geometric grid",checker:"Checkerboard",noise:"Fractal noise",grain:"Grain",sierpinski:"Sierpiński triangle",carpet:"Sierpiński carpet",mandelbrot:"Mandelbrot",julia:"Julia set",hexagonal:"Hexagonal lattice",truchet:"Truchet tiles",solid:"Solid colour",text:"Typography",image:"Imported image"};
   const GLOBAL_TARGETS={
     "text.amount":["Text animation amount",0,100],
     "effects.displacement.amount":["Displacement amount",0,100],"effects.rgb.amount":["RGB split amount",0,100],"effects.rgb.feather":["RGB feather",0,5],
@@ -235,6 +235,50 @@
     const ix=Math.floor(x),iy=Math.floor(y),a=x-ix,b=y-iy,u=a*a*(3-2*a),v=b*b*(3-2*b);
     return (hash(ix,iy)*(1-u)+hash(ix+1,iy)*u)*(1-v)+(hash(ix,iy+1)*(1-u)+hash(ix+1,iy+1)*u)*v;
   }
+  // Recursive geometry is evaluated directly in each source's coordinate
+  // space. Animation offsets are periodic, so export needs no random seed.
+  const fract=v=>v-Math.floor(v);
+  function sierpinski(u,v){
+    let a=1-v,b=u-a*.5,c=v-b;
+    if(Math.min(a,b,c)<0)return 0;
+    for(let depth=0;depth<5;depth++){
+      if(a>=.5){a=2*a-1;b*=2;c*=2;}
+      else if(b>=.5){a*=2;b=2*b-1;c*=2;}
+      else if(c>=.5){a*=2;b*=2;c=2*c-1;}
+      else return 0;
+    }
+    return 1;
+  }
+  function carpet(u,v){
+    for(let depth=0;depth<4;depth++){
+      u*=3;v*=3;
+      if(Math.floor(u)===1&&Math.floor(v)===1)return 0;
+      u=fract(u);v=fract(v);
+    }
+    return 1;
+  }
+  function escapeFractal(zx,zy,cx,cy){
+    const limit=24;let i=0,r2=zx*zx+zy*zy;
+    while(i<limit&&r2<=4){
+      const next=zx*zx-zy*zy+cx;zy=2*zx*zy+cy;zx=next;r2=zx*zx+zy*zy;i++;
+    }
+    if(i===limit&&r2<=4)return 1;
+    const smooth=i+1-Math.log2(Math.log2(Math.sqrt(Math.max(4,r2))));
+    return clamp(Math.sqrt(Math.max(0,smooth)/limit));
+  }
+  function hexLattice(x,y){
+    const h=Math.sqrt(3),ax=fract(x)-.5,ay=(fract(y/h)-.5)*h,bx=fract(x-.5)-.5,by=(fract(y/h-.5)-.5)*h;
+    const near=ax*ax+ay*ay<bx*bx+by*by,u=near?ax:bx,v=near?ay:by,
+      radius=Math.max(Math.abs(u),Math.abs(u)*.5+Math.abs(v)*.8660254);
+    // Nested concentric hexagons rather than a rectangular grid.
+    return .5+.5*Math.cos(radius*TAU*5);
+  }
+  function truchet(x,y){
+    const ix=Math.floor(x),iy=Math.floor(y),u=fract(x),v=fract(y);
+    const flip=hash(ix,iy)<.5,px=flip?1-u:u;
+    const r=Math.min(Math.abs(Math.hypot(px,v)-.5),Math.abs(Math.hypot(1-px,1-v)-.5));
+    return 1-clamp((r-.045)*22);
+  }
   function procedural(out,w,h,s,phase){
     const theta=s.angle*Math.PI/180,co=Math.cos(theta),si=Math.sin(theta),t=mod(phase)*TAU*s.cycles,
       ct=Math.cos(t),st=Math.sin(t),f=s.frequency,dist=s.distortion/100,low=colour(s.low),high=colour(s.high),aspect=w/h;
@@ -250,6 +294,20 @@
         case "noise":{const nx=a+ct*1.7,ny=b+st*1.7;k=.64*noise(nx,ny)+.25*noise(nx*2.1+19,ny*2.1)+.11*noise(nx*4.3,ny*4.3+13);break;}
         case "grain":k=hash(Math.floor(a*17+ct*11),Math.floor(b*17+st*11));break;
         case "stripes":k=.5+.5*Math.sin(a*TAU+t);break;
+        case "sierpinski":k=sierpinski(fract(a*.26+ct*.14),fract(b*.26+st*.14));break;
+        case "carpet":k=carpet(fract(a*.24+ct*.14),fract(b*.24+st*.14));break;
+        case "mandelbrot":{
+          const zoom=.65+f/6,x0=px/f*3.1/zoom-.65+ct*.12+Math.sin(b*.6+t)*dist*.12,
+            y0=py/f*3.1/zoom+st*.12+Math.sin(a*.6-t)*dist*.12;
+          k=escapeFractal(0,0,x0,y0);break;
+        }
+        case "julia":{
+          const zoom=.7+f/10,zx=px/f*3.25/zoom+Math.sin(b*.6+t)*dist*.16,
+            zy=py/f*3.25/zoom+Math.sin(a*.6-t)*dist*.16;
+          k=escapeFractal(zx,zy,-.745+ct*.12,.14+st*.12);break;
+        }
+        case "hexagonal":k=hexLattice(a+ct*.25,b+st*.25);break;
+        case "truchet":k=truchet(a*.7+ct*.25,b*.7+st*.25);break;
         case "solid":k=1;break;
         case "interference":default:k=.5+.25*(Math.sin(a*TAU+t)+Math.sin(b*TAU-t));break;
       }

@@ -18,7 +18,6 @@
     <nav class="site-nav" aria-label="Main navigation">
       <ul>
         <li><a href="../#about">About</a></li>
-        <li><a href="../leahs-cv/">CV</a></li>
         <li>
           <a class="songs-nav-desktop" href="../#heketroceran-songs">Heketroceran Songs</a>
           <a class="songs-nav-mobile" href="../heketroceran-songs/">Heketroceran Songs</a>
@@ -34,7 +33,7 @@
   </header>
   <main id="main" class="privacy-policy">
     <h1>Privacy and cookies</h1>
-    <p class="privacy-updated">Updated <time datetime="2026-12-25">25 December 2026</time></p>
+    <p class="privacy-updated">Updated <time datetime="2026-12-27">27 December 2026</time></p>
     <p>Heketrocera is the personal creative portfolio of Leah Georgiades. For questions about this notice or your personal information, email <a href="mailto:heketrocera@gmail.com">heketrocera@gmail.com</a>.</p>
 
     <section aria-labelledby="privacy-choice">
@@ -51,13 +50,14 @@
         <table>
           <thead><tr><th scope="col">Storage key</th><th scope="col">Purpose and duration</th></tr></thead>
           <tbody>
-            <tr><td><code>heketrocera.cookie-preferences.v1</code></td><td>Essential: records your choice, policy version and expiry date. Expires after 90 days.</td></tr>
+            <tr><td><code>heketrocera.cookie-preferences.v1</code></td><td>Essential: records your choices, policy version and expiry date. Expires after 90 days.</td></tr>
             <tr><td><code>heketrocera.audio-workspace.layout.v1</code></td><td>Optional: remembers which Audio Toys windows are docked where.</td></tr>
             <tr><td><code>heketrocera.audio-workspace.free.v1</code></td><td>Optional: remembers the free arrangement mode, positions and sizes of Audio Toys windows.</td></tr>
+            <tr><td><code>heketrocera.image-workspace.layout.v1</code></td><td>Optional: remembers Image Toys dock order, free arrangement mode, window positions and sizes.</td></tr>
           </tbody>
         </table>
       </div>
-      <p>The optional layout entries are used only if you allow remembering the Audio Toys layout. They remain in your browser until you withdraw that preference, your choice expires and the site checks it, or you clear your site data. You can still arrange the windows without saving them to your device.</p>
+      <p>The optional layout entries are used only if you separately allow remembering the corresponding Audio Toys or Image Toys layout. They remain in your browser until you withdraw that preference, your choice expires and the site checks it, or you clear your site data. You can still arrange the windows without saving them to your device.</p>
     </section>
 
     <section aria-labelledby="privacy-external">
@@ -78,8 +78,8 @@
 
     <section aria-labelledby="privacy-image">
       <h2 id="privacy-image">Image Toys</h2>
-      <p>Procedural image generation, imported images, typography, effects and exports are processed in your browser. Image Toys does not upload your images, entered text or rendered files. Window arrangements are held only for the current page session.</p>
-      <p>The Font button explicitly requests the selected typeface from Google Fonts. This sends the font family name and the usual technical information needed to deliver the font to Google; it does not send your entered text or imported images. The local default typeface works without Google Fonts. See <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google's privacy policy</a>.</p>
+      <p>Procedural image generation, imported images, typography, effects and exports are processed in your browser. Image Toys does not upload your images, entered text or rendered files. Window arrangements stay in the current page session unless you separately allow saving the Image Toys layout in your browser. Withdrawing this choice removes the saved arrangement without clearing your current session.</p>
+      <p>When you allow Google Fonts in Cookie preferences, pressing Font requests the selected typeface from Google Fonts. No Google Fonts requests are made before this separate opt-in. This sends the font family name and the usual technical information needed to deliver the font to Google; it does not send your entered text or imported images. You can withdraw this choice at any time, which stops future font requests and restores the local default typeface. Previously received browser caches may remain until you clear them. The local default typeface works without Google Fonts. See <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google's privacy policy</a>.</p>
     </section>
 
     <section aria-labelledby="privacy-hosting">
@@ -111,6 +111,7 @@
       </ul>
       <a class="footer-email" href="mailto:heketrocera@gmail.com">heketrocera@gmail.com</a>
       <div class="footer-privacy-links">
+        <a href="../leahs-cv/">CV</a>
         <a href="../privacy-policy/">Privacy policy</a>
         <button type="button" data-cookie-settings hidden>Cookie preferences</button>
       </div>

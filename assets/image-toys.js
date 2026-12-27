@@ -38,14 +38,14 @@
   }
   class Workspace{
     constructor(root,env){
-      this.root=root;this.env=env;this.doc=root.ownerDocument;this.state=E.defaults();this.playing=!env.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+      this.root=root;this.env=env;this.doc=root.ownerDocument;this.state=E.defaults();this.playing=false; // Let visitors read the photosensitivity warning before starting motion.
       this.phase=0;this.last=env.performance.now();this.lastRender=-Infinity;this.dirty=true;this.textDirty=true;this.exporting=null;
       this.q=sel=>root.querySelector(sel);this.all=sel=>Array.from(root.querySelectorAll(sel));
       this.canvas=this.q("[data-preview]");this.typeCanvas=this.q("[data-type-preview]");this.animCanvas=this.q("[data-animation-preview]");
       this.renderer=new E.Renderer(this.canvas,()=>this.doc.createElement("canvas"));
       this.uploads=this.renderer.uploads;this.uploadEpoch=Object.fromEntries(E.CHANNEL_IDS.map(id=>[id,0]));this.fontEpoch=0;this.fontBusy=false;this.fontSheet=null;this.selected=-1;this.gesture=null;this.xyLastTap=null;this.xyKeyHeld=false;
       this.panels=this.q("[data-panels]");this.initialPanels=Array.from(this.panels.children);this.arranging=false;this.dragPanel=null;this.dragLayer=null;
-      this.free=new F.FreeLayout(this.panels,env,()=>this.syncPanelTools());
+      this.free=new F.FreeLayout(this.panels,env,()=>this.syncPanelTools(),()=>this.saveImageLayout());
       this.layerStack=this.q("[data-layer-stack]");this.layerCards=new Map(this.all("[data-layer]").map(card=>[card.dataset.layer,card]));
       for(const [id,card] of this.layerCards){
         const grip=card.querySelector("[data-layer-grip]");
@@ -69,7 +69,8 @@
       root.addEventListener("input",e=>this.onInput(e));root.addEventListener("click",e=>this.onClick(e));
       this.targetDialog=this.q("[data-target-dialog]");
       this.targetDialog.addEventListener("close",()=>this.targetPickerClosed());
-      this.targetDialog.addEventListener("click",e=>{if(e.target===this.targetDialog)this.targetDialog.close();});
+      this.targetWindow=new F.FloatingWindow(this.targetDialog,env);
+      this.targetDialog.addEventListener("keydown",e=>{if(e.key==="Escape"){e.preventDefault();e.stopPropagation();this.targetDialog.close();}});
       for(const input of this.all("[data-upload]"))input.addEventListener("change",()=>this.loadImage(input));
       this.surface=this.q("[data-xy-surface]");
       this.surface.addEventListener("pointerdown",e=>this.pointDown(e));
@@ -85,11 +86,40 @@
         title.addEventListener("dragend",()=>this.finishDrag());
         panel.addEventListener("dragover",e=>{if(this.dragPanel&&this.dragPanel!==panel){e.preventDefault();e.dataTransfer.dropEffect="move";panel.classList.add("it-drag-target");}});
         panel.addEventListener("dragleave",e=>{if(!panel.contains(e.relatedTarget))panel.classList.remove("it-drag-target");});
-        panel.addEventListener("drop",e=>{if(this.dragPanel&&this.dragPanel!==panel){e.preventDefault();const before=e.clientY<panel.getBoundingClientRect().top+panel.getBoundingClientRect().height/2;this.panels.insertBefore(this.dragPanel,before?panel:panel.nextElementSibling);this.finishDrag();this.syncPanelTools();}});
+        panel.addEventListener("drop",e=>{if(this.dragPanel&&this.dragPanel!==panel){e.preventDefault();const before=e.clientY<panel.getBoundingClientRect().top+panel.getBoundingClientRect().height/2;this.panels.insertBefore(this.dragPanel,before?panel:panel.nextElementSibling);this.finishDrag();this.syncPanelTools();this.saveImageLayout();}});
       }
-      this.webmMime=this.detectWebm();this.sync();this.render(false);
+      this.webmMime=this.detectWebm();this.restoreImageLayout();
+      this.env.HeketroceraCookies?.subscribe((choice,previous)=>this.onConsentChange(choice,previous));
+      this.updateFontPermission();this.sync();this.render(false);
       this.doc.fonts?.ready.then(()=>this.mark(true)).catch(()=>{});
       this.env.requestAnimationFrame(now=>this.tick(now));
+    }
+    panelIds(){return this.initialPanels.map(panel=>panel.dataset.panel);}
+    restoreImageLayout(){
+      const saved=F.loadLayout(this.env,this.panelIds());if(!saved)return;
+      const panels=new Map(this.initialPanels.map(panel=>[panel.dataset.panel,panel]));
+      for(const id of saved.order)this.panels.append(panels.get(id));
+      this.free.restore(saved);
+    }
+    saveImageLayout(){
+      return F.saveLayout(this.env,{order:Array.from(this.panels.children,p=>p.dataset.panel),preferred:this.free.preferred,positions:this.free.positions},this.panelIds());
+    }
+    onConsentChange(choice,previous){
+      if(choice?.imageWorkspace&&!previous?.imageWorkspace)this.saveImageLayout();
+      this.updateFontPermission();
+      this.sync();
+    }
+    updateFontPermission(){
+      const status=this.q("[data-font-status]"),allowed=this.env.HeketroceraCookies?.allows("googleFonts")===true;
+      if(!allowed){
+        const external=this.fontSheet||this.pendingFontSheet||E.FONTS.includes(this.state.text.font);
+        if(external||this.fontBusy){
+          this.fontEpoch++;this.pendingFontSheet?.remove();this.fontSheet?.remove();this.pendingFontSheet=this.fontSheet=null;
+          this.fontBusy=false;this.state.text.font=E.defaults().text.font;this.mark(true);
+          if(this.exporting)this.exporting.cancelled=true;
+        }
+        status.textContent="Google Fonts is optional. Press Font to open cookie preferences; the local typeface still works.";
+      }else if(!this.fontBusy&&!this.fontSheet)status.textContent="Google Fonts allowed · press Font to shuffle.";
     }
     detectWebm(){
       if(!this.env.MediaRecorder||typeof this.canvas.captureStream!=="function")return null;
@@ -103,13 +133,16 @@
         const key=button.dataset.targetPicker,name=targets[E.get(this.state,key)]?.[0]||"Choose target";
         button.querySelector("[data-target-label]").textContent=name;
         button.setAttribute("aria-label",TARGET_FIELDS[key]+": "+name);
-        button.title=name;button.disabled=!!this.exporting;
+        button.title=name;button.disabled=!!this.exporting;button.setAttribute("aria-expanded",String(!!this.targetDialog?.open&&this.targetPickerKey===key));
       }
     }
     syncTargets(){
       // Source types can change without changing layer order. Repair
       // inapplicable routes and update all three trigger labels every time.
       E.repairTargets(this.state);this.syncTargetButtons();
+      if(this.targetDialog?.open&&this.targetPickerSignature!==this.pickerSignature()){
+        this.renderTargetPicker();this.targetWindow?.fit();
+      }
       const signature=this.state.layerOrder.join(",");
       if(signature===this.targetSignature)return;
       this.targetSignature=signature;
@@ -119,21 +152,25 @@
       route.value=this.state.layerOrder.includes(previous)?previous:this.state.layerOrder[0];
     }
     openTargetPicker(key,opener){
-      if(this.exporting||!TARGET_FIELDS[key]||this.targetDialog.open)return;
+      if(this.exporting||!TARGET_FIELDS[key])return;
       this.targetPickerKey=key;this.targetPickerOpener=opener;
       const selected=E.get(this.state,key),groups=E.targetGroups(this.state);
       this.targetPickerGroup=groups.find(group=>group.sections.some(section=>section.targets.some(target=>target.key===selected)))?.id||groups[0]?.id;
-      this.renderTargetPicker();this.targetDialog.showModal();
+      this.renderTargetPicker();this.targetWindow.open(opener);this.syncTargetButtons();
       this.q("[data-target-groups]").querySelector('[aria-pressed="true"]')?.scrollIntoView?.({block:"nearest"});
       this.q("[data-target-options]").querySelector('[aria-pressed="true"]')?.focus();
     }
     targetPickerClosed(){
-      this.targetPickerKey=null;this.targetPickerGroup=null;
+      this.targetWindow?.finish();this.targetPickerKey=null;this.targetPickerGroup=null;this.syncTargetButtons();
       const opener=this.targetPickerOpener;this.targetPickerOpener=null;
-      if(opener&&!opener.disabled)opener.focus();
+      if(opener&&!opener.disabled)opener.focus({preventScroll:true});
+    }
+    pickerSignature(){
+      return JSON.stringify([this.targetPickerKey,E.get(this.state,this.targetPickerKey),this.state.layerOrder.map(id=>[id,this.state[id].source]),this.state.order,!!this.exporting]);
     }
     renderTargetPicker(){
       if(!this.targetPickerKey)return;
+      this.targetPickerSignature=this.pickerSignature();
       const groups=E.targetGroups(this.state),selected=E.get(this.state,this.targetPickerKey),active=E.activeTargets(this.state),
         group=groups.find(g=>g.id===this.targetPickerGroup)||groups[0],create=(tag,className,value)=>{
           const el=this.doc.createElement(tag);if(className)el.className=className;if(value!==undefined)el.textContent=value;return el;
@@ -146,7 +183,7 @@
       let category="";
       for(const g of groups){
         if(g.category!==category){category=g.category;categories.append(create("p","it-target-category-label",category));}
-        const button=create("button","it-target-category");button.type="button";button.dataset.action="target-group";button.dataset.group=g.id;
+        const button=create("button","it-target-category");button.type="button";button.dataset.action="target-group";button.dataset.group=g.id;button.disabled=!!this.exporting;
         button.setAttribute("aria-pressed",String(g.id===group.id));
         button.append(create("span","",g.label));if(g.detail)button.append(create("small","",g.detail));
         categories.append(button);
@@ -156,7 +193,7 @@
         if(group.category==="Channels")options.append(create("p","it-target-section-label",section.label));
         const grid=create("div","it-target-options-grid");
         for(const target of section.targets){
-          const button=create("button","it-target-option");button.type="button";button.dataset.action="target-select";button.dataset.target=target.key;
+          const button=create("button","it-target-option");button.type="button";button.dataset.action="target-select";button.dataset.target=target.key;button.disabled=!!this.exporting;
           const name=active[target.key]?.[0]||target.label;
           button.setAttribute("aria-label",name);button.setAttribute("aria-pressed",String(target.key===selected));
           button.append(create("span","",target.label),create("small","",target.min+"–"+target.max+target.unit));grid.append(button);
@@ -166,7 +203,7 @@
     }
     selectTargetGroup(id){
       if(!this.targetPickerKey||!E.targetGroups(this.state).some(g=>g.id===id))return;
-      this.targetPickerGroup=id;this.renderTargetPicker();
+      this.targetPickerGroup=id;this.renderTargetPicker();this.targetWindow?.fit();
       this.q("[data-target-groups]").querySelector('[aria-pressed="true"]')?.focus();
     }
     pickTarget(target){
@@ -269,11 +306,11 @@
       const button=e.target.closest("button[data-action]");if(!button||button.disabled)return;
       const action=button.dataset.action;
       if(action==="cancel-export"){if(this.exporting)this.exporting.cancelled=true;return;}
+      if(action==="target-close"){this.targetDialog.close();return;}
       if(this.exporting)return;
       if(action==="target-open")this.openTargetPicker(button.dataset.targetPicker,button);
       else if(action==="target-group")this.selectTargetGroup(button.dataset.group);
       else if(action==="target-select")this.pickTarget(button.dataset.target);
-      else if(action==="target-close")this.targetDialog.close();
       else if(["word","colour"].includes(action)){shuffleProperty(this.state,action);this.sync();}
       else if(action==="font")this.shuffleFont();
       else if(action==="route-text"){
@@ -307,14 +344,19 @@
         this.arranging=true;this.finishDrag();this.free.setPreferred(!this.free.preferred);
         this.status(this.free.active?"Free drag · move or resize windows with their handles.":"Docked layout restored.");
       }
-      else if(action==="reset-layout"){this.free.reset();for(const p of this.initialPanels)this.panels.append(p);this.syncPanelTools();this.status("Default window layout restored.");}
-      else if(action==="panel-up"||action==="panel-down"){const p=button.closest("[data-panel]"),items=Array.from(this.panels.children),next=moveItem(items,p,action==="panel-up"?-1:1);for(const n of next)this.panels.append(n);this.syncPanelTools();button.focus();}
+      else if(action==="reset-layout"){this.free.reset();for(const p of this.initialPanels)this.panels.append(p);this.syncPanelTools();this.saveImageLayout();this.status("Default window layout restored.");}
+      else if(action==="panel-up"||action==="panel-down"){const p=button.closest("[data-panel]"),items=Array.from(this.panels.children),next=moveItem(items,p,action==="panel-up"?-1:1);for(const n of next)this.panels.append(n);this.syncPanelTools();this.saveImageLayout();button.focus();}
       else if(["png","gif","webm"].includes(action))this.export(action);
     }
     async shuffleFont(){
       if(this.fontBusy)return;
+      const consent=this.env.HeketroceraCookies;consent?.refresh?.();
+      if(consent?.allows("googleFonts")!==true){
+        this.q("[data-font-status]").textContent="Allow Google Fonts in Cookie preferences, then press Font again.";
+        consent?.openPreferences?.(this.q('[data-action="font"]'));return;
+      }
       const font=shuffleProperty(this.state,"font"),token=++this.fontEpoch,link=this.doc.createElement("link"),status=this.q("[data-font-status]");
-      this.fontBusy=true;this.sync();status.textContent="Loading "+font+"…";
+      this.fontBusy=true;this.pendingFontSheet=link;this.sync();status.textContent="Loading "+font+"…";
       link.rel="stylesheet";link.referrerPolicy="no-referrer";link.href="https://fonts.googleapis.com/css2?family="+encodeURIComponent(font).replace(/%20/g,"+")+"&display=swap";
       try{
         const loading=new Promise((resolve,reject)=>{
@@ -323,12 +365,13 @@
         });
         const timeout=delay(this.env,10000).then(()=>{throw Error("Font request timed out");});
         await Promise.race([loading,timeout]);
+        if(token!==this.fontEpoch||consent.allows("googleFonts")!==true){link.remove();return;}
         const faces=await Promise.race([this.doc.fonts.load('32px "'+font+'"',"Aa"),timeout]);
         if(!faces.length||!faces.some(face=>face.status==="loaded"))throw Error("Typeface was not available");
-        if(token!==this.fontEpoch)return;
+        if(token!==this.fontEpoch||consent.allows("googleFonts")!==true){link.remove();return;}
         this.fontSheet?.remove();this.fontSheet=link;this.state.text.font=font;status.textContent="Google Fonts · loaded";
-      }catch(err){link.remove();status.textContent="Could not load "+font+". Kept the previous typeface; press Font to try another.";}
-      finally{if(token===this.fontEpoch){this.fontBusy=false;this.sync();}}
+      }catch(err){link.remove();if(token===this.fontEpoch)status.textContent="Could not load "+font+". Kept the previous typeface; press Font to try another.";}
+      finally{if(this.pendingFontSheet===link)this.pendingFontSheet=null;if(token===this.fontEpoch){this.fontBusy=false;this.sync();}}
     }
     async loadImage(input){
       const file=input.files?.[0],id=input.dataset.upload;if(!file||this.exporting)return;

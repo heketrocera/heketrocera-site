@@ -1,6 +1,6 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {FreeLayout}=require('../assets/image-workspace.js');
+const {FreeLayout,FloatingWindow,STORAGE,loadLayout,saveLayout,normaliseLayout}=require('../assets/image-workspace.js');
 
 function harness(){
   const listeners={},events={};
@@ -53,4 +53,36 @@ test('free windows respect width bounds, keyboard movement, locking and desktop 
   const saved={...free.positions.preview};env.innerWidth=800;listeners.resize();
   assert.equal(free.active,false);assert.equal(free.preferred,true);assert.equal(a.style.width,'');
   env.innerWidth=1600;listeners.resize();assert.equal(free.active,true);assert.deepEqual(free.positions.preview,saved);
+});
+
+
+test('the floating target picker shows modelessly, moves and resizes, and remains within the viewport',()=>{
+  const listeners={},env={innerWidth:1000,innerHeight:800,addEventListener(n,fn){listeners[n]=fn;}};
+  function handle(){return {events:{},addEventListener(n,fn){this.events[n]=fn;},setPointerCapture(id){this.pointer=id;},hasPointerCapture(id){return this.pointer===id;},releasePointerCapture(){this.pointer=null;}};}
+  const move=handle(),resize=handle(),title=handle(),classes=new Set(),panel={open:false,style:{},
+    show(){this.open=true;},showModal(){throw Error('Modal opening is forbidden');},
+    querySelector(s){return s==='[data-target-move]'?move:s==='[data-target-resize]'?resize:title;},
+    classList:{add:k=>classes.add(k),remove:k=>classes.delete(k)},
+    getBoundingClientRect(){const left=Number.parseFloat(this.style.left)||0,top=Number.parseFloat(this.style.top)||0,width=Number.parseFloat(this.style.width)||560;return {left,top,width,height:Math.min(400,env.innerHeight-16),right:left+width};}};
+  const floating=new FloatingWindow(panel,env),pointer=(x,y)=>({clientX:x,clientY:y,button:0,pointerId:3,isPrimary:true,preventDefault(){},stopPropagation(){}});
+  floating.open({getBoundingClientRect:()=>({left:10,right:200,top:100})});
+  assert.equal(panel.open,true);assert.equal(panel.style.left,'208px');
+  move.events.pointerdown(pointer(220,120));move.events.pointermove(pointer(120,320));move.events.pointerup(pointer(120,320));
+  assert.equal(panel.style.left,'108px');assert.equal(panel.style.top,'300px');
+  resize.events.pointerdown(pointer(630,310));resize.events.pointermove(pointer(730,310));resize.events.pointerup(pointer(730,310));
+  assert.equal(panel.style.width,'660px');assert.equal(classes.size,0);
+  move.events.keydown({key:'ArrowRight',shiftKey:true,preventDefault(){},stopPropagation(){}});assert.equal(panel.style.left,'148px');
+  env.innerWidth=370;env.innerHeight=500;listeners.resize();
+  assert.ok(floating.bounds.left+floating.bounds.width<=370-8);assert.ok(floating.bounds.top>=8);
+  const saved={...floating.bounds};panel.open=false;floating.open();assert.deepEqual(floating.bounds,saved);
+});
+test('Image Toys layout storage is fail-closed, validates saved geometry, and retains dock and free choices',()=>{
+  const calls=[],values=new Map();let allow=false;
+  const env={HeketroceraCookies:{allows:key=>key==='imageWorkspace'&&allow},localStorage:{getItem(key){calls.push('read');return values.get(key)||null;},setItem(key,value){calls.push('write');values.set(key,value);}}};
+  const ids=['preview','sources','xy'],layout={order:['xy','preview','preview','bogus'],preferred:true,positions:{preview:{x:2,y:-1,w:.5,z:0,pixelWidth:800,pixelLeft:20},bogus:{x:0,y:0,w:1,z:1}}};
+  assert.equal(loadLayout(env,ids),null);assert.equal(saveLayout(env,layout,ids),false);assert.deepEqual(calls,[]);
+  allow=true;assert.equal(saveLayout(env,layout,ids),true);assert.ok(values.has(STORAGE));const saved=loadLayout(env,ids);
+  assert.deepEqual(saved.order,['xy','preview','sources']);assert.equal(saved.preferred,true);
+  assert.deepEqual(saved.positions.preview,{x:.5,y:0,w:.5,z:1,pixelWidth:800,pixelLeft:20});assert.ok(!saved.positions.bogus);
+  allow=false;assert.equal(loadLayout(env,ids),null);assert.equal(saveLayout(env,layout,ids),false);assert.deepEqual(calls,['write','read']);
 });

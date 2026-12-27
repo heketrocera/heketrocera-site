@@ -7,6 +7,8 @@ body.image-toys-page { max-width: 100rem; }
 .it-heading { display:flex; align-items:flex-end; justify-content:space-between; flex-wrap:wrap; gap:1rem; margin-bottom:1.2rem; }
 .it-heading h1 { margin:0; line-height:1.1; }
 .it-heading p { margin:.35rem 0 0; color:var(--it-muted); }
+.it-flash-warning { margin:0 0 1.15rem; padding:.7rem .9rem; border:1px solid #a7803e; border-left:.25rem solid var(--it-gold); border-radius:.25rem; background:#2c2113; color:#f5e7c8; font:1rem/1.45 var(--display-type); }
+.it-flash-warning strong { color:var(--it-gold); }
 .it-grid { display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); gap:1.1rem; align-items:start; }
 .it-panel { grid-column:span 6; min-width:0; border:1px solid var(--it-edge); border-radius:.55rem; background:linear-gradient(145deg,#30271d,#15110d 55%,#211b14); box-shadow:0 .25rem 0 #080706,0 .55rem 1rem #0009,inset 1px 1px 1px #d4b17833; overflow:hidden; }
 .it-preview { grid-column:span 7; }
@@ -131,15 +133,17 @@ body.image-toys-page { max-width: 100rem; }
 .it-arp-readout output { font-size:1.15rem; }
 .it-arp-readout small { font-size:.73rem; }
 
-/* Shared target selector lives in the dialog top layer, above docked
-   and free-position windows. Only the selected category's controls show. */
+/* Modeless target window: no backdrop or inert page; move and resize freely. */
 .image-toys .it-target-trigger { display:flex; align-items:center; justify-content:space-between; gap:.5rem; width:100%; text-align:left; }
 .it-target-trigger [data-target-label] { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.it-target-dialog { width:min(46rem,calc(100vw - 2rem)); max-height:min(85dvh,42rem); padding:0; margin:auto; color:#f5ebd6; background:#19140e; border:1px solid #8e7245; border-radius:.5rem; box-shadow:0 1rem 3rem #000c; overflow:auto; }
-.it-target-dialog::backdrop { background:#050302bc; }
-.it-target-dialog-head { display:flex; align-items:flex-start; justify-content:space-between; gap:1rem; padding:.9rem 1rem; background:#2a2015; border-bottom:1px solid #6a5536; }
+.it-target-dialog { container-type:inline-size; position:fixed; z-index:1000; inset:0 auto auto 0; width:min(35rem,calc(100vw - 16px)); max-width:calc(100vw - 16px); max-height:min(calc(100dvh - 16px),42rem); padding:0; margin:0; color:#f5ebd6; background:#19140e; border:1px solid #8e7245; border-radius:.5rem; box-shadow:0 1rem 3rem #000c; overflow:auto; }
+
+.it-target-dialog-head { cursor:grab; touch-action:none; user-select:none; display:flex; align-items:flex-start; justify-content:space-between; gap:1rem; padding:.9rem 1rem; background:#2a2015; border-bottom:1px solid #6a5536; }
 .it-target-dialog-head h2 { margin:0 0 .3rem; font-size:clamp(1.25rem,3vw,1.75rem); }
-.it-target-dialog-head button { min-width:2.4rem; font-size:1.3rem; }
+.it-target-dialog-head button { min-width:2.15rem; font-size:1.15rem; padding:.2rem .4rem; }
+.it-target-window-tools { display:flex; gap:.25rem; flex:none; }
+.it-target-window-tools [data-target-move] { cursor:grab; touch-action:none; }
+.it-target-window-tools [data-target-resize] { cursor:ew-resize; touch-action:none; }
 .it-target-picker-grid { display:grid; grid-template-columns:minmax(9rem,1fr) minmax(0,2fr); min-height:15rem; }
 .it-target-categories,.it-target-options { display:flex; flex-direction:column; gap:.4rem; overflow-y:auto; max-height:min(62dvh,31rem); padding:.75rem; align-items:stretch; }
 .it-target-categories { background:#110d09; border-right:1px solid #6a5536; }
@@ -150,9 +154,10 @@ body.image-toys-page { max-width: 100rem; }
 .it-target-options h3 { margin:0 0 .2rem; font-size:1.25rem; color:var(--it-gold); }
 .it-target-options-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.4rem; }
 .image-toys .it-target-option { display:flex; flex-direction:column; align-items:flex-start; gap:.25rem; text-align:left; min-height:3rem; overflow-wrap:anywhere; }
-@media(max-width:31rem) {
+@container(max-width:28rem) {
   .it-target-picker-grid { grid-template-columns:minmax(0,1fr); }
   .it-target-categories { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); max-height:13rem; border-right:0; border-bottom:1px solid #6a5536; }
   .it-target-category-label { grid-column:1/-1; }
   .it-target-options { max-height:45dvh; }
+  .it-target-dialog-head { flex-wrap:wrap; gap:.4rem; }
 }
