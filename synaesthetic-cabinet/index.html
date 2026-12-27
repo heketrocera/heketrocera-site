@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Synaesthetic Cabinet — Audiovisual synthesis | Heketrocera</title>
+  <meta name="description" content="The Synaesthetic Cabinet connects sound and imagery through a shared XY graph, arpeggios, fractals, bidirectional modulation and audiovisual recording.">
+  <link rel="canonical" href="https://heketrocera.co.uk/synaesthetic-cabinet/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Heketrocera">
+  <meta property="og:title" content="Synaesthetic Cabinet — Audiovisual synthesis | Heketrocera">
+  <meta property="og:description" content="The Synaesthetic Cabinet connects sound and imagery through a shared XY graph, arpeggios, fractals, bidirectional modulation and audiovisual recording.">
+  <meta property="og:url" content="https://heketrocera.co.uk/synaesthetic-cabinet/">
+  <meta property="og:image" content="https://heketrocera.co.uk/assets/images/HeketroceraFavicon.png">
+  <meta property="og:image:alt" content="Heketrocera moth emblem">
+  <meta name="twitter:card" content="summary">
+  <link rel="stylesheet" href="../assets/site.css">
+  <script src="../assets/site-motion.js" defer></script>
+  <script src="../assets/site-navigation.js" defer></script>
+  <link rel="stylesheet" href="../assets/cookie-consent.css">
+  <link rel="stylesheet" href="../assets/image-toys.css">
+  <link rel="stylesheet" href="../assets/toy-graph.css">
+  <link rel="icon" type="image/png" href="../assets/images/HeketroceraFavicon.png">
+  <script src="../assets/cookie-consent.js" defer></script>
+  <script src="../assets/kaoss-pad.js" defer></script>
+  <script src="../assets/image-toys-engine.js" defer></script>
+  <script src="../assets/audio-workspace.js" defer></script>
+  <script src="../assets/image-workspace.js" defer></script>
+  <script src="../assets/signal-toys-engine.js" defer></script>
+  <script src="../assets/signal-toys.js" defer></script>
+  <link rel="stylesheet" href="../assets/signal-toys.css">
+</head>
+<body class="image-toys-page signal-toys-page">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <a class="site-banner" href="../" aria-label="Heketrocera home">
+      <img src="../assets/images/Heketrocera2026BannerMoths.svg" width="1186" height="226" alt="">
+    </a>
+    <nav class="site-nav" aria-label="Main navigation">
+      <ul>
+        <li><a href="../#about">About</a></li>
+        <li>
+          <a class="songs-nav-desktop" href="../#heketroceran-songs">Heketroceran Songs</a>
+          <a class="songs-nav-mobile" href="../heketroceran-songs/">Heketroceran Songs</a>
+        </li>
+        <li><a href="../kafkatron/">K.A.F.K.A-TRON</a></li>
+        <li><a href="../musical-tele-visions/">Musical Tele-Visions</a></li>
+        <li><a href="../acoustic-cabinet/">Acoustic Cabinet</a></li>
+        <li><a href="../optical-cabinet/">Optical Cabinet</a></li>
+        <li><a href="./" aria-current="page">Synaesthetic Cabinet</a></li>
+        <li><a href="../zines/">Zines</a></li>
+        <li><a href="../ccsources/">Media Resources</a></li>
+      </ul>
+    </nav>
+    <div class="site-motion-control">
+      <button type="button" data-site-motion aria-label="Pause or resume decorative motion across this site" aria-pressed="false" hidden>Pause motion</button>
+    </div>
+  </header>
+  <main id="main" class="image-toys signal-toys" data-signal-toys>
+    <div class="it-heading">
+      <div><h1>Synaesthetic Cabinet</h1><p>Interconnected sound and image synthesis.</p></div>
+      <div class="it-transport">
+        <button type="button" data-action="free" aria-pressed="false">Free drag</button>
+        <button type="button" data-action="arrange" aria-pressed="false">Arrange windows</button>
+        <button type="button" data-action="reset-layout">Reset layout</button>
+        <button type="button" data-action="save">Save JSON</button>
+        <button type="button" data-action="open">Open JSON</button>
+        <input type="file" data-project-file accept=".json,application/json" hidden>
+      </div>
+    </div>
+    <p class="it-flash-warning" id="st-warning"><strong>Photosensitivity warning:</strong> The Synaesthetic Cabinet can produce flashing, flickering and high-contrast imagery and sudden sounds. Playback starts paused and sound disabled. Take care when playing or sharing outputs.</p>
+    <p class="it-status st-project-status" data-project-status role="status"></p>
+    <div class="it-grid st-grid" data-panels data-layout-mode="docked">
+      <section class="it-panel st-preview" data-panel="preview" aria-labelledby="st-preview-title">
+        <header class="it-panel-header">
+          <h2 id="st-preview-title">Signal Output</h2>
+          <div class="it-panel-tools" hidden>
+            <button type="button" data-move-order="-1" aria-label="Move Signal Output earlier">↑</button>
+            <button type="button" data-move-order="1" aria-label="Move Signal Output later">↓</button>
+            <button type="button" class="it-grip" data-free-move aria-label="Move Signal Output window" title="Drag or use arrow keys">⠿</button>
+            <button type="button" class="it-resize" data-free-resize aria-label="Resize Signal Output window" title="Drag or use arrow keys">↔</button>
+          </div>
+        </header>
+        <div class="it-panel-body">
+          <div class="it-monitor st-monitor">
+            <canvas data-preview width="320" height="240" role="img" aria-label="Combined visual output" aria-describedby="st-warning"></canvas>
+            <div class="st-scanline" data-scanline hidden></div>
+          </div>
+          <div class="st-scope"><canvas width="640" height="72" data-scope role="img" aria-label="Synthesiser waveform"></canvas></div>
+          <div class="st-meters">
+            <div><span>Audio level</span><meter min="0" max="1" value="0" data-meter="rms"></meter></div>
+            <div><span>Image brightness</span><meter min="0" max="1" value="0" data-meter="brightness"></meter></div>
+            <div><span>Contrast</span><meter min="0" max="1" value="0" data-meter="contrast"></meter></div>
+          </div>
+          <div class="it-transport">
+            <button type="button" data-action="play" aria-pressed="false" aria-describedby="st-warning">Play</button>
+            <button type="button" data-action="restart">Restart</button>
+            <button type="button" data-action="sound" aria-pressed="false">Enable sound</button>
+            <output data-clock>Beat 1 · Step 1</output>
+          </div>
+          <div class="it-pair" data-controls="bpm bars resolution"></div>
+          <label class="it-check"><input type="checkbox" data-scan-toggle checked> Show image sampling line</label>
+          <div class="st-record-options" data-controls="recordMode"></div>
+          <div class="it-export">
+            <button type="button" data-action="png">PNG</button>
+            <button type="button" data-action="record" disabled>Record AV WebM</button>
+            <button type="button" data-action="stop-record" disabled>Stop recording</button>
+            <button type="button" data-action="download" disabled>Download WebM</button>
+          </div>
+          <div class="st-record-meter" data-record-meter data-record-state="idle">
+            <div class="st-record-readout">
+              <span class="st-record-label"><span class="st-record-dot" aria-hidden="true"></span><span data-record-label>Ready to record</span></span>
+              <span><span role="timer" aria-live="off" data-record-time>0:00.0</span> <span class="st-record-limit" data-record-limit>/ 2:00</span></span>
+            </div>
+            <progress data-record-progress value="0" max="120" aria-label="Recording duration progress"></progress>
+          </div>
+          <p class="it-status" data-status role="status">Paused · sound off</p>
+          <p class="it-note">The moving sampling line is a guide; it is not part of the exported image. Continuous captures a live performance (up to two minutes). Linked starts at the loop origin and stops after one pass; ping-pong captures two passes, reversing the transport on the second. Live audio is generated in both directions, not played as reversed samples.</p>
+        </div>
+      </section>
+      <section class="it-panel st-pad-panel" data-panel="pad" aria-labelledby="st-pad-title">
+        <header class="it-panel-header">
+          <h2 id="st-pad-title">Stridulator</h2>
+          <div class="it-panel-tools" hidden>
+            <button type="button" data-move-order="-1" aria-label="Move Stridulator earlier">↑</button>
+            <button type="button" data-move-order="1" aria-label="Move Stridulator later">↓</button>
+            <button type="button" class="it-grip" data-free-move aria-label="Move Stridulator window" title="Drag or use arrow keys">⠿</button>
+            <button type="button" class="it-resize" data-free-resize aria-label="Resize Stridulator window" title="Drag or use arrow keys">↔</button>
+          </div>
+        </header>
+        <div class="it-panel-body">
+          <div class="it-pair" data-controls="mode motion"></div>
+          <div class="st-pad" data-pad tabindex="0" role="group" aria-label="XY modulation and editable graph" aria-describedby="st-pad-help">
+            <svg class="toy-graph" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+              <defs><pattern id="st-grid" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M10 0H0V10" fill="none" stroke="#493a29" stroke-width=".35"/></pattern></defs>
+              <rect width="100" height="100" fill="url(#st-grid)"/>
+              <path data-path fill="none" stroke="#d0af65" stroke-width=".65" vector-effect="non-scaling-stroke"/>
+              <g data-handles></g><g data-points></g>
+              <circle data-arp-anchor cx="38" cy="45" r="3.2" fill="none" stroke="#bfa76a" stroke-width=".6" stroke-dasharray="1.3 1.3" visibility="hidden" pointer-events="none"/>
+              <circle data-cursor cx="38" cy="45" r="2.1" fill="#fff4c7" stroke="#030302" stroke-width=".6" pointer-events="none"/>
+            </svg>
+          </div>
+          <div class="it-pair" data-controls="x y"></div>
+          <div class="it-transport" data-graph-tools hidden>
+            <button type="button" data-action="add-point">Add point</button>
+            <button type="button" data-action="delete-point">Delete point</button>
+            <button type="button" data-action="clear-points">Clear</button>
+            <button type="button" data-action="reset-points">Reset path</button>
+          </div>
+          <p class="it-note" id="st-pad-help">Drag to move the pad. In Graph mode, click to add points, drag to move them, or Alt-drag to shape their curves. Arrow keys move the selected point; Delete removes it. The path loops while playing and remains editable.</p>
+          <div class="st-pad-readouts">
+            <output data-pad-readout>X 0.38 · Y 0.55</output>
+            <div class="it-arp-readout"><span>Arpeggiator step</span><output data-pad-arp-step>—</output></div>
+          </div>
+          <p class="it-note" data-pad-arp-help hidden>The ring marks the shared XY position; the moving dot shows the relative arpeggio pitch. On a rest, the dot returns to the ring.</p>
+        </div>
+      </section>
+      <section class="it-panel " data-panel="sound" aria-labelledby="st-sound-title">
+        <header class="it-panel-header">
+          <h2 id="st-sound-title">Sound Generator</h2>
+          <div class="it-panel-tools" hidden>
+            <button type="button" data-move-order="-1" aria-label="Move Sound Generator earlier">↑</button>
+            <button type="button" data-move-order="1" aria-label="Move Sound Generator later">↓</button>
+            <button type="button" class="it-grip" data-free-move aria-label="Move Sound Generator window" title="Drag or use arrow keys">⠿</button>
+            <button type="button" class="it-resize" data-free-resize aria-label="Resize Sound Generator window" title="Drag or use arrow keys">↔</button>
+          </div>
+        </header>
+        <div class="it-panel-body">
+          <div class="it-triple" data-controls="wave key octave"></div>
+          <div class="it-pair" data-controls="pitch volume"></div>
+          <fieldset data-fm><legend>Frequency modulation</legend>
+            <div class="it-pair" data-controls="fmWave fmRatio fmIndex fmTrimDb fmHigh fmLow"></div>
+          </fieldset>
+          <fieldset><legend>Filter and effects</legend><div class="it-pair" data-controls="filter cutoff resonance effect wet feedback"></div></fieldset>
+          <fieldset><legend>Note envelope</legend>
+            <svg class="st-adsr" viewBox="0 0 240 64" aria-hidden="true"><path d="M4 58H236" stroke="#655033" fill="none"/><path data-adsr stroke="#ffd563" stroke-width="1.5" fill="none"/></svg>
+            <div class="it-pair" data-controls="attack decay sustain release pitchAmount pitchDecay"></div>
+          </fieldset>
+          <p class="it-note">Sound uses the Stridulator synthesiser and its limited output. Enable sound explicitly; no microphone permission is needed.</p>
+        </div>
+      </section>
+      <section class="it-panel " data-panel="image" aria-labelledby="st-image-title">
+        <header class="it-panel-header">
+          <h2 id="st-image-title">Image Generators</h2>
+          <div class="it-panel-tools" hidden>
+            <button type="button" data-move-order="-1" aria-label="Move Image Generators earlier">↑</button>
+            <button type="button" data-move-order="1" aria-label="Move Image Generators later">↓</button>
+            <button type="button" class="it-grip" data-free-move aria-label="Move Image Generators window" title="Drag or use arrow keys">⠿</button>
+            <button type="button" class="it-resize" data-free-resize aria-label="Resize Image Generators window" title="Drag or use arrow keys">↔</button>
+          </div>
+        </header>
+        <div class="it-panel-body">
+          <fieldset><legend>Channel A</legend>
+            <div class="it-pair" data-controls="sourceA frequency low high angle distortion blendA opacityA"></div>
+            <div class="it-pair" data-controls="power iterations juliaReal juliaImag juliaOrbit juliaCycles sourceMotion sourceMotionCycles mandelX mandelY depth noiseOctaves hexRings tileWidth tileSeed"></div>
+            <div class="it-pair" data-controls="tunnelDepth tunnelAperture tunnelTravel tunnelSpeed tunnelTwist tunnelRibs tunnelSides tunnelRoundness tunnelX tunnelY"></div>
+          </fieldset>
+          <fieldset><legend>Channel B · below A</legend>
+            <div data-controls="layerB"></div>
+            <div class="it-pair" data-controls="sourceB frequencyB blendB opacity lowB highB angleB distortionB"></div>
+            <div class="it-pair" data-controls="powerB iterationsB juliaRealB juliaImagB juliaOrbitB juliaCyclesB sourceMotionB sourceMotionCyclesB mandelXB mandelYB triangleDepthB carpetDepthB noiseOctavesB hexRingsB tileWidthB tileSeedB"></div>
+            <div class="it-pair" data-controls="tunnelDepthB tunnelApertureB tunnelTravelB tunnelSpeedB tunnelTwistB tunnelRibsB tunnelSidesB tunnelRoundnessB tunnelXB tunnelYB"></div>
+          </fieldset>
+          <fieldset><legend>Typography</legend><div data-controls="text"></div><div class="it-pair" data-controls="textMode textAmount"></div></fieldset>
+          <fieldset><legend>Visual effects</legend><div class="it-pair" data-controls="rgb pixel"></div></fieldset>
+          <label class="it-upload">Local still image (choose Imported image in A or B)<input type="file" data-upload accept="image/png,image/jpeg,image/webp,image/gif,image/bmp,image/avif"></label>
+          <p class="it-note" data-upload-note>Optional. Uploads are not embedded in JSON projects.</p>
+        </div>
+      </section>
+      <section class="it-panel st-mod" data-panel="mod" aria-labelledby="st-mod-title">
+        <header class="it-panel-header">
+          <h2 id="st-mod-title">Shared Modulation</h2>
+          <div class="it-panel-tools" hidden>
+            <button type="button" data-move-order="-1" aria-label="Move Shared Modulation earlier">↑</button>
+            <button type="button" data-move-order="1" aria-label="Move Shared Modulation later">↓</button>
+            <button type="button" class="it-grip" data-free-move aria-label="Move Shared Modulation window" title="Drag or use arrow keys">⠿</button>
+            <button type="button" class="it-resize" data-free-resize aria-label="Resize Shared Modulation window" title="Drag or use arrow keys">↔</button>
+          </div>
+        </header>
+        <div class="it-panel-body">
+          <fieldset><legend>Dual envelope</legend>
+            <svg class="st-wave" viewBox="0 0 240 72" preserveAspectRatio="none" role="img" aria-label="Envelope A, B and blended waveform"><path d="M0 36H240" stroke="#655033"/><path data-wave-a stroke="#ad8d73" fill="none"/><path data-wave-b stroke="#7da9ce" fill="none"/><path data-wave-mix stroke="#ffd563" stroke-width="1.5" fill="none"/></svg>
+            <div class="it-pair" data-controls="shapeA shapeB rateA rateB blend smooth"></div>
+            <p class="it-note">Rates are cycles per beat. Route either envelope or the blend to sound volume, geometry or other parameters.</p>
+          </fieldset>
+          <fieldset><legend>Arpeggiator</legend>
+            <div data-controls="arp"></div>
+            <div class="it-pair" data-controls="division steps octaves direction pattern gate"></div>
+            <div data-steps class="st-steps" aria-label="Arpeggiator step display"></div>
+            <p class="it-note">The visual step and gate share the audio clock. Use the routing matrix to assign them to an image parameter.</p>
+          </fieldset>
+        </div>
+      </section>
+      <section class="it-panel st-routing" data-panel="routing" aria-labelledby="st-routing-title">
+        <header class="it-panel-header">
+          <h2 id="st-routing-title">Routing Matrix</h2>
+          <div class="it-panel-tools" hidden>
+            <button type="button" data-move-order="-1" aria-label="Move Routing Matrix earlier">↑</button>
+            <button type="button" data-move-order="1" aria-label="Move Routing Matrix later">↓</button>
+            <button type="button" class="it-grip" data-free-move aria-label="Move Routing Matrix window" title="Drag or use arrow keys">⠿</button>
+            <button type="button" class="it-resize" data-free-resize aria-label="Resize Routing Matrix window" title="Drag or use arrow keys">↔</button>
+          </div>
+        </header>
+        <div class="it-panel-body">
+          <p class="it-note">Route signals in either direction. From and To define the output range (0–100% of the target's range); swap them to invert. Depth blends the mapped value with the target's own setting. Routes are applied top to bottom. Image targets follow the selected sources; unavailable routes pause until their target returns.</p>
+          <div class="st-routes" data-routes></div>
+          <div class="it-transport"><button type="button" data-action="add-route">Add route</button><button type="button" data-action="reset-routes">Reset routes</button></div>
+          <p class="it-note">Audio analysis uses the synth output only. Image brightness, hue and contrast sample the previous frame along the moving line. Smoothing and finite ranges keep feedback controlled.</p>
+        </div>
+      </section>
+    </div>
+    <p class="it-note it-privacy">Processing is local. JSON projects contain settings, graph points and routing, not uploaded images or recordings. Window arrangements stay in this session unless you allow saving the Synaesthetic Cabinet layout in Cookie preferences. Sound and motion remain off after opening a project.</p>
+    <noscript><p>Enable JavaScript to use the Synaesthetic Cabinet.</p></noscript>
+  </main>
+  <footer class="site-footer">
+    <div class="footer-banner">
+      <img class="footer-ornament" src="../assets/images/Heketrocera2026FooterBannerMoths.svg" width="593" height="113" alt="" loading="lazy">
+      <p>Here the Heteroceran creatures dwell.</p>
+      <img class="footer-bat-moth" src="../assets/images/PhospherBatMoth1.svg" width="434" height="398" alt="" loading="lazy">
+    </div>
+    <div class="footer-links">
+      <a class="footer-home" href="../" aria-label="Heketrocera home">
+        <img src="../assets/images/MothLogo.svg" width="32" height="34" alt="" loading="lazy">
+      </a>
+      <ul class="social-links" aria-label="Social links">
+        <li><a href="https://www.youtube.com/channel/UCK04lLnmAcRGU2-MKUA8-Qg" aria-label="YouTube">Y</a></li>
+        <li><a href="https://www.instagram.com/heketrocera" aria-label="Instagram">I</a></li>
+        <li><a href="https://www.facebook.com/profile.php?id=61552263463189" aria-label="Facebook">F</a></li>
+        <li><a href="https://www.linkedin.com/in/leaheketrocera" aria-label="LinkedIn">L</a></li>
+      </ul>
+      <a class="footer-email" href="mailto:heketrocera@gmail.com">heketrocera@gmail.com</a>
+      <div class="footer-privacy-links">
+        <a href="../leahs-cv/">CV</a>
+        <a href="../privacy-policy/">Privacy policy</a>
+        <button type="button" data-cookie-settings hidden>Cookie preferences</button>
+      </div>
+      <small>© 2026 Leah Georgiades</small>
+    </div>
+  </footer>
+</body>
+</html>

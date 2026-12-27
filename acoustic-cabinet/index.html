@@ -1,0 +1,593 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Acoustic Cabinet — Sound synthesis | Heketrocera</title>
+  <meta name="description" content="The Acoustic Cabinet is an experimental sound synthesiser with FM, waveforms, envelopes, an editable Stridulator, filters, visualisers and local recording.">
+  <link rel="canonical" href="https://heketrocera.co.uk/acoustic-cabinet/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Heketrocera">
+  <meta property="og:title" content="Acoustic Cabinet — Sound synthesis | Heketrocera">
+  <meta property="og:description" content="The Acoustic Cabinet is an experimental sound synthesiser with FM, waveforms, envelopes, an editable Stridulator, filters, visualisers and local recording.">
+  <meta property="og:url" content="https://heketrocera.co.uk/acoustic-cabinet/">
+  <meta property="og:image" content="https://heketrocera.co.uk/assets/images/HeketroceraFavicon.png">
+  <meta property="og:image:alt" content="Heketrocera moth emblem">
+  <meta name="twitter:card" content="summary">
+  <link rel="stylesheet" href="../assets/site.css">
+  <script src="../assets/site-motion.js" defer></script>
+  <script src="../assets/site-navigation.js" defer></script>
+  <link rel="stylesheet" href="../assets/cookie-consent.css">
+  <script src="../assets/cookie-consent.js" defer></script>
+  <link rel="stylesheet" href="../assets/audio-toys.css">
+  <link rel="stylesheet" href="../assets/toy-graph.css">
+  <script src="../assets/audio-toys-analysis.js" defer></script>
+  <script src="../assets/audio-monitor.js" defer></script>
+  <script src="../assets/kaoss-pad.js" defer></script>
+  <script src="../assets/audio-toys-project.js" defer></script>
+  <script src="../assets/audio-toys.js" defer></script>
+  <script src="../assets/audio-workspace.js" defer></script>
+  <link rel="icon" type="image/png" href="../assets/images/HeketroceraFavicon.png">
+</head>
+<body class="audio-toys-page">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <a class="site-banner" href="../" aria-label="Heketrocera home">
+      <img src="../assets/images/Heketrocera2026BannerMoths.svg" width="1186" height="226" alt="">
+    </a>
+    <nav class="site-nav" aria-label="Main navigation">
+      <ul>
+        <li><a href="../#about">About</a></li>
+        <li>
+          <a class="songs-nav-desktop" href="../#heketroceran-songs">Heketroceran Songs</a>
+          <a class="songs-nav-mobile" href="../heketroceran-songs/">Heketroceran Songs</a>
+        </li>
+        <li><a href="../kafkatron/">K.A.F.K.A-TRON</a></li>
+        <li><a href="../musical-tele-visions/">Musical Tele-Visions</a></li>
+        <li><a href="./" aria-current="page">Acoustic Cabinet</a></li>
+        <li><a href="../optical-cabinet/">Optical Cabinet</a></li>
+        <li><a href="../synaesthetic-cabinet/">Synaesthetic Cabinet</a></li>
+        <li><a href="../zines/">Zines</a></li>
+        <li><a href="../ccsources/">Media Resources</a></li>
+      </ul>
+    </nav>
+    <div class="site-motion-control">
+      <button type="button" data-site-motion aria-label="Pause or resume decorative motion across this site" aria-pressed="false" hidden>Pause motion</button>
+    </div>
+  </header>
+  <main id="main" class="audio-toys">
+    <h1>Acoustic Cabinet</h1>
+    <section class="instrument-source" data-audio-monitor aria-label="Audio input and output" data-monitor-state="idle">
+      <div class="instrument-io-field">
+        <label for="audio-input">Audio source</label>
+        <select id="audio-input" data-audio-input aria-describedby="audio-input-help">
+          <option value="microphone">Microphone</option>
+          <option value="tab">Browser tab</option>
+        </select>
+      </div>
+      <div class="instrument-io-field">
+        <label for="audio-output">Audio output</label>
+        <div class="instrument-output-select">
+          <select id="audio-output" data-audio-output aria-describedby="audio-output-help">
+            <option value="">System default</option>
+          </select>
+          <button type="button" data-output-choose hidden>Choose device</button>
+        </div>
+        <p id="audio-output-help" data-output-help>Use the system default output or select an available device.</p>
+      </div>
+      <p id="audio-input-help" data-audio-input-help>Select a microphone, or choose Browser tab if your computer has no microphone.</p>
+      <div class="live-monitor-controls">
+        <div class="live-monitor-transport" role="group" aria-label="Live audio monitor">
+          <button type="button" data-monitor-start>Start monitor</button>
+          <button type="button" data-monitor-stop disabled>Stop</button>
+        </div>
+        <label for="monitor-volume">Direct monitor volume
+          <output data-monitor-volume-value for="monitor-volume">15%</output>
+          <input id="monitor-volume" type="range" min="0" max="100" step="1" value="15" data-monitor-volume>
+        </label>
+        <p class="instrument-status" data-monitor-status role="status">Monitor off</p>
+        <audio data-monitor-audio playsinline hidden></audio>
+      </div>
+      <p class="monitor-advice">Use headphones when monitoring a microphone to avoid feedback. A shared browser tab may continue playing through its original output.</p>
+    </section>
+    <div class="audio-dock-workspace kaoss-instrument" data-audio-workspace data-kaoss-pad data-pad-active="false" data-pad-playing="false" data-arranging="false" data-layout-mode="docked">
+      <div class="workspace-toolbar" aria-label="Instrument layout controls">
+        <button type="button" data-workspace-arrange aria-pressed="false">Arrange windows</button>
+        <button type="button" data-workspace-free aria-pressed="false">Free drag</button>
+        <button type="button" data-workspace-reset>Reset layout</button>
+        <div class="audio-project-tools" role="group" aria-label="Project settings">
+          <button type="button" data-audio-project-save>Save JSON</button>
+          <button type="button" data-audio-project-open>Open JSON</button>
+          <input type="file" accept=".json,application/json" data-audio-project-file hidden>
+        </div>
+        <p data-audio-project-status class="workspace-status" role="status">Projects save settings only; download WAV recordings separately.</p>
+        <p data-workspace-help hidden>Drag a window by its grip into any dock, or choose a dock and use the arrow buttons.</p>
+        <p data-workspace-status role="status" class="workspace-status"></p>
+      </div>
+      <div class="audio-dock dock-wide" data-dock-zone="top" aria-label="Top full-width dock">
+        <section class="audio-instrument audio-module" data-audio-module="key" data-key-instrument data-state="idle" aria-labelledby="key-title">
+              <h2 id="key-title">Chromatic Key Visualiser</h2>
+              <div class="instrument-frame">
+                <div class="instrument-toolbar">
+                  <div class="instrument-modes" role="group" aria-label="Visualiser mode">
+                    <button type="button" data-key-mode="chromatic" aria-pressed="true">Chromatic</button>
+                    <button type="button" data-key-mode="camelot" aria-pressed="false">Camelot</button>
+                  </div>
+                  <label class="key-signal-label">Signal
+                      <select data-key-source aria-label="Key visualiser signal">
+                        <option value="input">Browser / microphone</option>
+                        <option value="pad" disabled>Stridulator output</option>
+                        <option value="monitor" disabled>Live monitor output</option>
+                      </select>
+                    </label>
+                    <button type="button" class="instrument-listen" data-listen aria-pressed="false">Begin Listening</button>
+                </div>
+                <div class="key-instrument-layout">
+                  <div class="instrument-screen key-screen">
+                    <canvas width="600" height="600" role="img" aria-label="Chromatic pitch rings">Live chromatic pitch or Camelot key display.</canvas>
+                  </div>
+                  <div class="instrument-side">
+                    <div class="instrument-readout">
+                      <span class="instrument-label">Detected tone / key</span>
+                      <output data-key-value aria-live="off">—</output>
+                      <p data-key-detail>Detected pitch</p>
+                    </div>
+                    <p class="instrument-description" data-key-note>Concentric rings illuminate when their corresponding pitch is detected.</p>
+                  </div>
+                </div>
+                <p class="instrument-status" data-instrument-status role="status">Input off</p>
+              </div>
+            </section>
+      </div>
+      <div class="audio-workbench modular-workbench">
+        <div class="audio-dock dock-column" data-dock-zone="left" aria-label="Left dock">
+          <section class="audio-instrument audio-module" data-audio-module="scope" data-pinnable data-scope-instrument data-state="idle" aria-labelledby="scope-title">
+                <h2 id="scope-title">Oscilloscope</h2>
+                <div class="instrument-frame">
+                  <div class="instrument-toolbar">
+                    <button type="button" class="instrument-listen" data-listen aria-pressed="false">Begin Listening</button>
+                    <div class="scope-controls">
+                      <label>Signal
+                        <select data-scope-source aria-label="Oscilloscope signal">
+                          <option value="input">Browser / microphone</option>
+                          <option value="pad" disabled>Stridulator output</option>
+                        </select>
+                      </label>
+                      <label>Time window
+                        <select data-scope-time>
+                          <option value="5">5 ms</option>
+                          <option value="10">10 ms</option>
+                          <option value="25" selected>25 ms</option>
+                          <option value="50">50 ms</option>
+                          <option value="100">100 ms</option>
+                          <option value="250">250 ms</option>
+                          <option value="500">500 ms</option>
+                          <option value="1000">1,000 ms · 1 s</option>
+                          <option value="2000">2,000 ms · 2 s</option>
+                          <option value="5000">5,000 ms · 5 s</option>
+                          <option value="10000">10,000 ms · 10 s</option>
+                          <option value="30000">30,000 ms · 30 s</option>
+                          <option value="60000">60,000 ms · 1 min</option>
+                          <option value="120000">120,000 ms · 2 min</option>
+                          <option value="300000">300,000 ms · 5 min</option>
+                          <option value="600000">600,000 ms · 10 min</option>
+                          <option value="1000000">1,000,000 ms · 16:40</option>
+                        </select>
+                      </label>
+                      <label>Display gain
+                        <select data-scope-gain>
+                          <option value="0.5">×0.5</option>
+                          <option value="1" selected>×1</option>
+                          <option value="2">×2</option>
+                          <option value="4">×4</option>
+                        </select>
+                      </label>
+                    </div>
+                  </div>
+                  <div class="instrument-screen scope-screen">
+                    <canvas width="1200" height="400" role="img" aria-label="Live audio waveform">Live audio amplitude over time.</canvas>
+                  </div>
+                  <div class="scope-readouts">
+                    <div class="instrument-readout">
+                      <span class="instrument-label">Peak level</span>
+                      <output data-scope-peak aria-live="off">—</output>
+                    </div>
+                    <div class="instrument-readout">
+                      <span class="instrument-label">Sample rate</span>
+                      <output data-scope-rate aria-live="off">—</output>
+                    </div>
+                  </div>
+                  <p class="scope-history-info" data-scope-history-info hidden></p>
+                  <p class="instrument-status" data-instrument-status role="status">Input off</p>
+                </div>
+              </section>
+        </div>
+        <div class="audio-dock dock-column" data-dock-zone="middle" aria-label="Middle dock">
+          <section class="audio-instrument audio-module kaoss-performance" data-audio-module="performance" data-pinnable aria-labelledby="kaoss-title">
+            <h2 id="kaoss-title">Stridulator</h2>
+            <div class="instrument-frame">
+              <div class="instrument-toolbar">
+                        <label class="pad-select-label">Instrument
+                          <select data-pad-mode>
+                            <option value="synth">Synthesiser</option>
+                            <option value="microphone">Microphone FX</option>
+                          </select>
+                        </label>
+                        <div class="pad-key-choice">
+                          <button type="button" data-pad-follow>Follow input key</button>
+                          <label class="pad-select-label">Select key
+                            <select data-pad-manual-key>
+                              <optgroup label="Major">
+                                <option value="0:major" selected>C major</option>
+                                <option value="1:major">C♯ major</option>
+                                <option value="2:major">D major</option>
+                                <option value="3:major">E♭ major</option>
+                                <option value="4:major">E major</option>
+                                <option value="5:major">F major</option>
+                                <option value="6:major">F♯ major</option>
+                                <option value="7:major">G major</option>
+                                <option value="8:major">A♭ major</option>
+                                <option value="9:major">A major</option>
+                                <option value="10:major">B♭ major</option>
+                                <option value="11:major">B major</option>
+                              </optgroup>
+                              <optgroup label="Minor">
+                                <option value="0:minor">C minor</option>
+                                <option value="1:minor">C♯ minor</option>
+                                <option value="2:minor">D minor</option>
+                                <option value="3:minor">E♭ minor</option>
+                                <option value="4:minor">E minor</option>
+                                <option value="5:minor">F minor</option>
+                                <option value="6:minor">F♯ minor</option>
+                                <option value="7:minor">G minor</option>
+                                <option value="8:minor">A♭ minor</option>
+                                <option value="9:minor">A minor</option>
+                                <option value="10:minor">B♭ minor</option>
+                                <option value="11:minor">B minor</option>
+                              </optgroup>
+                            </select>
+                          </label>
+                        </div>
+                        <div class="pad-enable-controls">
+                          <div class="instrument-modes">
+                            <button type="button" data-pad-enable>Enable pad</button>
+                            <button type="button" data-pad-stop disabled>Stop</button>
+                          </div>
+                          <span class="pad-latch-control" title="Double-click or tap twice to hold or release. Drag to play; L toggles hold.">
+                            <button type="button" data-pad-latch aria-pressed="false" aria-describedby="pad-latch-help" disabled>Latch off</button>
+                            <span class="pad-latch-help" id="pad-latch-help">Double-click or tap twice to hold or release. Drag to play; L toggles hold.</span>
+                          </span>
+                        </div>
+                      </div>
+              <div class="pad-surface-column">
+                          <div class="pad-surface-toolbar">
+                            <div class="instrument-modes" role="group" aria-label="Stridulator interaction mode">
+                              <button type="button" data-pad-surface-pad aria-pressed="true">Pad mode</button>
+                              <button type="button" data-pad-surface-graph aria-pressed="false">Graph mode</button>
+                            </div>
+                            <output data-pad-path-count hidden>0 points</output>
+                          </div>
+                          <div class="pad-axis pad-axis-y"><span class="pad-normal-axis synth-only">Filter cutoff</span><span class="pad-normal-axis mic-only">Effect intensity</span><span class="pad-loop-axis">Filter cutoff</span></div>
+                          <div class="instrument-screen pad-screen">
+                            <div class="pad-surface" data-pad-surface tabindex="0" role="application" aria-label="Synthesiser XY pad">
+                              <div class="pad-grid" aria-hidden="true"></div>
+                              <svg class="pad-path-plot toy-graph" data-pad-path-plot viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" hidden>
+                                <path data-pad-path-line d="" fill="none" vector-effect="non-scaling-stroke"></path>
+                                <path data-pad-path-close d="" fill="none" vector-effect="non-scaling-stroke"></path>
+                                <g data-pad-path-points></g>
+                                <circle class="path-edit-cursor" data-pad-path-edit-cursor cx="50" cy="50" r="3.1" visibility="hidden"></circle>
+                              </svg>
+                              <div class="pad-crosshair" data-pad-cursor aria-hidden="true"></div>
+                            </div>
+                          </div>
+                          <div class="pad-axis"><span class="pad-normal-axis synth-only pitch-axis">Pitch / octave</span><span class="pad-normal-axis synth-only noise-axis">Noise · unpitched</span><span class="pad-normal-axis mic-only">Filter cutoff</span><span class="pad-loop-axis">Effect intensity</span></div>
+                          <div class="pad-path-controls" data-pad-path-controls hidden>
+                            <div class="pad-path-transport" role="group" aria-label="Graph path playback">
+                              <button type="button" data-pad-path-play aria-pressed="false" disabled>▶ Play path</button>
+                              <button type="button" data-pad-path-undo disabled>Undo point</button>
+                              <button type="button" data-pad-path-clear disabled>Clear</button>
+                            </div>
+                            <label>Cycle length
+                              <select data-pad-path-beats><option value="1">1 beat</option><option value="2">2 beats</option><option value="4" selected>4 beats</option><option value="8">8 beats</option><option value="16">16 beats</option><option value="32">32 beats</option></select>
+                            </label>
+                            <label>Motion
+                              <select data-pad-path-motion><option value="trace">Continuous trace</option><option value="step">Stepped notes</option></select>
+                            </label>
+                            <p class="pad-instruction" data-pad-path-help>Edit while looping: tap to plot, drag to move, Alt/Option-drag to bend, Alt-click to reset. Arrow keys move the edit cursor; Enter plots, Delete undoes, Space plays or stops.</p>
+                          </div>
+                          <div class="pad-readouts">
+                            <div class="instrument-readout"><span class="instrument-label">Key</span><output data-pad-key>C major · free play</output></div>
+                            <div class="instrument-readout"><span class="instrument-label">Pad position</span><output data-pad-pitch>—</output></div>
+                          </div>
+                          <p class="instrument-status" data-pad-status role="status">Pad off</p>
+                        </div>
+              <p class="pad-instruction mic-only">Select Microphone as the shared source and use headphones to prevent feedback.</p>
+            </div>
+          </section>
+        </div>
+        <div class="audio-dock dock-column" data-dock-zone="right" aria-label="Right dock">
+          <section class="audio-instrument audio-module kaoss-control-module" data-audio-module="controls" aria-labelledby="kaoss-controls-title">
+            <h2 id="kaoss-controls-title">Stridulator controls</h2>
+            <div class="instrument-frame">
+              <div class="pad-controls modular-pad-controls">
+                <fieldset class="pad-parameters pad-control-group">
+                                <legend>Source &amp; effects</legend>
+                                <label class="synth-only">Waveform<select data-pad-wave><option value="sine">Sine</option><option value="triangle">Triangle</option><option value="square">Square</option><option value="sawtooth">Sawtooth</option><option value="noise">White noise</option><option value="pink-noise">Pink noise</option><option value="fm">FM generator</option></select></label>
+                                <label class="synth-only">Base octave<select data-pad-octave><option value="2">2</option><option value="3" selected>3</option><option value="4">4</option><option value="5">5</option></select></label>
+                                <label>Filter<select data-pad-filter><option value="lowpass">Low-pass</option><option value="highpass">High-pass</option></select></label>
+                                <label>Effect<select data-pad-effect><option value="none">None</option><option value="chorus">Chorus</option><option value="flanger">Flanger</option><option value="delay">Delay</option></select></label>
+                                <label>Resonance<input data-pad-resonance type="range" min=".1" max="9" step=".1" value=".7"></label>
+                                <label>Feedback<input data-pad-feedback type="range" min="0" max="65" value="25"></label>
+                                <label class="synth-only">Wet level<input data-pad-wet type="range" min="0" max="85" value="45"></label>
+                                <label>Pad volume<input data-pad-volume type="range" min="0" max="60" value="30"></label>
+                              </fieldset>
+                <div class="pad-note-shaping synth-only">
+                  <fieldset class="pad-adsr pad-control-group">
+                    <legend>Note envelope · ADSR</legend>
+                    <div class="adsr-preview" aria-label="ADSR envelope preview">
+                      <svg viewBox="0 0 240 70" role="img" aria-label="Illustrative envelope with a fixed sustain interval">
+                        <path class="adsr-grid" d="M4 8 H236 M4 33 H236 M4 58 H236 M4 8 V58 M62 8 V58 M120 8 V58 M178 8 V58 M236 8 V58"></path>
+                        <path class="adsr-curve" data-pad-adsr-curve d="M4 58 L15 8 L67 25.5 L150 25.5 L236 58"></path>
+                      </svg>
+                      <span class="adsr-preview-note">Envelope shape · hold shown as 0.35 s</span>
+                    </div>
+                    <label>Attack <output data-pad-attack-value>0.04 s</output><input data-pad-attack type="range" min=".005" max="1" step=".005" value=".04"></label>
+                    <label>Decay <output data-pad-decay-value>0.18 s</output><input data-pad-decay type="range" min=".005" max="1" step=".005" value=".18"></label>
+                    <label>Sustain <output data-pad-sustain-value>65%</output><input data-pad-sustain type="range" min="0" max="100" value="65"></label>
+                    <label>Release <output data-pad-release-value>0.30 s</output><input data-pad-release type="range" min=".02" max="2" step=".02" value=".3"></label>
+                  </fieldset>
+                  <fieldset class="pad-pitch-envelope pad-control-group">
+                    <legend>Pitch envelope</legend>
+                    <label>Start pitch <output data-pad-pitch-amount-value>0 st</output><input type="range" data-pad-pitch-amount min="-24" max="24" step="1" value="0"></label>
+                    <label>Decay <output data-pad-pitch-decay-value>0.15 s</output><input type="range" data-pad-pitch-decay min=".005" max="2" step=".005" value=".15"></label>
+                    <p class="pad-instruction">Bends each new note back to its selected pitch. Positive values fall; negative values rise.</p>
+                  </fieldset>
+                </div>
+                <fieldset class="pad-fm synth-only pad-control-group" data-pad-fm-controls hidden>
+                  <legend>Frequency modulation</legend>
+                  <label>Modulator shape<select data-pad-fm-wave>
+                    <option value="sine">Sine</option><option value="triangle">Triangle</option><option value="square">Square</option><option value="sawtooth">Sawtooth</option>
+                  </select></label>
+                  <label>Modulator ratio <output data-pad-fm-ratio-value>2.00×</output><input type="range" data-pad-fm-ratio min=".25" max="8" step=".25" value="2"></label>
+                  <label>FM index <output data-pad-fm-index-value>2.0</output><input type="range" data-pad-fm-index min="0" max="8" step=".1" value="2"></label>
+                  <label>High-pass cutoff <output data-pad-fm-high-value>20 Hz</output><input type="range" data-pad-fm-high min="0" max="100" step="1" value="0"></label>
+                  <label>Low-pass cutoff <output data-pad-fm-low-value>18,000 Hz</output><input type="range" data-pad-fm-low min="0" max="100" step="1" value="100"></label>
+                  <label>FM output trim <output data-pad-fm-trim-value>+6 dB</output><input type="range" data-pad-fm-trim min="-12" max="12" step="1" value="6"></label>
+                  <p class="pad-instruction">A sine carrier follows the pad pitch. The cutoff pair shapes the FM sidebands before the pad filter. Output trim balances the FM source against the other waveforms.</p>
+                </fieldset>
+                <fieldset class="pad-envelope-blend synth-only pad-control-group">
+                  <legend>Modulation envelopes</legend>
+                  <div class="envelope-channels">
+                    <div class="envelope-channel">
+                      <span class="instrument-label">Channel A · Dry</span>
+                      <label>Shape<select data-pad-env-a-shape>
+                        <option value="flat">Flat / bypass</option><option value="sine">Sine</option><option value="triangle">Triangle</option><option value="square">Square</option><option value="sawtooth">Sawtooth</option>
+                      </select></label>
+                      <label>Rate <output data-pad-env-a-rate-value>2.0 Hz</output><input type="range" data-pad-env-a-rate min=".1" max="20" step=".1" value="2"></label>
+                    </div>
+                    <div class="envelope-channel">
+                      <span class="instrument-label">Channel B · Wet</span>
+                      <label>Shape<select data-pad-env-b-shape>
+                        <option value="flat">Flat / bypass</option><option value="sine">Sine</option><option value="triangle" selected>Triangle</option><option value="square">Square</option><option value="sawtooth">Sawtooth</option>
+                      </select></label>
+                      <label>Rate <output data-pad-env-b-rate-value>2.0 Hz</output><input type="range" data-pad-env-b-rate min=".1" max="20" step=".1" value="2"></label>
+                    </div>
+                  </div>
+                  <label class="envelope-mix">Envelope blend
+                    <output data-pad-env-mix-value>100% A / 0% B</output>
+                    <input type="range" data-pad-env-mix min="0" max="100" value="0" aria-label="Envelope wet / dry blend">
+                    <span class="envelope-mix-labels" aria-hidden="true"><span>Dry · A</span><span>Wet · B</span></span>
+                  </label>
+                  <p class="pad-instruction">Blend two repeating amplitude shapes. Flat bypasses modulation; the note still follows its ADSR.</p>
+                </fieldset>
+                <fieldset class="pad-arpeggiator synth-only pad-control-group">
+                                <legend>Arpeggiator</legend>
+                                <label class="pad-arp-enable"><input type="checkbox" data-pad-arp> Arpeggiate held notes</label>
+                                <label>Tempo (BPM)<input data-pad-arp-bpm type="number" min="40" max="240" step="1" value="120" inputmode="numeric"></label>
+                                <label>Step rate<select data-pad-arp-division><option value="2">1/2</option><option value="4">1/4</option><option value="8" selected>1/8</option><option value="16">1/16</option><option value="32">1/32</option></select></label>
+                                <label>Direction<select data-pad-arp-direction><option value="up">Up</option><option value="down">Down</option><option value="updown">Up / down</option></select></label>
+                                <label>Step pattern<select data-pad-arp-pattern><option value="triad">Triad</option><option value="scale">Scale</option><option value="fifths">Root &amp; fifth</option><option value="octaves">Octaves</option></select></label>
+                                <label>Steps per cycle<select data-pad-arp-steps><option value="0">Auto · full pattern</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option><option value="11">11</option><option value="12">12</option><option value="13">13</option><option value="14">14</option><option value="15">15</option><option value="16">16</option></select></label>
+                                <label>Octave range<select data-pad-arp-octaves title="The pattern shifts down by whole octaves if it would exceed the upper pitch limit."><option value="1">1</option><option value="2" selected>2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option></select></label>
+                                <label class="pad-arp-gate">Gate<input data-pad-arp-gate type="range" min="15" max="95" value="75"></label>
+                              </fieldset>
+              </div>
+            </div>
+          </section>
+          <section class="audio-instrument audio-module crusher-module" data-audio-module="crusher" aria-labelledby="crusher-title">
+            <h2 id="crusher-title">Bitcrusher</h2>
+            <div class="instrument-frame">
+              <div class="instrument-toolbar crusher-toolbar">
+                <button type="button" data-pad-crusher-toggle aria-pressed="false" disabled>Enable crusher</button>
+              </div>
+              <div class="crusher-controls">
+                <label class="instrument-readout">
+                  <span class="instrument-label">Bit depth</span>
+                  <output data-pad-crusher-bits-value>8 bit</output>
+                  <input type="range" data-pad-crusher-bits min="2" max="16" step="1" value="8" aria-label="Bit depth">
+                </label>
+                <label class="instrument-readout">
+                  <span class="instrument-label">Sample rate reduction</span>
+                  <output data-pad-crusher-rate-value>÷4</output>
+                  <input type="range" data-pad-crusher-rate min="1" max="64" step="1" value="4" aria-label="Sample rate reduction factor">
+                </label>
+                <label class="instrument-readout">
+                  <span class="instrument-label">Wet / dry mix</span>
+                  <output data-pad-crusher-mix-value>100%</output>
+                  <input type="range" data-pad-crusher-mix min="0" max="100" value="100" aria-label="Bitcrusher wet mix">
+                </label>
+              </div>
+              <p class="instrument-status" data-pad-crusher-status role="status">Enable the Stridulator first.</p>
+            </div>
+          </section>
+          <section class="audio-instrument audio-module kaoss-recorder-module" data-audio-module="recorder" aria-labelledby="kaoss-recorder-title">
+            <h2 id="kaoss-recorder-title">Session &amp; loops</h2>
+            <div class="instrument-frame">
+              <div class="pad-recorder">
+                              <div class="pad-take-panel">
+                              <div class="pad-record-heading"><span>Session recorder</span><output data-pad-timer>00:00</output></div>
+                              <p class="loop-record-phase" data-pad-record-phase hidden></p>
+                              <label class="mic-only pad-consent"><input type="checkbox" data-pad-consent> I have permission to record and process this microphone audio.</label>
+                              <fieldset class="loop-grid-controls">
+                                <legend>Tempo &amp; quantise</legend>
+                                <label class="loop-grid-check"><input type="checkbox" data-pad-quantise> Quantise (snap synth notes &amp; take length)</label>
+                                <label>BPM<input type="number" data-pad-grid-bpm min="40" max="240" value="120" step="1" inputmode="numeric"></label>
+                                <label class="loop-grid-check"><input type="checkbox" data-pad-metronome> Metronome (monitor only)</label>
+                                <label class="metronome-level">Click level <output data-pad-metronome-volume-value>40%</output><input type="range" data-pad-metronome-volume min="0" max="100" value="40" aria-label="Metronome volume"></label>
+                                <label>Bars
+                                  <select data-pad-grid-bars>
+                                    <option value="1">1 bar</option><option value="2">2 bars</option>
+                                    <option value="4">4 bars</option><option value="8">8 bars</option>
+                                    <option value="12">12 bars</option><option value="16">16 bars</option>
+                                    <option value="24">24 bars</option><option value="32">32 bars</option>
+                                    <option value="48">48 bars</option><option value="64">64 bars</option>
+                                    <option value="96">96 bars</option><option value="128">128 bars</option>
+                                  </select>
+                                </label>
+                                <label>Note grid
+                                  <select data-pad-grid-division>
+                                    <option value="4">1/4</option><option value="8">1/8</option>
+                                    <option value="16" selected>1/16</option><option value="32">1/32</option>
+                                  </select>
+                                </label>
+                                <div class="note-grid-display" data-pad-note-grid role="group" aria-label="Note grid monitor">
+                                  <div class="note-grid-readout">
+                                    <span data-pad-grid-source>Session · 120 BPM</span>
+                                    <span data-pad-grid-position>Waiting</span>
+                                  </div>
+                                  <div class="note-grid-beats" aria-hidden="true">
+                                    <div class="note-grid-beat"><span>1</span><div class="note-grid-cells"><span data-grid-step></span><span data-grid-step></span><span data-grid-step></span><span data-grid-step></span><span data-grid-step hidden></span><span data-grid-step hidden></span><span data-grid-step hidden></span><span data-grid-step hidden></span></div></div>
+                                    <div class="note-grid-beat"><span>2</span><div class="note-grid-cells"><span data-grid-step></span><span data-grid-step></span><span data-grid-step></span><span data-grid-step></span><span data-grid-step hidden></span><span data-grid-step hidden></span><span data-grid-step hidden></span><span data-grid-step hidden></span></div></div>
+                                    <div class="note-grid-beat"><span>3</span><div class="note-grid-cells"><span data-grid-step></span><span data-grid-step></span><span data-grid-step></span><span data-grid-step></span><span data-grid-step hidden></span><span data-grid-step hidden></span><span data-grid-step hidden></span><span data-grid-step hidden></span></div></div>
+                                    <div class="note-grid-beat"><span>4</span><div class="note-grid-cells"><span data-grid-step></span><span data-grid-step></span><span data-grid-step></span><span data-grid-step></span><span data-grid-step hidden></span><span data-grid-step hidden></span><span data-grid-step hidden></span><span data-grid-step hidden></span></div></div>
+                                  </div>
+                                  <div class="note-grid-progress" data-pad-grid-progress aria-hidden="true"><span data-pad-grid-fill></span></div>
+                                  <div class="note-grid-readout note-grid-footer">
+                                    <span data-pad-grid-bar>Bar 1 / 1</span>
+                                    <span data-pad-grid-target></span>
+                                  </div>
+                                </div>
+                                <label class="loop-grid-check"><input type="checkbox" data-pad-snap-record> Snap recording start/stop</label>
+                                <label>Recording boundary
+                                  <select data-pad-record-boundary disabled>
+                                    <option value="grid" selected>Note grid</option><option value="beat">Beat (1/4)</option><option value="bar">Bar (4/4)</option>
+                                  </select>
+                                </label>
+                                <label class="loop-grid-check"><input type="checkbox" data-pad-align-overdub checked> Sync overdub to loop boundary</label>
+                                <label class="loop-grid-check"><input type="checkbox" data-pad-overdub-quantise checked> Correct overdub synth timing</label>
+                                <output class="pad-instruction" data-pad-grid-duration hidden></output>
+                                <p class="pad-instruction">Quantise captures whole 4/4 bars and snaps synth notes. Snap recording replaces the fixed length with grid-aligned manual start and stop. A playing loop defines the grid.</p>
+                              </fieldset>
+                              <div class="pad-record-controls">
+                                <button type="button" data-pad-record disabled>● Record</button>
+                                <button type="button" data-pad-record-stop disabled>■ Stop recording</button>
+                                <button type="button" data-pad-download disabled>Download session audio (WAV)</button>
+                              </div>
+                              </div>
+                              <div class="pad-loop-panel">
+                                <div class="pad-record-heading"><span>Loop deck</span><output data-pad-loop-status>No recorded take</output></div>
+                                <div class="pad-record-controls">
+                                  <button type="button" data-pad-loop-play disabled>▶ Play loop</button>
+                                  <button type="button" data-pad-loop-stop disabled>■ Stop loop</button>
+                                  <button type="button" data-pad-loop-restart disabled>↺ Restart</button>
+                                  <button type="button" data-pad-overdub disabled>Overdub one loop</button>
+                                  <button type="button" data-pad-undo disabled>Undo last take</button>
+                                </div>
+                                <div class="loop-transport">
+                                  <label class="loop-transport-label">
+                                    <span>Playhead</span><output data-pad-loop-position-value>0.00 s / 0.00 s</output>
+                                    <input type="range" data-pad-loop-seek min="0" max="1000" step="1" value="0" aria-label="Loop playhead" disabled>
+                                  </label>
+                                  <label class="loop-transport-label">
+                                    <span>Playback speed</span><output data-pad-loop-rate-value>1.00×</output>
+                                    <input type="range" data-pad-loop-rate min=".5" max="2" step="any" value="1" aria-label="Loop playback speed" disabled>
+                                  </label>
+                                  <label class="pad-loop-check"><input type="checkbox" data-pad-loop-reverse disabled> Reverse playback</label>
+                                  <div class="loop-fit-row"><output data-pad-loop-tempo-value>— BPM</output><button type="button" data-pad-loop-fit disabled title="Adjust speed to the selected BPM using the snapped take’s beat count, or the selected bar count for other takes">Fit loop to grid</button></div>
+                                </div>
+                                <div class="pad-loop-controls">
+                                  <label class="pad-loop-check"><input type="checkbox" data-pad-loop-fx> Process loop through effects</label>
+                                  <label class="pad-loop-check"><input type="checkbox" data-pad-loop-only disabled> Pad controls loop effects only</label>
+                                  <label>Loop level<input type="range" data-pad-loop-volume min="0" max="100" value="100"></label>
+                                </div>
+                                <p class="pad-instruction">Overdub saves one complete cycle at the current playback speed and direction. Undo restores the previous take.</p>
+                              </div>
+                              <p class="pad-instruction pad-record-note">WAV · up to five minutes per take. Pad output only; metronome click excluded from the recording graph. Use headphones for microphone takes. Download before closing the page.</p>
+                            </div>
+            </div>
+          </section>
+        </div>
+      </div>
+      <div class="audio-dock dock-wide" data-dock-zone="bottom" aria-label="Bottom full-width dock">
+        <section class="audio-instrument audio-module spectrum-module" data-audio-module="spectrum" data-spectrum-instrument data-state="idle" aria-labelledby="spectrum-title">
+          <h2 id="spectrum-title">Spectral Gain Visualiser</h2>
+          <div class="instrument-frame">
+            <div class="instrument-toolbar spectrum-toolbar">
+              <button type="button" class="instrument-listen" data-listen aria-pressed="false">Begin Listening</button>
+              <label class="key-signal-label">Signal
+                <select data-spectrum-source aria-label="Spectral visualiser signal">
+                  <option value="input">Browser / microphone</option>
+                  <option value="pad" disabled>Stridulator output</option>
+                  <option value="monitor" disabled>Live monitor output</option>
+                </select>
+              </label>
+              <label class="key-signal-label">Level range
+                <select data-spectrum-range aria-label="Spectrum display level range">
+                  <option value="60">−60 to 0 dBFS</option>
+                  <option value="100" selected>−100 to 0 dBFS</option>
+                  <option value="120">−120 to 0 dBFS</option>
+                </select>
+              </label>
+              <div class="spectrum-peak-tools">
+                <button type="button" data-spectrum-hold aria-pressed="false" title="Hold the highest observed level in each frequency band">Peak hold off</button>
+                <button type="button" data-spectrum-clear disabled title="Clear held peaks">Clear peaks</button>
+              </div>
+            </div>
+            <div class="instrument-screen spectrum-screen">
+              <canvas width="1200" height="480" role="img" aria-label="Live frequency spectrum in dBFS on a logarithmic frequency scale">Live spectrum from low to high frequencies.</canvas>
+            </div>
+            <div class="spectrum-readouts">
+              <div class="instrument-readout">
+                <span class="instrument-label">Strongest frequency</span><output data-spectrum-frequency>—</output>
+              </div>
+              <div class="instrument-readout">
+                <span class="instrument-label">Peak spectral level</span><output data-spectrum-level>—</output>
+              </div>
+            </div>
+            <p class="instrument-status" data-instrument-status role="status">Input off</p>
+          </div>
+        </section>
+      </div>
+      <div class="audio-free-board" data-free-board aria-label="Free-position instrument workspace" hidden></div>
+      <audio data-pad-audio playsinline hidden></audio>
+    </div>
+    <p class="audio-privacy">Audio is analysed locally in your browser and, when the monitor is enabled, played live through your selected output. Recording is opt-in and local to the pad; browser-tab audio is analysed for key detection, never routed to the pad or its recorder. Microphone recordings require permission. No audio is uploaded. When sharing a tab, its video is not processed.</p>
+    <noscript><p>Enable JavaScript to use the audio instruments.</p></noscript>
+  </main>
+  <footer class="site-footer">
+    <div class="footer-banner">
+      <img class="footer-ornament" src="../assets/images/Heketrocera2026FooterBannerMoths.svg" width="593" height="113" alt="" loading="lazy">
+      <p>Here the Heteroceran creatures dwell.</p>
+      <img class="footer-bat-moth" src="../assets/images/PhospherBatMoth1.svg" width="434" height="398" alt="" loading="lazy">
+    </div>
+    <div class="footer-links">
+      <a class="footer-home" href="../" aria-label="Heketrocera home">
+        <img src="../assets/images/MothLogo.svg" width="32" height="34" alt="" loading="lazy">
+      </a>
+      <ul class="social-links" aria-label="Social links">
+        <li><a href="https://www.youtube.com/channel/UCK04lLnmAcRGU2-MKUA8-Qg" aria-label="YouTube">Y</a></li>
+        <li><a href="https://www.instagram.com/heketrocera" aria-label="Instagram">I</a></li>
+        <li><a href="https://www.facebook.com/profile.php?id=61552263463189" aria-label="Facebook">F</a></li>
+        <li><a href="https://www.linkedin.com/in/leaheketrocera" aria-label="LinkedIn">L</a></li>
+      </ul>
+      <a class="footer-email" href="mailto:heketrocera@gmail.com">heketrocera@gmail.com</a>
+      <div class="footer-privacy-links">
+        <a href="../leahs-cv/">CV</a>
+        <a href="../privacy-policy/">Privacy policy</a>
+        <button type="button" data-cookie-settings hidden>Cookie preferences</button>
+      </div>
+      <small>© 2026 Leah Georgiades</small>
+    </div>
+  </footer>
+</body>
+</html>

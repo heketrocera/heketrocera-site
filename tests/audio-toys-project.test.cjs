@@ -1,6 +1,6 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');
 const P=require('../assets/audio-toys-project.js'),Pad=require('../assets/kaoss-pad.js');
-const html=fs.readFileSync(require.resolve('../audio-toys/index.html'),'utf8');
+const html=fs.readFileSync(require.resolve('../acoustic-cabinet/index.html'),'utf8');
 function attrs(markup){return Object.fromEntries([...markup.matchAll(/([\w-]+)(?:="([^"]*)")?/g)].map(m=>[m[1],m[2]??true]));}
 function page(){
   const controls={};

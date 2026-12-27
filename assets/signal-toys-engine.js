@@ -25,7 +25,7 @@
   const sourceParameterKeys=(channel,source)=>parameterDefs.filter(def=>def[7].includes(source)).map(([key])=>parameterKey(channel,key));
   const procedural=source=>!["solid","text","image"].includes(source);
   const schema={
-    bpm:num(100,40,240,1),bars:num(2,1,8,1),division:choices("8",["4","8","16","32"]),arp:bool(true),steps:num(8,1,16,1),octaves:num(2,1,4,1),direction:choices("updown",["up","down","updown"]),pattern:choices("triad",["triad","scale","fifths","octaves"]),gate:num(72,15,100,1),
+    recordMode:choices("continuous",["continuous","linked","pingpong"]),bpm:num(100,40,240,1),bars:num(2,1,8,1),division:choices("8",["4","8","16","32"]),arp:bool(true),steps:num(8,1,16,1),octaves:num(2,1,4,1),direction:choices("updown",["up","down","updown"]),pattern:choices("triad",["triad","scale","fifths","octaves"]),gate:num(72,15,100,1),
     mode:choices("pad",["pad","graph"]),motion:choices("trace",["trace","step"]),x:num(.38,0,1,.01),y:num(.55,0,1,.01),
     shapeA:choices("sine",shapes),shapeB:choices("triangle",shapes),rateA:num(1,.125,4,.125),rateB:num(.5,.125,4,.125),blend:num(.35,0,1,.01),smooth:num(.72,0,.95,.01),
     wave:choices("fm",["sine","triangle","square","sawtooth","fm","noise","pink-noise"]),key:choices("0:minor",Array.from({length:12},(_,i)=>["major","minor"].map(m=>i+":"+m)).flat()),octave:num(3,2,5,1),pitch:num(.35,0,1,.01),volume:num(.22,0,.4,.01),filter:choices("lowpass",["lowpass","highpass"]),cutoff:num(.6,0,1,.01),resonance:num(.7,.1,9,.1),
@@ -71,9 +71,27 @@
   function timing(v,beats){const subdiv=4/Number(v.division),index=Math.floor(Math.max(0,beats)/subdiv+1e-8),step=mod(index,v.steps);
     return {phase:mod(beats,v.bars*4)/(v.bars*4),index,step,stepValue:v.steps>1?step/(v.steps-1):0,gate:mod(beats,subdiv)/subdiv<v.gate/100?1:0,beat:mod(beats)};
   }
-  function signals(state,beats,measurements={}){
-    const v=state.values,t=timing(v,beats),p=v.mode==="graph"?Pad.pathPosition(state.points,t.phase,v.motion)||v:v;
-    const a=(Image.wave(v.shapeA,beats*v.rateA)+1)/2,b=(Image.wave(v.shapeB,beats*v.rateB)+1)/2;
+  function recordPlan(v){
+    const mode=field("recordMode",v.recordMode),loopBeats=v.bars*4,totalBeats=mode==="continuous"?null:loopBeats*(mode==="pingpong"?2:1);
+    return {mode,loopBeats,totalBeats,limitMs:totalBeats===null?120000:totalBeats*60000/v.bpm};
+  }
+  function recordPosition(beat,plan){
+    if(plan?.mode!=="pingpong")return beat;
+    const t=clamp(beat,0,plan.totalBeats);return t<=plan.loopBeats?t:plan.totalBeats-t;
+  }
+  function recordNoteIndex(index,division,plan){
+    if(plan?.mode!=="pingpong")return index;
+    const count=plan.loopBeats*Number(division)/4;
+    return index<count?index:Math.max(0,2*count-1-index);
+  }
+  function recordTiming(v,beats,plan){
+    const t=timing(v,beats);if(plan?.mode!=="pingpong")return t;
+    const logical=timing(v,recordPosition(beats,plan)),step=mod(recordNoteIndex(t.index,v.division,plan),v.steps);
+    return {...t,phase:logical.phase,beat:logical.beat,step,stepValue:v.steps>1?step/(v.steps-1):0};
+  }
+  function signals(state,beats,measurements={},plan){
+    const v=state.values,t=recordTiming(v,beats,plan),p=v.mode==="graph"?Pad.pathPosition(state.points,t.phase,v.motion)||v:v;
+    const logical=recordPosition(beats,plan),a=(Image.wave(v.shapeA,logical*v.rateA)+1)/2,b=(Image.wave(v.shapeB,logical*v.rateB)+1)/2;
     return {...measurements,x:p.x,y:p.y,lfoA:a,lfoB:b,lfo:a*(1-v.blend)+b*v.blend,step:v.arp?t.stepValue:undefined,gate:v.arp?t.gate:undefined,beat:t.beat};
   }
   function routed(state,inputs){
@@ -90,8 +108,8 @@
   // Keep travel phase continuous when the speed, direction, tempo,
   // loop length or routed signal changes. This is transport-only state.
   function tunnelClock(){return {beat:0,phase:{a:0,b:0},rate:{a:0,b:0}};}
-  function advanceTunnelClock(clock,v,beat){
-    const now=Math.max(0,finite(beat)),delta=Math.max(0,now-clock.beat);
+  function advanceTunnelClock(clock,v,beat,plan){
+    const now=Math.max(0,finite(beat)),delta=plan?.mode==="pingpong"?recordPosition(now,plan)-recordPosition(clock.beat,plan):Math.max(0,now-clock.beat);
     for(const id of ["A","B"]){
       const k=id.toLowerCase(),suffix=id==="A"?"":"B",active=Image.TUNNEL_SOURCES.includes(v["source"+id])&&(id==="A"||v.layerB);
       clock.phase[k]=mod(clock.phase[k]+delta*clock.rate[k]);
@@ -152,5 +170,5 @@
     }
     return result;
   }
-  return {schema,defaults,field,validate,project,SOURCE_LABELS,TARGET_LABELS,parameterDefs,MOTION_SOURCES,parameterKey,sourceParameterKeys,procedural,targetGroups,activeTargets,route,timing,signals,routed,tunnelClock,advanceTunnelClock,visualState,sampleImage,audioFeatures,smoothFeatures,noteFor,arpDisplay,clamp};
+  return {schema,defaults,field,validate,project,SOURCE_LABELS,TARGET_LABELS,parameterDefs,MOTION_SOURCES,parameterKey,sourceParameterKeys,procedural,targetGroups,activeTargets,route,timing,recordPlan,recordPosition,recordNoteIndex,recordTiming,signals,routed,tunnelClock,advanceTunnelClock,visualState,sampleImage,audioFeatures,smoothFeatures,noteFor,arpDisplay,clamp};
 });

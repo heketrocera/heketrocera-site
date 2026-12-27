@@ -172,7 +172,7 @@
       xy:{enabled:false,mode:"pad",x:.4,y:.5,targetX:"a.frequency",targetY:"a.distortion",motion:"trace",points:[],
         held:false,latched:false,graphPlaying:true,
         arp:{enabled:false,pattern:"ladder",direction:"up",axis:"x",cycles:2,steps:0,range:40,gate:80,startPhase:0}},
-      output:{background:"black",colour:"#100D14",quality:90,gifThreshold:50},duration:4,fps:24,resolution:"480x270"
+      output:{background:"black",colour:"#100D14",quality:90,gifThreshold:50},recordMode:"linked",duration:4,fps:24,resolution:"480x270"
     };
   }
   function get(obj,key){return key.split(".").reduce((value,k)=>value?.[k],obj);}
@@ -908,7 +908,7 @@
         out.set(this.sourceCtx.getImageData(0,0,w,h).data);
       }else procedural(out,w,h,s,phase);
     }
-    render(state,phase,advance=true){
+    render(state,phase,advance=true,historyPhase=phase){
       const s=parameters(state,phase),w=this.canvas.width,h=this.canvas.height;if(!this.buffers)this.resize(w,h);
       const [layer,first,second]=this.buffers;let src=first,out=second,feedback=false;
       src.fill(0);
@@ -928,7 +928,7 @@
       }
       for(const name of s.order){
         const cfg=s.effects[name];if(!cfg?.enabled||!cfg.mix)continue;
-        if(name==="time")this.timeHistory.capture(src,phase,s.duration,s.fps,advance);
+        if(name==="time")this.timeHistory.capture(src,historyPhase,s.duration,s.fps,advance);
         effect(name,src,out,w,h,cfg,phase,this.previous,this.rgbScratch,this.timeHistory,alphaAware);[src,out]=[out,src];feedback||=name==="feedback";
       }
       if(advance){

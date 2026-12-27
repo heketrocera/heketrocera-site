@@ -1,0 +1,1583 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Optical Cabinet — Procedural image synthesis | Heketrocera</title>
+  <meta name="description" content="The Optical Cabinet generates procedural images and animated typography using fractals, layers, modulation, visual effects and local image and animation exports.">
+  <link rel="canonical" href="https://heketrocera.co.uk/optical-cabinet/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Heketrocera">
+  <meta property="og:title" content="Optical Cabinet — Procedural image synthesis | Heketrocera">
+  <meta property="og:description" content="The Optical Cabinet generates procedural images and animated typography using fractals, layers, modulation, visual effects and local image and animation exports.">
+  <meta property="og:url" content="https://heketrocera.co.uk/optical-cabinet/">
+  <meta property="og:image" content="https://heketrocera.co.uk/assets/images/HeketroceraFavicon.png">
+  <meta property="og:image:alt" content="Heketrocera moth emblem">
+  <meta name="twitter:card" content="summary">
+  <link rel="stylesheet" href="../assets/site.css">
+  <script src="../assets/site-motion.js" defer></script>
+  <script src="../assets/site-navigation.js" defer></script>
+  <link rel="stylesheet" href="../assets/cookie-consent.css">
+  <link rel="stylesheet" href="../assets/image-toys.css">
+  <link rel="stylesheet" href="../assets/toy-graph.css">
+  <link rel="icon" type="image/png" href="../assets/images/HeketroceraFavicon.png">
+  <script src="../assets/cookie-consent.js" defer></script>
+  <script src="../assets/kaoss-pad.js" defer></script>
+  <script src="../assets/image-toys-engine.js" defer></script>
+  <script src="../assets/image-toys-export.js" defer></script>
+  <script src="../assets/audio-workspace.js" defer></script>
+  <script src="../assets/image-workspace.js" defer></script>
+  <script src="../assets/image-toys.js" defer></script>
+</head>
+<body class="image-toys-page">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <a class="site-banner" href="../" aria-label="Heketrocera home">
+      <img src="../assets/images/Heketrocera2026BannerMoths.svg" width="1186" height="226" alt="">
+    </a>
+    <nav class="site-nav" aria-label="Main navigation">
+      <ul>
+        <li><a href="../#about">About</a></li>
+        <li>
+          <a class="songs-nav-desktop" href="../#heketroceran-songs">Heketroceran Songs</a>
+          <a class="songs-nav-mobile" href="../heketroceran-songs/">Heketroceran Songs</a>
+        </li>
+        <li><a href="../kafkatron/">K.A.F.K.A-TRON</a></li>
+        <li><a href="../musical-tele-visions/">Musical Tele-Visions</a></li>
+        <li><a href="../acoustic-cabinet/">Acoustic Cabinet</a></li>
+        <li><a href="./" aria-current="page">Optical Cabinet</a></li>
+        <li><a href="../synaesthetic-cabinet/">Synaesthetic Cabinet</a></li>
+        <li><a href="../zines/">Zines</a></li>
+        <li><a href="../ccsources/">Media Resources</a></li>
+      </ul>
+    </nav>
+    <div class="site-motion-control">
+      <button type="button" data-site-motion aria-label="Pause or resume decorative motion across this site" aria-pressed="false" hidden>Pause motion</button>
+    </div>
+  </header>
+  <main id="main" class="image-toys" data-image-toys>
+    <div class="it-heading">
+      <div>
+        <h1>Optical Cabinet</h1>
+        <p>Procedural image synthesis, typography and animated effects.</p>
+      </div>
+      <div class="it-transport">
+        <button type="button" data-action="arrange" aria-pressed="false">Arrange windows</button>
+        <button type="button" data-action="free-drag" aria-pressed="false">Free drag</button>
+        <button type="button" data-action="reset-layout">Reset layout</button>
+      </div>
+    </div>
+    <p class="it-flash-warning" id="flash-warning"><strong>Photosensitivity warning:</strong> The Optical Cabinet can produce rapid flashing, flickering and high-contrast patterns that may trigger seizures or discomfort in people with photosensitivity. Playback starts paused. Take care when playing or sharing animated outputs.</p>
+    <p class="it-note it-layout-help" data-layout-help hidden>Drag window grips or use the arrow buttons to arrange windows.</p>
+    <div class="it-grid" data-panels data-layout-mode="docked">
+      <section class="it-panel it-preview" data-panel="preview" aria-labelledby="preview-title">
+        <header class="it-panel-header">
+          <h2 id="preview-title">Output</h2>
+          <div class="it-panel-tools" hidden>
+            <button type="button" data-action="panel-up" aria-label="Move Output earlier">↑</button>
+            <button type="button" data-action="panel-down" aria-label="Move Output later">↓</button>
+            <button type="button" class="it-grip" data-free-move aria-label="Move Output window" title="Drag window or move with arrow keys">⠿</button>
+            <button type="button" class="it-resize" data-free-resize hidden aria-label="Resize Output window" title="Drag horizontally or use left and right arrow keys">↔</button>
+          </div>
+        </header>
+        <div class="it-panel-body">
+          <div class="it-monitor" data-output-monitor>
+            <canvas data-preview width="480" height="270" role="img" aria-label="Live composite output" aria-describedby="flash-warning">Enable JavaScript to render the visual signal.</canvas>
+          </div>
+          <div class="it-transport">
+            <button type="button" data-action="play" aria-pressed="false" aria-describedby="flash-warning">Play</button>
+            <button type="button" data-action="restart">Restart</button>
+            <button type="button" data-action="reset-feedback">Clear history</button>
+            <output data-time>0.00 / 4.00 s</output>
+          </div>
+          <label class="it-scrub">
+            <span class="it-visually-hidden">Loop position</span>
+            <input type="range" data-scrub min="0" max="1000" step="1" value="0">
+          </label>
+          <div class="it-triple">
+            <label>Resolution<select data-key="resolution">
+                <option value="320x240">320 × 240</option>
+                <option value="480x270" selected>480 × 270</option>
+                <option value="480x480">480 × 480</option>
+                <option value="640x360">640 × 360</option>
+                <option value="640x480">640 × 480</option>
+              </select>
+            </label>
+            <label>Loop duration<select data-key="duration">
+                <option value="1">1 s</option>
+                <option value="2">2 s</option>
+                <option value="3">3 s</option>
+                <option value="4" selected>4 s</option>
+                <option value="5">5 s</option>
+                <option value="6">6 s</option>
+                <option value="8">8 s</option>
+              </select>
+            </label>
+            <label>Frame rate<select data-key="fps">
+                <option value="8">8 fps</option>
+                <option value="12">12 fps</option>
+                <option value="15">15 fps</option>
+                <option value="24" selected>24 fps</option>
+                <option value="30">30 fps</option>
+              </select>
+            </label>
+          </div>
+          <div class="it-pair">
+            <label>Output background<select data-key="output.background">
+              <option value="black" selected>Black</option>
+              <option value="transparent">Transparent</option>
+              <option value="colour">Custom colour</option>
+            </select></label>
+            <label data-output-colour hidden>Background colour<input type="color" data-key="output.colour" value="#100D14"></label>
+            <label class="it-slider"><span>JPEG / WebP quality <output data-value="output.quality">90%</output></span><input type="range" data-key="output.quality" min="10" max="100" step="1" value="90" data-unit="%"></label>
+            <label class="it-slider" data-gif-threshold hidden><span>GIF alpha threshold <output data-value="output.gifThreshold">50%</output></span><input type="range" data-key="output.gifThreshold" min="0" max="100" step="1" value="50" data-unit="%"></label>
+          </div>
+          <fieldset class="it-export-group">
+            <legend>Still image</legend>
+            <div class="it-export">
+              <button type="button" data-action="png">PNG</button>
+              <button type="button" data-action="jpeg">JPEG</button>
+              <button type="button" data-action="webp">WebP</button>
+            </div>
+          </fieldset>
+          <fieldset class="it-export-group">
+            <legend>Recording / loop export</legend>
+            <label>Recording mode<select data-key="recordMode">
+              <option value="linked" selected>Linked · one loop</option>
+              <option value="pingpong">Ping-pong · forward / reverse</option>
+              <option value="continuous">Continuous · manual</option>
+            </select></label>
+            <div class="it-export">
+              <button type="button" data-action="gif">GIF</button>
+              <button type="button" data-action="webm">WebM</button>
+              <button type="button" data-action="stop-record" hidden disabled>Stop recording</button>
+              <button type="button" data-action="animated-webp">Animated WebP</button>
+              <button type="button" data-action="apng">APNG</button>
+              <button type="button" data-action="png-sequence">PNG sequence (.zip)</button>
+            </div>
+            <p class="it-note" data-loop-note>One pass of the selected loop duration.</p>
+            <output role="timer" aria-live="off" data-live-record-time hidden>0:00</output>
+            <p class="it-note" data-alpha-note hidden>GIF uses hard-edged transparency; JPEG uses black instead. WebM alpha is tested before exporting. PNG, APNG, WebP and PNG sequences preserve alpha.</p>
+          </fieldset>
+          <fieldset class="it-export-group">
+            <legend>Project</legend>
+            <div class="it-export">
+              <button type="button" data-action="save-project">Save JSON</button>
+              <button type="button" data-action="load-project">Open JSON</button>
+              <input type="file" data-project-file accept=".json,application/json" hidden>
+            </div>
+            <p class="it-note">Settings and graph paths are saved; imported media must be reattached.</p>
+          </fieldset>
+          <button type="button" data-action="cancel-export" hidden>Cancel export</button>
+          <progress data-export-progress value="0" max="1" hidden>
+          </progress>
+          <p class="it-status" data-status role="status">Procedural sources ready.</p>
+          <p class="it-note" data-feedback-warning hidden>Feedback retains previous frames; the loop boundary may be visible.</p>
+        </div>
+      </section>
+      <section class="it-panel it-sources" data-panel="sources" aria-labelledby="sources-title">
+        <header class="it-panel-header">
+          <h2 id="sources-title">Generator layers</h2>
+          <div class="it-panel-tools" hidden>
+            <button type="button" data-action="panel-up" aria-label="Move Generators earlier">↑</button>
+            <button type="button" data-action="panel-down" aria-label="Move Generators later">↓</button>
+            <button type="button" class="it-grip" data-free-move aria-label="Move Generator layers window" title="Drag window or move with arrow keys">⠿</button>
+            <button type="button" class="it-resize" data-free-resize hidden aria-label="Resize Generator layers window" title="Drag horizontally or use left and right arrow keys">↔</button>
+          </div>
+        </header>
+        <div class="it-panel-body">
+          <div class="it-layer-toolbar">
+            <span data-layer-count aria-live="polite">2 / 4 channels</span>
+            <button type="button" data-action="add-layer">+ Add channel</button>
+          </div>
+          <p class="it-note">Top layer first. Drag the grip or use the arrows to reorder.</p>
+          <div class="it-source-grid" data-layer-stack>
+            <fieldset class="it-channel" data-layer="a">
+              <legend>Channel A <span class="it-layer-position" data-layer-position="a">Top</span></legend>
+              <div class="it-layer-header">
+                <label class="it-check"><input type="checkbox" data-key="a.visible" checked> Visible</label>
+                <div class="it-layer-order">
+                  <button type="button" data-layer-grip draggable="true" aria-label="Reorder channel A" title="Drag to reorder channel A">⠿</button>
+                  <button type="button" data-action="layer-up" aria-label="Move channel A up">↑</button>
+                  <button type="button" data-action="layer-down" aria-label="Move channel A down">↓</button>
+                  <button type="button" data-action="remove-layer" aria-label="Remove channel A" title="Remove channel A">×</button>
+                </div>
+              </div>
+              <div class="it-pair">
+                <label>Source<select data-key="a.source">
+                    <option value="interference" selected>Wave interference</option>
+                    <option value="stripes">Sine stripes</option>
+                    <option value="radial">Radial waves</option>
+                    <option value="spiral">Spiral</option>
+                    <option value="grid">Geometric grid</option>
+                    <option value="checker">Checkerboard</option>
+                    <option value="noise">Fractal noise</option>
+                    <option value="grain">Grain</option>
+                    <optgroup label="Geometric and fractal">
+                      <option value="sierpinski">Sierpiński triangle</option>
+                      <option value="carpet">Sierpiński carpet</option>
+                      <option value="mandelbrot">Mandelbrot</option>
+                      <option value="julia">Julia set</option>
+                      <option value="hexagonal">Hexagonal lattice</option>
+                      <option value="truchet">Truchet tiles</option>
+                    </optgroup>
+                    <optgroup label="Perspective tunnels">
+                      <option value="tunnel">Circular tunnel</option>
+                      <option value="polygon-tunnel">Polygonal tunnel</option>
+                      <option value="spiral-tunnel">Spiral tunnel</option>
+                      <option value="checker-tunnel">Checker tunnel</option>
+                    </optgroup>
+                    <option value="solid">Solid colour</option>
+                    <option value="text">Typography</option>
+                    <option value="image">Imported image</option>
+                  </select>
+                </label>
+                <label>Blend mode<select data-key="a.blendMode">
+                    <option value="normal">Normal</option>
+                    <option value="multiply">Multiply</option>
+                    <option value="screen">Screen</option>
+                    <option value="overlay">Overlay</option>
+                    <option value="difference" selected>Difference</option>
+                    <option value="exclusion">Exclusion</option>
+                    <option value="darken">Darken</option>
+                    <option value="lighten">Lighten</option>
+                    <option value="add">Add</option>
+                    <option value="subtract">Subtract</option>
+                    <option value="hard-light">Hard light</option>
+                    <option value="soft-light">Soft light</option>
+                    <option value="mask">Luminance mask</option>
+                    <option value="displace">Displace layers below</option>
+                  </select>
+                </label>
+              </div>
+              <label class="it-slider">
+                <span>Opacity <output data-value="a.opacity">65%</output></span>
+                <input type="range" data-key="a.opacity" min="0" max="100" step="1" value="65" data-unit="%">
+              </label>
+              <label class="it-upload" data-upload-wrap="a" hidden>Import image<input type="file" accept="image/*" data-upload="a">
+                <small data-upload-name="a">No file selected</small>
+              </label>
+              <label class="it-check" data-transparent-wrap="a" hidden><input type="checkbox" data-key="a.transparent"> Transparent background</label>
+              <details class="it-layer-details" open>
+                <summary>Source controls</summary>
+                <div class="it-pair">
+                  <label class="it-slider">
+                    <span>Spatial frequency <output data-value="a.frequency">8</output></span>
+                    <input type="range" data-key="a.frequency" min="1" max="24" step="0.25" value="8" data-unit="">
+                  </label>
+                  <label class="it-slider">
+                    <span>Distortion <output data-value="a.distortion">34%</output></span>
+                    <input type="range" data-key="a.distortion" min="0" max="100" step="1" value="34" data-unit="%">
+                  </label>
+                  <label class="it-slider">
+                    <span>Angle <output data-value="a.angle">18°</output></span>
+                    <input type="range" data-key="a.angle" min="0" max="360" step="1" value="18" data-unit="°">
+                  </label>
+                  <label class="it-slider">
+                    <span>Cycles per loop <output data-value="a.cycles">1</output></span>
+                    <input type="range" data-key="a.cycles" min="0" max="8" step="1" value="1" data-unit="">
+                  </label>
+                  <label class="it-colour">Shadow<input type="color" data-key="a.low" value="#100D14"></label>
+                  <label class="it-colour">Highlight<input type="color" data-key="a.high" value="#FAE5A4"></label>
+                </div>
+                <div class="it-pair it-source-parameters" data-source-parameters hidden>
+                  <label class="it-slider" data-source-param="triangleDepth" hidden>
+                    <span>Recursion depth <output data-value="a.triangleDepth">5</output></span>
+                    <input type="range" data-key="a.triangleDepth" min="0" max="7" step="1" value="5" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="carpetDepth" hidden>
+                    <span>Recursion depth <output data-value="a.carpetDepth">4</output></span>
+                    <input type="range" data-key="a.carpetDepth" min="0" max="6" step="1" value="4" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="iterations" hidden>
+                    <span>Iterations <output data-value="a.iterations">24</output></span>
+                    <input type="range" data-key="a.iterations" min="4" max="64" step="1" value="24" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="power" hidden>
+                    <span>Fractal power <output data-value="a.power">2</output></span>
+                    <input type="range" data-key="a.power" min="2" max="5" step="1" value="2" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="mandelX" hidden>
+                    <span>Centre X <output data-value="a.mandelX">-0.65</output></span>
+                    <input type="range" data-key="a.mandelX" min="-2" max="1" step="0.01" value="-0.65" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="mandelY" hidden>
+                    <span>Centre Y <output data-value="a.mandelY">0</output></span>
+                    <input type="range" data-key="a.mandelY" min="-1.5" max="1.5" step="0.01" value="0" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="juliaReal" hidden>
+                    <span>Julia real (c) <output data-value="a.juliaReal">-0.745</output></span>
+                    <input type="range" data-key="a.juliaReal" min="-1.5" max="1.5" step="0.001" value="-0.745" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="juliaImag" hidden>
+                    <span>Julia imaginary (c) <output data-value="a.juliaImag">0.14</output></span>
+                    <input type="range" data-key="a.juliaImag" min="-1.5" max="1.5" step="0.001" value="0.14" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="noiseOctaves" hidden>
+                    <span>Noise octaves <output data-value="a.noiseOctaves">3</output></span>
+                    <input type="range" data-key="a.noiseOctaves" min="1" max="6" step="1" value="3" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="hexRings" hidden>
+                    <span>Hexagon rings <output data-value="a.hexRings">5</output></span>
+                    <input type="range" data-key="a.hexRings" min="1" max="12" step="1" value="5" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="tileWidth" hidden>
+                    <span>Arc thickness <output data-value="a.tileWidth">4.5%</output></span>
+                    <input type="range" data-key="a.tileWidth" min="1" max="20" step="0.5" value="4.5" data-unit="%" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="tileSeed" hidden>
+                    <span>Pattern seed <output data-value="a.tileSeed">0</output></span>
+                    <input type="range" data-key="a.tileSeed" min="0" max="99" step="1" value="0" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="tunnelDepth" hidden>
+                    <span>Tunnel depth <output data-value="a.tunnelDepth">1.25</output></span>
+                    <input type="range" data-key="a.tunnelDepth" min="0.5" max="4" step="0.05" value="1.25" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="tunnelAperture" hidden>
+                    <span>Vanishing aperture <output data-value="a.tunnelAperture">0.08</output></span>
+                    <input type="range" data-key="a.tunnelAperture" min="0.03" max="0.35" step="0.01" value="0.08" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="tunnelTravel" hidden>
+                    <span>Travel cycles (− reverse) <output data-value="a.tunnelTravel">1</output></span>
+                    <input type="range" data-key="a.tunnelTravel" min="-4" max="4" step="1" value="1" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="tunnelTwist" hidden>
+                    <span>Tunnel twist <output data-value="a.tunnelTwist">0</output></span>
+                    <input type="range" data-key="a.tunnelTwist" min="-2" max="2" step="0.05" value="0" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="tunnelRibs" hidden>
+                    <span>Ribs / arms <output data-value="a.tunnelRibs">8</output></span>
+                    <input type="range" data-key="a.tunnelRibs" min="2" max="16" step="1" value="8" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="tunnelSides" hidden>
+                    <span>Polygon sides <output data-value="a.tunnelSides">6</output></span>
+                    <input type="range" data-key="a.tunnelSides" min="3" max="12" step="1" value="6" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="tunnelRoundness" hidden>
+                    <span>Polygon roundness <output data-value="a.tunnelRoundness">0%</output></span>
+                    <input type="range" data-key="a.tunnelRoundness" min="0" max="100" step="1" value="0" data-unit="%" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="tunnelX" hidden>
+                    <span>Vanishing point X <output data-value="a.tunnelX">0</output></span>
+                    <input type="range" data-key="a.tunnelX" min="-0.4" max="0.4" step="0.01" value="0" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="tunnelY" hidden>
+                    <span>Vanishing point Y <output data-value="a.tunnelY">0</output></span>
+                    <input type="range" data-key="a.tunnelY" min="-0.4" max="0.4" step="0.01" value="0" data-unit="" disabled>
+                  </label>
+                </div>
+              </details>
+            </fieldset>
+            <fieldset class="it-channel" data-layer="b">
+              <legend>Channel B <span class="it-layer-position" data-layer-position="b">Bottom</span></legend>
+              <div class="it-layer-header">
+                <label class="it-check"><input type="checkbox" data-key="b.visible" checked> Visible</label>
+                <div class="it-layer-order">
+                  <button type="button" data-layer-grip draggable="true" aria-label="Reorder channel B" title="Drag to reorder channel B">⠿</button>
+                  <button type="button" data-action="layer-up" aria-label="Move channel B up">↑</button>
+                  <button type="button" data-action="layer-down" aria-label="Move channel B down">↓</button>
+                  <button type="button" data-action="remove-layer" aria-label="Remove channel B" title="Remove channel B">×</button>
+                </div>
+              </div>
+              <div class="it-pair">
+                <label>Source<select data-key="b.source">
+                    <option value="interference">Wave interference</option>
+                    <option value="stripes">Sine stripes</option>
+                    <option value="radial">Radial waves</option>
+                    <option value="spiral">Spiral</option>
+                    <option value="grid">Geometric grid</option>
+                    <option value="checker">Checkerboard</option>
+                    <option value="noise" selected>Fractal noise</option>
+                    <option value="grain">Grain</option>
+                    <optgroup label="Geometric and fractal">
+                      <option value="sierpinski">Sierpiński triangle</option>
+                      <option value="carpet">Sierpiński carpet</option>
+                      <option value="mandelbrot">Mandelbrot</option>
+                      <option value="julia">Julia set</option>
+                      <option value="hexagonal">Hexagonal lattice</option>
+                      <option value="truchet">Truchet tiles</option>
+                    </optgroup>
+                    <optgroup label="Perspective tunnels">
+                      <option value="tunnel">Circular tunnel</option>
+                      <option value="polygon-tunnel">Polygonal tunnel</option>
+                      <option value="spiral-tunnel">Spiral tunnel</option>
+                      <option value="checker-tunnel">Checker tunnel</option>
+                    </optgroup>
+                    <option value="solid">Solid colour</option>
+                    <option value="text">Typography</option>
+                    <option value="image">Imported image</option>
+                  </select>
+                </label>
+                <label>Blend mode<select data-key="b.blendMode">
+                    <option value="normal" selected>Normal</option>
+                    <option value="multiply">Multiply</option>
+                    <option value="screen">Screen</option>
+                    <option value="overlay">Overlay</option>
+                    <option value="difference">Difference</option>
+                    <option value="exclusion">Exclusion</option>
+                    <option value="darken">Darken</option>
+                    <option value="lighten">Lighten</option>
+                    <option value="add">Add</option>
+                    <option value="subtract">Subtract</option>
+                    <option value="hard-light">Hard light</option>
+                    <option value="soft-light">Soft light</option>
+                    <option value="mask">Luminance mask</option>
+                    <option value="displace">Displace layers below</option>
+                  </select>
+                </label>
+              </div>
+              <label class="it-slider">
+                <span>Opacity <output data-value="b.opacity">100%</output></span>
+                <input type="range" data-key="b.opacity" min="0" max="100" step="1" value="100" data-unit="%">
+              </label>
+              <label class="it-upload" data-upload-wrap="b" hidden>Import image<input type="file" accept="image/*" data-upload="b">
+                <small data-upload-name="b">No file selected</small>
+              </label>
+              <label class="it-check" data-transparent-wrap="b" hidden><input type="checkbox" data-key="b.transparent"> Transparent background</label>
+              <details class="it-layer-details">
+                <summary>Source controls</summary>
+                <div class="it-pair">
+                  <label class="it-slider">
+                    <span>Spatial frequency <output data-value="b.frequency">6</output></span>
+                    <input type="range" data-key="b.frequency" min="1" max="24" step="0.25" value="6" data-unit="">
+                  </label>
+                  <label class="it-slider">
+                    <span>Distortion <output data-value="b.distortion">42%</output></span>
+                    <input type="range" data-key="b.distortion" min="0" max="100" step="1" value="42" data-unit="%">
+                  </label>
+                  <label class="it-slider">
+                    <span>Angle <output data-value="b.angle">0°</output></span>
+                    <input type="range" data-key="b.angle" min="0" max="360" step="1" value="0" data-unit="°">
+                  </label>
+                  <label class="it-slider">
+                    <span>Cycles per loop <output data-value="b.cycles">1</output></span>
+                    <input type="range" data-key="b.cycles" min="0" max="8" step="1" value="1" data-unit="">
+                  </label>
+                  <label class="it-colour">Shadow<input type="color" data-key="b.low" value="#0C1220"></label>
+                  <label class="it-colour">Highlight<input type="color" data-key="b.high" value="#ACA0D0"></label>
+                </div>
+                <div class="it-pair it-source-parameters" data-source-parameters>
+                  <label class="it-slider" data-source-param="triangleDepth" hidden>
+                    <span>Recursion depth <output data-value="b.triangleDepth">5</output></span>
+                    <input type="range" data-key="b.triangleDepth" min="0" max="7" step="1" value="5" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="carpetDepth" hidden>
+                    <span>Recursion depth <output data-value="b.carpetDepth">4</output></span>
+                    <input type="range" data-key="b.carpetDepth" min="0" max="6" step="1" value="4" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="iterations" hidden>
+                    <span>Iterations <output data-value="b.iterations">24</output></span>
+                    <input type="range" data-key="b.iterations" min="4" max="64" step="1" value="24" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="power" hidden>
+                    <span>Fractal power <output data-value="b.power">2</output></span>
+                    <input type="range" data-key="b.power" min="2" max="5" step="1" value="2" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="mandelX" hidden>
+                    <span>Centre X <output data-value="b.mandelX">-0.65</output></span>
+                    <input type="range" data-key="b.mandelX" min="-2" max="1" step="0.01" value="-0.65" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="mandelY" hidden>
+                    <span>Centre Y <output data-value="b.mandelY">0</output></span>
+                    <input type="range" data-key="b.mandelY" min="-1.5" max="1.5" step="0.01" value="0" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="juliaReal" hidden>
+                    <span>Julia real (c) <output data-value="b.juliaReal">-0.745</output></span>
+                    <input type="range" data-key="b.juliaReal" min="-1.5" max="1.5" step="0.001" value="-0.745" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="juliaImag" hidden>
+                    <span>Julia imaginary (c) <output data-value="b.juliaImag">0.14</output></span>
+                    <input type="range" data-key="b.juliaImag" min="-1.5" max="1.5" step="0.001" value="0.14" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="noiseOctaves">
+                    <span>Noise octaves <output data-value="b.noiseOctaves">3</output></span>
+                    <input type="range" data-key="b.noiseOctaves" min="1" max="6" step="1" value="3" data-unit="">
+                  </label>
+                  <label class="it-slider" data-source-param="hexRings" hidden>
+                    <span>Hexagon rings <output data-value="b.hexRings">5</output></span>
+                    <input type="range" data-key="b.hexRings" min="1" max="12" step="1" value="5" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="tileWidth" hidden>
+                    <span>Arc thickness <output data-value="b.tileWidth">4.5%</output></span>
+                    <input type="range" data-key="b.tileWidth" min="1" max="20" step="0.5" value="4.5" data-unit="%" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="tileSeed" hidden>
+                    <span>Pattern seed <output data-value="b.tileSeed">0</output></span>
+                    <input type="range" data-key="b.tileSeed" min="0" max="99" step="1" value="0" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="tunnelDepth" hidden>
+                    <span>Tunnel depth <output data-value="b.tunnelDepth">1.25</output></span>
+                    <input type="range" data-key="b.tunnelDepth" min="0.5" max="4" step="0.05" value="1.25" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="tunnelAperture" hidden>
+                    <span>Vanishing aperture <output data-value="b.tunnelAperture">0.08</output></span>
+                    <input type="range" data-key="b.tunnelAperture" min="0.03" max="0.35" step="0.01" value="0.08" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="tunnelTravel" hidden>
+                    <span>Travel cycles (− reverse) <output data-value="b.tunnelTravel">1</output></span>
+                    <input type="range" data-key="b.tunnelTravel" min="-4" max="4" step="1" value="1" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="tunnelTwist" hidden>
+                    <span>Tunnel twist <output data-value="b.tunnelTwist">0</output></span>
+                    <input type="range" data-key="b.tunnelTwist" min="-2" max="2" step="0.05" value="0" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="tunnelRibs" hidden>
+                    <span>Ribs / arms <output data-value="b.tunnelRibs">8</output></span>
+                    <input type="range" data-key="b.tunnelRibs" min="2" max="16" step="1" value="8" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="tunnelSides" hidden>
+                    <span>Polygon sides <output data-value="b.tunnelSides">6</output></span>
+                    <input type="range" data-key="b.tunnelSides" min="3" max="12" step="1" value="6" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="tunnelRoundness" hidden>
+                    <span>Polygon roundness <output data-value="b.tunnelRoundness">0%</output></span>
+                    <input type="range" data-key="b.tunnelRoundness" min="0" max="100" step="1" value="0" data-unit="%" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="tunnelX" hidden>
+                    <span>Vanishing point X <output data-value="b.tunnelX">0</output></span>
+                    <input type="range" data-key="b.tunnelX" min="-0.4" max="0.4" step="0.01" value="0" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="tunnelY" hidden>
+                    <span>Vanishing point Y <output data-value="b.tunnelY">0</output></span>
+                    <input type="range" data-key="b.tunnelY" min="-0.4" max="0.4" step="0.01" value="0" data-unit="" disabled>
+                  </label>
+                </div>
+              </details>
+            </fieldset>
+            <fieldset class="it-channel" data-layer="c" hidden>
+              <legend>Channel C <span class="it-layer-position" data-layer-position="c"></span></legend>
+              <div class="it-layer-header">
+                <label class="it-check"><input type="checkbox" data-key="c.visible" checked> Visible</label>
+                <div class="it-layer-order">
+                  <button type="button" data-layer-grip draggable="true" aria-label="Reorder channel C" title="Drag to reorder channel C">⠿</button>
+                  <button type="button" data-action="layer-up" aria-label="Move channel C up">↑</button>
+                  <button type="button" data-action="layer-down" aria-label="Move channel C down">↓</button>
+                  <button type="button" data-action="remove-layer" aria-label="Remove channel C" title="Remove channel C">×</button>
+                </div>
+              </div>
+              <div class="it-pair">
+                <label>Source<select data-key="c.source">
+                    <option value="interference">Wave interference</option>
+                    <option value="stripes">Sine stripes</option>
+                    <option value="radial" selected>Radial waves</option>
+                    <option value="spiral">Spiral</option>
+                    <option value="grid">Geometric grid</option>
+                    <option value="checker">Checkerboard</option>
+                    <option value="noise">Fractal noise</option>
+                    <option value="grain">Grain</option>
+                    <optgroup label="Geometric and fractal">
+                      <option value="sierpinski">Sierpiński triangle</option>
+                      <option value="carpet">Sierpiński carpet</option>
+                      <option value="mandelbrot">Mandelbrot</option>
+                      <option value="julia">Julia set</option>
+                      <option value="hexagonal">Hexagonal lattice</option>
+                      <option value="truchet">Truchet tiles</option>
+                    </optgroup>
+                    <optgroup label="Perspective tunnels">
+                      <option value="tunnel">Circular tunnel</option>
+                      <option value="polygon-tunnel">Polygonal tunnel</option>
+                      <option value="spiral-tunnel">Spiral tunnel</option>
+                      <option value="checker-tunnel">Checker tunnel</option>
+                    </optgroup>
+                    <option value="solid">Solid colour</option>
+                    <option value="text">Typography</option>
+                    <option value="image">Imported image</option>
+                  </select>
+                </label>
+                <label>Blend mode<select data-key="c.blendMode">
+                    <option value="normal">Normal</option>
+                    <option value="multiply">Multiply</option>
+                    <option value="screen" selected>Screen</option>
+                    <option value="overlay">Overlay</option>
+                    <option value="difference">Difference</option>
+                    <option value="exclusion">Exclusion</option>
+                    <option value="darken">Darken</option>
+                    <option value="lighten">Lighten</option>
+                    <option value="add">Add</option>
+                    <option value="subtract">Subtract</option>
+                    <option value="hard-light">Hard light</option>
+                    <option value="soft-light">Soft light</option>
+                    <option value="mask">Luminance mask</option>
+                    <option value="displace">Displace layers below</option>
+                  </select>
+                </label>
+              </div>
+              <label class="it-slider">
+                <span>Opacity <output data-value="c.opacity">50%</output></span>
+                <input type="range" data-key="c.opacity" min="0" max="100" step="1" value="50" data-unit="%">
+              </label>
+              <label class="it-upload" data-upload-wrap="c" hidden>Import image<input type="file" accept="image/*" data-upload="c">
+                <small data-upload-name="c">No file selected</small>
+              </label>
+              <label class="it-check" data-transparent-wrap="c" hidden><input type="checkbox" data-key="c.transparent"> Transparent background</label>
+              <details class="it-layer-details">
+                <summary>Source controls</summary>
+                <div class="it-pair">
+                  <label class="it-slider">
+                    <span>Spatial frequency <output data-value="c.frequency">5</output></span>
+                    <input type="range" data-key="c.frequency" min="1" max="24" step="0.25" value="5" data-unit="">
+                  </label>
+                  <label class="it-slider">
+                    <span>Distortion <output data-value="c.distortion">24%</output></span>
+                    <input type="range" data-key="c.distortion" min="0" max="100" step="1" value="24" data-unit="%">
+                  </label>
+                  <label class="it-slider">
+                    <span>Angle <output data-value="c.angle">0°</output></span>
+                    <input type="range" data-key="c.angle" min="0" max="360" step="1" value="0" data-unit="°">
+                  </label>
+                  <label class="it-slider">
+                    <span>Cycles per loop <output data-value="c.cycles">1</output></span>
+                    <input type="range" data-key="c.cycles" min="0" max="8" step="1" value="1" data-unit="">
+                  </label>
+                  <label class="it-colour">Shadow<input type="color" data-key="c.low" value="#10291B"></label>
+                  <label class="it-colour">Highlight<input type="color" data-key="c.high" value="#E7C15F"></label>
+                </div>
+                <div class="it-pair it-source-parameters" data-source-parameters hidden>
+                  <label class="it-slider" data-source-param="triangleDepth" hidden>
+                    <span>Recursion depth <output data-value="c.triangleDepth">5</output></span>
+                    <input type="range" data-key="c.triangleDepth" min="0" max="7" step="1" value="5" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="carpetDepth" hidden>
+                    <span>Recursion depth <output data-value="c.carpetDepth">4</output></span>
+                    <input type="range" data-key="c.carpetDepth" min="0" max="6" step="1" value="4" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="iterations" hidden>
+                    <span>Iterations <output data-value="c.iterations">24</output></span>
+                    <input type="range" data-key="c.iterations" min="4" max="64" step="1" value="24" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="power" hidden>
+                    <span>Fractal power <output data-value="c.power">2</output></span>
+                    <input type="range" data-key="c.power" min="2" max="5" step="1" value="2" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="mandelX" hidden>
+                    <span>Centre X <output data-value="c.mandelX">-0.65</output></span>
+                    <input type="range" data-key="c.mandelX" min="-2" max="1" step="0.01" value="-0.65" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="mandelY" hidden>
+                    <span>Centre Y <output data-value="c.mandelY">0</output></span>
+                    <input type="range" data-key="c.mandelY" min="-1.5" max="1.5" step="0.01" value="0" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="juliaReal" hidden>
+                    <span>Julia real (c) <output data-value="c.juliaReal">-0.745</output></span>
+                    <input type="range" data-key="c.juliaReal" min="-1.5" max="1.5" step="0.001" value="-0.745" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="juliaImag" hidden>
+                    <span>Julia imaginary (c) <output data-value="c.juliaImag">0.14</output></span>
+                    <input type="range" data-key="c.juliaImag" min="-1.5" max="1.5" step="0.001" value="0.14" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="noiseOctaves" hidden>
+                    <span>Noise octaves <output data-value="c.noiseOctaves">3</output></span>
+                    <input type="range" data-key="c.noiseOctaves" min="1" max="6" step="1" value="3" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="hexRings" hidden>
+                    <span>Hexagon rings <output data-value="c.hexRings">5</output></span>
+                    <input type="range" data-key="c.hexRings" min="1" max="12" step="1" value="5" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="tileWidth" hidden>
+                    <span>Arc thickness <output data-value="c.tileWidth">4.5%</output></span>
+                    <input type="range" data-key="c.tileWidth" min="1" max="20" step="0.5" value="4.5" data-unit="%" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="tileSeed" hidden>
+                    <span>Pattern seed <output data-value="c.tileSeed">0</output></span>
+                    <input type="range" data-key="c.tileSeed" min="0" max="99" step="1" value="0" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="tunnelDepth" hidden>
+                    <span>Tunnel depth <output data-value="c.tunnelDepth">1.25</output></span>
+                    <input type="range" data-key="c.tunnelDepth" min="0.5" max="4" step="0.05" value="1.25" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="tunnelAperture" hidden>
+                    <span>Vanishing aperture <output data-value="c.tunnelAperture">0.08</output></span>
+                    <input type="range" data-key="c.tunnelAperture" min="0.03" max="0.35" step="0.01" value="0.08" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="tunnelTravel" hidden>
+                    <span>Travel cycles (− reverse) <output data-value="c.tunnelTravel">1</output></span>
+                    <input type="range" data-key="c.tunnelTravel" min="-4" max="4" step="1" value="1" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="tunnelTwist" hidden>
+                    <span>Tunnel twist <output data-value="c.tunnelTwist">0</output></span>
+                    <input type="range" data-key="c.tunnelTwist" min="-2" max="2" step="0.05" value="0" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="tunnelRibs" hidden>
+                    <span>Ribs / arms <output data-value="c.tunnelRibs">8</output></span>
+                    <input type="range" data-key="c.tunnelRibs" min="2" max="16" step="1" value="8" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="tunnelSides" hidden>
+                    <span>Polygon sides <output data-value="c.tunnelSides">6</output></span>
+                    <input type="range" data-key="c.tunnelSides" min="3" max="12" step="1" value="6" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="tunnelRoundness" hidden>
+                    <span>Polygon roundness <output data-value="c.tunnelRoundness">0%</output></span>
+                    <input type="range" data-key="c.tunnelRoundness" min="0" max="100" step="1" value="0" data-unit="%" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="tunnelX" hidden>
+                    <span>Vanishing point X <output data-value="c.tunnelX">0</output></span>
+                    <input type="range" data-key="c.tunnelX" min="-0.4" max="0.4" step="0.01" value="0" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="tunnelY" hidden>
+                    <span>Vanishing point Y <output data-value="c.tunnelY">0</output></span>
+                    <input type="range" data-key="c.tunnelY" min="-0.4" max="0.4" step="0.01" value="0" data-unit="" disabled>
+                  </label>
+                </div>
+              </details>
+            </fieldset>
+            <fieldset class="it-channel" data-layer="d" hidden>
+              <legend>Channel D <span class="it-layer-position" data-layer-position="d"></span></legend>
+              <div class="it-layer-header">
+                <label class="it-check"><input type="checkbox" data-key="d.visible" checked> Visible</label>
+                <div class="it-layer-order">
+                  <button type="button" data-layer-grip draggable="true" aria-label="Reorder channel D" title="Drag to reorder channel D">⠿</button>
+                  <button type="button" data-action="layer-up" aria-label="Move channel D up">↑</button>
+                  <button type="button" data-action="layer-down" aria-label="Move channel D down">↓</button>
+                  <button type="button" data-action="remove-layer" aria-label="Remove channel D" title="Remove channel D">×</button>
+                </div>
+              </div>
+              <div class="it-pair">
+                <label>Source<select data-key="d.source">
+                    <option value="interference">Wave interference</option>
+                    <option value="stripes">Sine stripes</option>
+                    <option value="radial">Radial waves</option>
+                    <option value="spiral" selected>Spiral</option>
+                    <option value="grid">Geometric grid</option>
+                    <option value="checker">Checkerboard</option>
+                    <option value="noise">Fractal noise</option>
+                    <option value="grain">Grain</option>
+                    <optgroup label="Geometric and fractal">
+                      <option value="sierpinski">Sierpiński triangle</option>
+                      <option value="carpet">Sierpiński carpet</option>
+                      <option value="mandelbrot">Mandelbrot</option>
+                      <option value="julia">Julia set</option>
+                      <option value="hexagonal">Hexagonal lattice</option>
+                      <option value="truchet">Truchet tiles</option>
+                    </optgroup>
+                    <optgroup label="Perspective tunnels">
+                      <option value="tunnel">Circular tunnel</option>
+                      <option value="polygon-tunnel">Polygonal tunnel</option>
+                      <option value="spiral-tunnel">Spiral tunnel</option>
+                      <option value="checker-tunnel">Checker tunnel</option>
+                    </optgroup>
+                    <option value="solid">Solid colour</option>
+                    <option value="text">Typography</option>
+                    <option value="image">Imported image</option>
+                  </select>
+                </label>
+                <label>Blend mode<select data-key="d.blendMode">
+                    <option value="normal">Normal</option>
+                    <option value="multiply">Multiply</option>
+                    <option value="screen" selected>Screen</option>
+                    <option value="overlay">Overlay</option>
+                    <option value="difference">Difference</option>
+                    <option value="exclusion">Exclusion</option>
+                    <option value="darken">Darken</option>
+                    <option value="lighten">Lighten</option>
+                    <option value="add">Add</option>
+                    <option value="subtract">Subtract</option>
+                    <option value="hard-light">Hard light</option>
+                    <option value="soft-light">Soft light</option>
+                    <option value="mask">Luminance mask</option>
+                    <option value="displace">Displace layers below</option>
+                  </select>
+                </label>
+              </div>
+              <label class="it-slider">
+                <span>Opacity <output data-value="d.opacity">50%</output></span>
+                <input type="range" data-key="d.opacity" min="0" max="100" step="1" value="50" data-unit="%">
+              </label>
+              <label class="it-upload" data-upload-wrap="d" hidden>Import image<input type="file" accept="image/*" data-upload="d">
+                <small data-upload-name="d">No file selected</small>
+              </label>
+              <label class="it-check" data-transparent-wrap="d" hidden><input type="checkbox" data-key="d.transparent"> Transparent background</label>
+              <details class="it-layer-details">
+                <summary>Source controls</summary>
+                <div class="it-pair">
+                  <label class="it-slider">
+                    <span>Spatial frequency <output data-value="d.frequency">4</output></span>
+                    <input type="range" data-key="d.frequency" min="1" max="24" step="0.25" value="4" data-unit="">
+                  </label>
+                  <label class="it-slider">
+                    <span>Distortion <output data-value="d.distortion">20%</output></span>
+                    <input type="range" data-key="d.distortion" min="0" max="100" step="1" value="20" data-unit="%">
+                  </label>
+                  <label class="it-slider">
+                    <span>Angle <output data-value="d.angle">40°</output></span>
+                    <input type="range" data-key="d.angle" min="0" max="360" step="1" value="40" data-unit="°">
+                  </label>
+                  <label class="it-slider">
+                    <span>Cycles per loop <output data-value="d.cycles">1</output></span>
+                    <input type="range" data-key="d.cycles" min="0" max="8" step="1" value="1" data-unit="">
+                  </label>
+                  <label class="it-colour">Shadow<input type="color" data-key="d.low" value="#191126"></label>
+                  <label class="it-colour">Highlight<input type="color" data-key="d.high" value="#78C7D7"></label>
+                </div>
+                <div class="it-pair it-source-parameters" data-source-parameters hidden>
+                  <label class="it-slider" data-source-param="triangleDepth" hidden>
+                    <span>Recursion depth <output data-value="d.triangleDepth">5</output></span>
+                    <input type="range" data-key="d.triangleDepth" min="0" max="7" step="1" value="5" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="carpetDepth" hidden>
+                    <span>Recursion depth <output data-value="d.carpetDepth">4</output></span>
+                    <input type="range" data-key="d.carpetDepth" min="0" max="6" step="1" value="4" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="iterations" hidden>
+                    <span>Iterations <output data-value="d.iterations">24</output></span>
+                    <input type="range" data-key="d.iterations" min="4" max="64" step="1" value="24" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="power" hidden>
+                    <span>Fractal power <output data-value="d.power">2</output></span>
+                    <input type="range" data-key="d.power" min="2" max="5" step="1" value="2" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="mandelX" hidden>
+                    <span>Centre X <output data-value="d.mandelX">-0.65</output></span>
+                    <input type="range" data-key="d.mandelX" min="-2" max="1" step="0.01" value="-0.65" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="mandelY" hidden>
+                    <span>Centre Y <output data-value="d.mandelY">0</output></span>
+                    <input type="range" data-key="d.mandelY" min="-1.5" max="1.5" step="0.01" value="0" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="juliaReal" hidden>
+                    <span>Julia real (c) <output data-value="d.juliaReal">-0.745</output></span>
+                    <input type="range" data-key="d.juliaReal" min="-1.5" max="1.5" step="0.001" value="-0.745" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="juliaImag" hidden>
+                    <span>Julia imaginary (c) <output data-value="d.juliaImag">0.14</output></span>
+                    <input type="range" data-key="d.juliaImag" min="-1.5" max="1.5" step="0.001" value="0.14" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="noiseOctaves" hidden>
+                    <span>Noise octaves <output data-value="d.noiseOctaves">3</output></span>
+                    <input type="range" data-key="d.noiseOctaves" min="1" max="6" step="1" value="3" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="hexRings" hidden>
+                    <span>Hexagon rings <output data-value="d.hexRings">5</output></span>
+                    <input type="range" data-key="d.hexRings" min="1" max="12" step="1" value="5" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="tileWidth" hidden>
+                    <span>Arc thickness <output data-value="d.tileWidth">4.5%</output></span>
+                    <input type="range" data-key="d.tileWidth" min="1" max="20" step="0.5" value="4.5" data-unit="%" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="tileSeed" hidden>
+                    <span>Pattern seed <output data-value="d.tileSeed">0</output></span>
+                    <input type="range" data-key="d.tileSeed" min="0" max="99" step="1" value="0" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="tunnelDepth" hidden>
+                    <span>Tunnel depth <output data-value="d.tunnelDepth">1.25</output></span>
+                    <input type="range" data-key="d.tunnelDepth" min="0.5" max="4" step="0.05" value="1.25" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="tunnelAperture" hidden>
+                    <span>Vanishing aperture <output data-value="d.tunnelAperture">0.08</output></span>
+                    <input type="range" data-key="d.tunnelAperture" min="0.03" max="0.35" step="0.01" value="0.08" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="tunnelTravel" hidden>
+                    <span>Travel cycles (− reverse) <output data-value="d.tunnelTravel">1</output></span>
+                    <input type="range" data-key="d.tunnelTravel" min="-4" max="4" step="1" value="1" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="tunnelTwist" hidden>
+                    <span>Tunnel twist <output data-value="d.tunnelTwist">0</output></span>
+                    <input type="range" data-key="d.tunnelTwist" min="-2" max="2" step="0.05" value="0" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="tunnelRibs" hidden>
+                    <span>Ribs / arms <output data-value="d.tunnelRibs">8</output></span>
+                    <input type="range" data-key="d.tunnelRibs" min="2" max="16" step="1" value="8" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="tunnelSides" hidden>
+                    <span>Polygon sides <output data-value="d.tunnelSides">6</output></span>
+                    <input type="range" data-key="d.tunnelSides" min="3" max="12" step="1" value="6" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="tunnelRoundness" hidden>
+                    <span>Polygon roundness <output data-value="d.tunnelRoundness">0%</output></span>
+                    <input type="range" data-key="d.tunnelRoundness" min="0" max="100" step="1" value="0" data-unit="%" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="tunnelX" hidden>
+                    <span>Vanishing point X <output data-value="d.tunnelX">0</output></span>
+                    <input type="range" data-key="d.tunnelX" min="-0.4" max="0.4" step="0.01" value="0" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="tunnelY" hidden>
+                    <span>Vanishing point Y <output data-value="d.tunnelY">0</output></span>
+                    <input type="range" data-key="d.tunnelY" min="-0.4" max="0.4" step="0.01" value="0" data-unit="" disabled>
+                  </label>
+                </div>
+              </details>
+            </fieldset>
+          </div>
+        </div>
+      </section>
+      <section class="it-panel" data-panel="typography" aria-labelledby="typography-title">
+        <header class="it-panel-header">
+          <h2 id="typography-title">Typographic Generator</h2>
+          <div class="it-panel-tools" hidden>
+            <button type="button" data-action="panel-up" aria-label="Move Typographic Generator earlier">↑</button>
+            <button type="button" data-action="panel-down" aria-label="Move Typographic Generator later">↓</button>
+            <button type="button" class="it-grip" data-free-move aria-label="Move Typographic Generator window" title="Drag window or move with arrow keys">⠿</button>
+            <button type="button" class="it-resize" data-free-resize hidden aria-label="Resize Typographic Generator window" title="Drag horizontally or use left and right arrow keys">↔</button>
+          </div>
+        </header>
+        <div class="it-panel-body">
+          <div class="it-monitor it-text-monitor">
+            <canvas data-type-preview width="480" height="180" role="img" aria-label="Current text, font and colour">
+            </canvas>
+          </div>
+          <div class="it-triple">
+            <button type="button" data-action="word">Word ↻</button>
+            <button type="button" data-action="font">Font ↻</button>
+            <button type="button" data-action="colour" title="Shuffle both colours with at least 4.5:1 contrast">Text &amp; background ↻</button>
+          </div>
+          <label>Enter text (up to 5 lines)<textarea data-key="text.word" rows="2" maxlength="160" spellcheck="false">Chrysalis</textarea>
+          </label>
+          <div class="it-font-info">
+            <span data-font-name>WF Schelter Antiqua</span>
+            <a data-font-link href="https://fonts.google.com/" target="_blank" rel="noopener noreferrer" hidden>View on Google Fonts ↗</a>
+          </div>
+          <p class="it-note" data-font-status role="status">Google Fonts is optional. Allow it in Cookie preferences to shuffle typefaces.</p>
+          <button type="button" data-action="project-font" hidden>Load saved typeface</button>
+          <div class="it-pair">
+            <label class="it-colour">Text colour<input type="color" data-key="text.colour" value="#F4D997">
+            </label>
+            <div class="it-background-control">
+              <span class="it-background-label" id="text-background-label">Background</span>
+              <details class="it-background-picker">
+                <summary aria-labelledby="text-background-label text-background-value"><span class="it-background-swatch" data-background-swatch data-no-fill="false" style="background-color:#100D14" aria-hidden="true"></span><span id="text-background-value" data-background-value>#100D14</span></summary>
+                <div class="it-background-options">
+                  <label class="it-colour">Colour<input type="color" data-key="text.background" value="#100D14"></label>
+                  <label class="it-check"><input type="checkbox" data-key="text.noFill"> No fill</label>
+                </div>
+              </details>
+            </div>
+          </div>
+          <div class="it-triple it-text-route">
+            <label>Route text to<select data-text-route aria-label="Typography destination channel"><option value="a">Channel A</option><option value="b">Channel B</option></select></label>
+            <button type="button" data-action="route-text">Use text in channel</button>
+            <label class="it-slider">
+              <span>Text size <output data-value="text.size">80%</output>
+              </span>
+              <input type="range" data-key="text.size" min="10" max="100" step="1" value="80" data-unit="%">
+            </label>
+          </div>
+        </div>
+      </section>
+      <section class="it-panel" data-panel="animator" aria-labelledby="animator-title">
+        <header class="it-panel-header">
+          <h2 id="animator-title">Text Animator</h2>
+          <div class="it-panel-tools" hidden>
+            <button type="button" data-action="panel-up" aria-label="Move Text Animator earlier">↑</button>
+            <button type="button" data-action="panel-down" aria-label="Move Text Animator later">↓</button>
+            <button type="button" class="it-grip" data-free-move aria-label="Move Text Animator window" title="Drag window or move with arrow keys">⠿</button>
+            <button type="button" class="it-resize" data-free-resize hidden aria-label="Resize Text Animator window" title="Drag horizontally or use left and right arrow keys">↔</button>
+          </div>
+        </header>
+        <div class="it-panel-body">
+          <div class="it-monitor it-text-monitor">
+            <canvas data-animation-preview width="480" height="180" role="img" aria-label="Animated typography preview">
+            </canvas>
+          </div>
+          <label class="it-check">
+            <input type="checkbox" data-key="text.enabled" checked> Animate typography</label>
+          <div class="it-pair">
+            <label>Animation<select data-key="text.mode">
+                <option value="wave" selected>Wave</option>
+                <option value="rotate">Rotation</option>
+                <option value="scale">Scale</option>
+                <option value="tracking">Tracking</option>
+                <option value="scatter">Scatter</option>
+                <option value="flicker">Flicker</option>
+                <option value="typewriter">Typewriter</option>
+                <option value="scramble">Scramble</option>
+                <option value="orbit">Orbit</option>
+                <option value="colour">Colour cycle</option>
+                <option value="extrusion">Extrusion</option>
+                <optgroup label="Deformation">
+                  <option value="stretch">Stretch &amp; squash</option>
+                  <option value="shear">Shear</option>
+                  <option value="flip">Perspective flip</option>
+                  <option value="bend">Bend</option>
+                  <option value="pendulum">Pendulum</option>
+                </optgroup>
+                <optgroup label="Experimental">
+                  <option value="slice">Slice</option>
+                  <option value="dissolve">Dissolve</option>
+                  <option value="scan">Scan reveal</option>
+                  <option value="outline">Outline pulse</option>
+                  <option value="glyphshuffle">Glyph shuffle</option>
+                </optgroup>
+                <optgroup label="Spatial">
+                  <option value="radial">Radial</option>
+                  <option value="spiral">Spiral</option>
+                  <option value="tunnel">Tunnel</option>
+                </optgroup>
+              </select>
+            </label>
+            <label>Scope<select data-key="text.scope">
+                <option value="whole">Entire text</option>
+                <option value="character" selected>Characters</option>
+                <option value="word">Words</option>
+                <option value="line">Lines</option>
+              </select>
+            </label>
+          </div>
+          <div class="it-pair">
+            <label class="it-slider">
+              <span>Amount <output data-value="text.amount">55%</output>
+              </span>
+              <input type="range" data-key="text.amount" min="0" max="100" step="1" value="55" data-unit="%">
+            </label>
+            <label class="it-slider">
+              <span>Cycles per loop <output data-value="text.cycles">1</output>
+              </span>
+              <input type="range" data-key="text.cycles" min="0" max="8" step="1" value="1" data-unit="">
+            </label>
+            <label class="it-slider">
+              <span>Character phase offset <output data-value="text.offset">18%</output>
+              </span>
+              <input type="range" data-key="text.offset" min="0" max="100" step="1" value="18" data-unit="%">
+            </label>
+            <label class="it-slider">
+              <span>Tracking <output data-value="text.tracking">0%</output>
+              </span>
+              <input type="range" data-key="text.tracking" min="-30" max="100" step="1" value="0" data-unit="%">
+            </label>
+          </div>
+          <p class="it-note">The animator inherits the generator’s text, typeface and colour.</p>
+        </div>
+      </section>
+      <section class="it-panel" data-panel="effects" aria-labelledby="effects-title">
+        <header class="it-panel-header">
+          <h2 id="effects-title">Effects Rack</h2>
+          <div class="it-panel-tools" hidden>
+            <button type="button" data-action="panel-up" aria-label="Move Effects Rack earlier">↑</button>
+            <button type="button" data-action="panel-down" aria-label="Move Effects Rack later">↓</button>
+            <button type="button" class="it-grip" data-free-move aria-label="Move Effects Rack window" title="Drag window or move with arrow keys">⠿</button>
+            <button type="button" class="it-resize" data-free-resize hidden aria-label="Resize Effects Rack window" title="Drag horizontally or use left and right arrow keys">↔</button>
+          </div>
+        </header>
+        <div class="it-panel-body">
+          <div data-effect-rack>
+            <fieldset class="it-effect" data-effect="displacement">
+              <legend>Displacement</legend>
+              <div class="it-effect-head">
+                <label class="it-check">
+                  <input type="checkbox" data-key="effects.displacement.enabled"> Enable</label>
+                <div class="it-effect-order">
+                  <button type="button" data-action="effect-up" aria-label='Move Displacement earlier'>↑</button>
+                  <button type="button" data-action="effect-down" aria-label='Move Displacement later'>↓</button>
+                </div>
+              </div>
+              <div class="it-triple">
+                <label class="it-slider">
+                  <span>Amount <output data-value="effects.displacement.amount">35%</output>
+                  </span>
+                  <input type="range" data-key="effects.displacement.amount" min="0" max="100" step="1" value="35" data-unit="%">
+                </label>
+                <label class="it-slider">
+                  <span>Wet <output data-value="effects.displacement.mix">100%</output>
+                  </span>
+                  <input type="range" data-key="effects.displacement.mix" min="0" max="100" step="1" value="100" data-unit="%">
+                </label>
+                <label class="it-slider">
+                  <span>Wave frequency <output data-value="effects.displacement.param">5</output>
+                  </span>
+                  <input type="range" data-key="effects.displacement.param" min="1" max="16" step="1" value="5" data-unit="">
+                </label>
+              </div>
+            </fieldset>
+            <fieldset class="it-effect" data-effect="rgb">
+              <legend>RGB separation</legend>
+              <div class="it-effect-head">
+                <label class="it-check">
+                  <input type="checkbox" data-key="effects.rgb.enabled"> Enable</label>
+                <div class="it-effect-order">
+                  <button type="button" data-action="effect-up" aria-label='Move RGB separation earlier'>↑</button>
+                  <button type="button" data-action="effect-down" aria-label='Move RGB separation later'>↓</button>
+                </div>
+              </div>
+              <div class="it-triple">
+                <label class="it-slider">
+                  <span>Amount <output data-value="effects.rgb.amount">35%</output>
+                  </span>
+                  <input type="range" data-key="effects.rgb.amount" min="0" max="100" step="1" value="35" data-unit="%">
+                </label>
+                <label class="it-slider">
+                  <span>Wet <output data-value="effects.rgb.mix">100%</output>
+                  </span>
+                  <input type="range" data-key="effects.rgb.mix" min="0" max="100" step="1" value="100" data-unit="%">
+                </label>
+                <label class="it-slider">
+                  <span>Angle <output data-value="effects.rgb.param">0°</output>
+                  </span>
+                  <input type="range" data-key="effects.rgb.param" min="0" max="360" step="1" value="0" data-unit="°">
+                </label>
+              </div>
+              <div class="it-triple">
+                <label>Sampling<select data-key="effects.rgb.sampling">
+                    <option value="smooth" selected>Smooth</option>
+                    <option value="pixel">Pixel</option>
+                  </select>
+                </label>
+                <label>Boundary<select data-key="effects.rgb.edge">
+                    <option value="clamp" selected>Clamp</option>
+                    <option value="wrap">Wrap</option>
+                  </select>
+                </label>
+                <label class="it-slider">
+                  <span>Feather <output data-value="effects.rgb.feather">0.5%</output></span>
+                  <input type="range" data-key="effects.rgb.feather" min="0" max="5" step="0.1" value="0.5" data-unit="%">
+                </label>
+              </div>
+              <p class="it-note">Smooth interpolates sub-pixels. Feather softens red and blue fringes without blurring green; its radius scales with the shorter image dimension. Wrap repeats pixels across opposite edges.</p>
+            </fieldset>
+            <fieldset class="it-effect" data-effect="colour">
+              <legend>Colour Frequency</legend>
+              <div class="it-effect-head">
+                <label class="it-check">
+                  <input type="checkbox" data-key="effects.colour.enabled"> Enable</label>
+                <div class="it-effect-order">
+                  <button type="button" data-action="effect-up" aria-label="Move Colour Frequency earlier">↑</button>
+                  <button type="button" data-action="effect-down" aria-label="Move Colour Frequency later">↓</button>
+                </div>
+              </div>
+              <div class="it-triple">
+                <label>Colour map<select data-key="effects.colour.map">
+                    <option value="luminance" selected>Luminance</option>
+                    <option value="horizontal">Horizontal</option>
+                    <option value="vertical">Vertical</option>
+                    <option value="radial">Radial</option>
+                  </select>
+                </label>
+                <label class="it-slider">
+                  <span>Frequency <output data-value="effects.colour.frequency">3</output></span>
+                  <input type="range" data-key="effects.colour.frequency" min="0.25" max="16" step="0.25" value="3">
+                </label>
+                <label class="it-slider">
+                  <span>Saturation <output data-value="effects.colour.saturation">85%</output></span>
+                  <input type="range" data-key="effects.colour.saturation" min="0" max="100" step="1" value="85" data-unit="%">
+                </label>
+                <label class="it-slider">
+                  <span>Hue phase <output data-value="effects.colour.angle">0°</output></span>
+                  <input type="range" data-key="effects.colour.angle" min="0" max="360" step="1" value="0" data-unit="°">
+                </label>
+                <label class="it-slider">
+                  <span>Cycles per loop <output data-value="effects.colour.cycles">1</output></span>
+                  <input type="range" data-key="effects.colour.cycles" min="0" max="8" step="1" value="1">
+                </label>
+                <label class="it-slider">
+                  <span>Wet <output data-value="effects.colour.mix">100%</output></span>
+                  <input type="range" data-key="effects.colour.mix" min="0" max="100" step="1" value="100" data-unit="%">
+                </label>
+              </div>
+              <p class="it-note">Repeat hues through tones or across the image while preserving source brightness. Set cycles to zero for a stationary palette.</p>
+            </fieldset>
+            <fieldset class="it-effect" data-effect="dither">
+              <legend>Dithering</legend>
+              <div class="it-effect-head">
+                <label class="it-check">
+                  <input type="checkbox" data-key="effects.dither.enabled"> Enable</label>
+                <div class="it-effect-order">
+                  <button type="button" data-action="effect-up" aria-label='Move Dithering earlier'>↑</button>
+                  <button type="button" data-action="effect-down" aria-label='Move Dithering later'>↓</button>
+                </div>
+              </div>
+              <div class="it-triple">
+                <label class="it-slider">
+                  <span>Amount <output data-value="effects.dither.amount">50%</output>
+                  </span>
+                  <input type="range" data-key="effects.dither.amount" min="0" max="100" step="1" value="50" data-unit="%">
+                </label>
+                <label class="it-slider">
+                  <span>Wet <output data-value="effects.dither.mix">100%</output>
+                  </span>
+                  <input type="range" data-key="effects.dither.mix" min="0" max="100" step="1" value="100" data-unit="%">
+                </label>
+                <label class="it-slider">
+                  <span>Colour levels <output data-value="effects.dither.param">4</output>
+                  </span>
+                  <input type="range" data-key="effects.dither.param" min="2" max="16" step="1" value="4" data-unit="">
+                </label>
+              </div>
+            </fieldset>
+            <fieldset class="it-effect" data-effect="bitcrusher">
+              <legend>Bitcrusher</legend>
+              <div class="it-effect-head">
+                <label class="it-check">
+                  <input type="checkbox" data-key="effects.bitcrusher.enabled"> Enable</label>
+                <div class="it-effect-order">
+                  <button type="button" data-action="effect-up" aria-label="Move Bitcrusher earlier">↑</button>
+                  <button type="button" data-action="effect-down" aria-label="Move Bitcrusher later">↓</button>
+                </div>
+              </div>
+              <div class="it-triple">
+                <label class="it-slider">
+                  <span>Bit depth <output data-value="effects.bitcrusher.bits">4 bits</output></span>
+                  <input type="range" data-key="effects.bitcrusher.bits" min="1" max="8" step="1" value="4" data-unit=" bits">
+                </label>
+                <label class="it-slider">
+                  <span>Pixel size <output data-value="effects.bitcrusher.block">4px</output></span>
+                  <input type="range" data-key="effects.bitcrusher.block" min="1" max="32" step="1" value="4" data-unit="px">
+                </label>
+                <label class="it-slider">
+                  <span>Wet <output data-value="effects.bitcrusher.mix">100%</output></span>
+                  <input type="range" data-key="effects.bitcrusher.mix" min="0" max="100" step="1" value="100" data-unit="%">
+                </label>
+              </div>
+              <p class="it-note">Reduce bits per colour channel for posterised tones; enlarge pixels for spatial sample-and-hold.</p>
+            </fieldset>
+            <fieldset class="it-effect" data-effect="ascii">
+              <legend>ASCII</legend>
+              <div class="it-effect-head">
+                <label class="it-check"><input type="checkbox" data-key="effects.ascii.enabled"> Enable</label>
+                <div class="it-effect-order">
+                  <button type="button" data-action="effect-up" aria-label="Move ASCII earlier">↑</button>
+                  <button type="button" data-action="effect-down" aria-label="Move ASCII later">↓</button>
+                </div>
+              </div>
+              <div class="it-triple">
+                <label>Characters<select data-key="effects.ascii.characters">
+                    <option value="classic" selected>Classic ASCII</option>
+                    <option value="digits">Digits</option>
+                    <option value="binary">Binary</option>
+                  </select>
+                </label>
+                <label>Colour<select data-key="effects.ascii.mode">
+                    <option value="mono" selected>Monochrome</option>
+                    <option value="source">Source colour</option>
+                  </select>
+                </label>
+                <label class="it-slider">
+                  <span>Cell size <output data-value="effects.ascii.cell">12px</output></span>
+                  <input type="range" data-key="effects.ascii.cell" min="6" max="32" step="1" value="12" data-unit="px">
+                </label>
+                <label>Mono foreground<input type="color" data-key="effects.ascii.foreground" value="#F4D997"></label>
+                <label>Background<input type="color" data-key="effects.ascii.background" value="#000000"></label>
+                <label class="it-slider">
+                  <span>Wet <output data-value="effects.ascii.mix">100%</output></span>
+                  <input type="range" data-key="effects.ascii.mix" min="0" max="100" step="1" value="100" data-unit="%">
+                </label>
+              </div>
+              <label class="it-check"><input type="checkbox" data-key="effects.ascii.invert"> Invert character density</label>
+              <p class="it-note">Map image brightness to characters. Use smaller cells for detail or larger cells for a coarser terminal-like texture.</p>
+            </fieldset>
+            <fieldset class="it-effect" data-effect="time">
+              <legend>Time Displacement</legend>
+              <div class="it-effect-head">
+                <label class="it-check">
+                  <input type="checkbox" data-key="effects.time.enabled"> Enable</label>
+                <div class="it-effect-order">
+                  <button type="button" data-action="effect-up" aria-label="Move Time Displacement earlier">↑</button>
+                  <button type="button" data-action="effect-down" aria-label="Move Time Displacement later">↓</button>
+                </div>
+              </div>
+              <div class="it-triple">
+                <label>Delay map<select data-key="effects.time.map">
+                    <option value="horizontal" selected>Horizontal</option>
+                    <option value="vertical">Vertical</option>
+                    <option value="radial">Radial</option>
+                    <option value="luminance">Luminance</option>
+                    <option value="uniform">Uniform</option>
+                  </select>
+                </label>
+                <label class="it-slider">
+                  <span>Delay <output data-value="effects.time.delay">400 ms</output></span>
+                  <input type="range" data-key="effects.time.delay" min="0" max="1000" step="10" value="400" data-unit=" ms">
+                </label>
+                <label class="it-slider">
+                  <span>Wet <output data-value="effects.time.mix">100%</output></span>
+                  <input type="range" data-key="effects.time.mix" min="0" max="100" step="1" value="100" data-unit="%">
+                </label>
+              </div>
+              <div class="it-pair">
+                <label class="it-check"><input type="checkbox" data-key="effects.time.echo"> Echo</label>
+                <label class="it-slider">
+                  <span>Echo decay <output data-value="effects.time.decay">65%</output></span>
+                  <input type="range" data-key="effects.time.decay" min="0" max="100" step="1" value="65" data-unit="%">
+                </label>
+              </div>
+              <p class="it-note">Delay regions of the moving image by different amounts. Echo overlays the present and two delayed versions. Play to build history; clear history to reset.</p>
+            </fieldset>
+            <fieldset class="it-effect" data-effect="feedback">
+              <legend>Visual feedback</legend>
+              <div class="it-effect-head">
+                <label class="it-check">
+                  <input type="checkbox" data-key="effects.feedback.enabled"> Enable</label>
+                <div class="it-effect-order">
+                  <button type="button" data-action="effect-up" aria-label='Move Visual feedback earlier'>↑</button>
+                  <button type="button" data-action="effect-down" aria-label='Move Visual feedback later'>↓</button>
+                </div>
+              </div>
+              <div class="it-triple">
+                <label class="it-slider">
+                  <span>Amount <output data-value="effects.feedback.amount">65%</output>
+                  </span>
+                  <input type="range" data-key="effects.feedback.amount" min="0" max="100" step="1" value="65" data-unit="%">
+                </label>
+                <label class="it-slider">
+                  <span>Wet <output data-value="effects.feedback.mix">65%</output>
+                  </span>
+                  <input type="range" data-key="effects.feedback.mix" min="0" max="100" step="1" value="65" data-unit="%">
+                </label>
+                <label class="it-slider">
+                  <span>Rotation <output data-value="effects.feedback.param">6°</output>
+                  </span>
+                  <input type="range" data-key="effects.feedback.param" min="-25" max="25" step="1" value="6" data-unit="°">
+                </label>
+              </div>
+            </fieldset>
+          </div>
+          <p class="it-note">Effects run from top to bottom; reorder to change their interaction.</p>
+        </div>
+      </section>
+      <section class="it-panel" data-panel="modulation" aria-labelledby="modulation-title">
+        <header class="it-panel-header">
+          <h2 id="modulation-title">Dual Modulation</h2>
+          <div class="it-panel-tools" hidden>
+            <button type="button" data-action="panel-up" aria-label="Move Dual Modulation earlier">↑</button>
+            <button type="button" data-action="panel-down" aria-label="Move Dual Modulation later">↓</button>
+            <button type="button" class="it-grip" data-free-move aria-label="Move Dual Modulation window" title="Drag window or move with arrow keys">⠿</button>
+            <button type="button" class="it-resize" data-free-resize hidden aria-label="Resize Dual Modulation window" title="Drag horizontally or use left and right arrow keys">↔</button>
+          </div>
+        </header>
+        <div class="it-panel-body">
+          <label class="it-check">
+            <input type="checkbox" data-key="mod.enabled"> Enable modulation</label>
+          <label>Target
+            <button type="button" class="it-target-trigger" data-action="target-open" data-target-picker="mod.target" aria-haspopup="dialog" aria-expanded="false" aria-controls="it-target-picker"><span data-target-label>A · Distortion</span><span aria-hidden="true">▾</span></button>
+          </label>
+          <div class="it-wave-preview">
+            <svg viewBox="0 0 300 80" role="img" aria-label="Blended modulation waveform" preserveAspectRatio="none">
+              <path d="M0 40H300" stroke="#655334" stroke-dasharray="3 4"/>
+              <polyline data-wave-curve points="" fill="none" stroke="#ffd563" stroke-width="1.5"/>
+            </svg>
+          </div>
+          <div class="it-pair">
+            <fieldset>
+              <legend>Channel A · Dry</legend>
+              <label>Shape<select data-key="mod.shapeA">
+                  <option value="flat">Flat</option>
+                  <option value="sine" selected>Sine</option>
+                  <option value="triangle">Triangle</option>
+                  <option value="square">Square</option>
+                  <option value="saw">Sawtooth</option>
+                </select>
+              </label>
+              <label class="it-slider">
+                <span>Cycles per loop <output data-value="mod.cyclesA">1</output>
+                </span>
+                <input type="range" data-key="mod.cyclesA" min="0" max="12" step="1" value="1" data-unit="">
+              </label>
+            </fieldset>
+            <fieldset>
+              <legend>Channel B · Wet</legend>
+              <label>Shape<select data-key="mod.shapeB">
+                  <option value="flat">Flat</option>
+                  <option value="sine">Sine</option>
+                  <option value="triangle" selected>Triangle</option>
+                  <option value="square">Square</option>
+                  <option value="saw">Sawtooth</option>
+                </select>
+              </label>
+              <label class="it-slider">
+                <span>Cycles per loop <output data-value="mod.cyclesB">2</output>
+                </span>
+                <input type="range" data-key="mod.cyclesB" min="0" max="12" step="1" value="2" data-unit="">
+              </label>
+            </fieldset>
+          </div>
+          <label class="it-slider">
+            <span>A / B blend <output data-value="mod.mix">0%</output>
+            </span>
+            <input type="range" data-key="mod.mix" min="0" max="100" step="1" value="0" data-unit="%">
+          </label>
+          <label class="it-slider">
+            <span>Depth <output data-value="mod.depth">50%</output>
+            </span>
+            <input type="range" data-key="mod.depth" min="0" max="100" step="1" value="50" data-unit="%">
+          </label>
+        </div>
+      </section>
+      <section class="it-panel" data-panel="xy" aria-labelledby="xy-title">
+        <header class="it-panel-header">
+          <h2 id="xy-title">XY Modulator</h2>
+          <div class="it-panel-tools" hidden>
+            <button type="button" data-action="panel-up" aria-label="Move XY Modulator earlier">↑</button>
+            <button type="button" data-action="panel-down" aria-label="Move XY Modulator later">↓</button>
+            <button type="button" class="it-grip" data-free-move aria-label="Move XY Modulator window" title="Drag window or move with arrow keys">⠿</button>
+            <button type="button" class="it-resize" data-free-resize hidden aria-label="Resize XY Modulator window" title="Drag horizontally or use left and right arrow keys">↔</button>
+          </div>
+        </header>
+        <div class="it-panel-body">
+          <label class="it-check">
+            <input type="checkbox" data-key="xy.enabled"> Enable XY modulation</label>
+          <div class="it-triple">
+            <label>Mode<select data-key="xy.mode">
+                <option value="pad" selected>Pad</option>
+                <option value="graph">Graph</option>
+              </select>
+            </label>
+            <label>Path motion<select data-key="xy.motion">
+                <option value="trace" selected>Trace</option>
+                <option value="step">Steps</option>
+              </select>
+            </label>
+            <output data-point-count hidden>0 points</output>
+          </div>
+          <div class="it-pair">
+            <label>Horizontal
+              <button type="button" class="it-target-trigger" data-action="target-open" data-target-picker="xy.targetX" aria-haspopup="dialog" aria-expanded="false" aria-controls="it-target-picker"><span data-target-label>A · Spatial frequency</span><span aria-hidden="true">▾</span></button>
+            </label>
+            <label>Vertical
+              <button type="button" class="it-target-trigger" data-action="target-open" data-target-picker="xy.targetY" aria-haspopup="dialog" aria-expanded="false" aria-controls="it-target-picker"><span data-target-label>A · Distortion</span><span aria-hidden="true">▾</span></button>
+            </label>
+          </div>
+          <div class="it-xy-surface" data-xy-surface tabindex="0" role="group" aria-label="XY modulator. Hold to modulate; Space holds, L toggles latch. Arrow keys move the pad.">
+            <svg class="toy-graph" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+              <defs>
+                <pattern id="it-grid" width="10" height="10" patternUnits="userSpaceOnUse">
+                  <path d="M10 0H0V10" fill="none" stroke="#6b5836" stroke-width=".35"/>
+                </pattern>
+              </defs>
+              <rect width="100" height="100" fill="url(#it-grid)"/>
+              <path data-xy-line fill="none" stroke="#ffd563" stroke-width=".7"/>
+              <g data-xy-points>
+              </g>
+              <circle data-xy-anchor cx="40" cy="50" r="3.2" fill="none" stroke="#bfa76a" stroke-width=".6" stroke-dasharray="1.3 1.3" visibility="hidden" pointer-events="none"/>
+              <circle data-xy-cursor cx="40" cy="50" r="2.1" fill="#fff4c7" stroke="#030302" stroke-width=".6" pointer-events="none"/>
+            </svg>
+          </div>
+          <div class="it-xy-readout">
+            <output data-xy-status role="status">Disabled</output>
+            <output data-xy-values>X 40% · Y 50%</output>
+          </div>
+          <div class="it-transport" data-pad-tools>
+            <button type="button" data-action="xy-latch" aria-pressed="false" disabled>Latch off</button>
+            <button type="button" data-action="xy-release" disabled>Release</button>
+          </div>
+          <div class="it-transport" data-graph-tools hidden>
+            <button type="button" data-action="xy-path-play" aria-pressed="false">Play path</button>
+            <button type="button" data-action="undo-point">Undo point</button>
+            <button type="button" data-action="clear-points">Clear path</button>
+          </div>
+          <p class="it-note" data-xy-help>Enable XY, then hold the pad to modulate. Release to return to the base settings.</p>
+          <fieldset class="it-xy-arp">
+            <legend>Visual Arpeggiator</legend>
+            <label class="it-check"><input type="checkbox" data-key="xy.arp.enabled"> Arpeggiate active pad / path</label>
+            <div class="it-pair">
+              <label>Step pattern<select data-key="xy.arp.pattern">
+                  <option value="ladder" selected>Ladder</option>
+                  <option value="triad">Triad</option>
+                  <option value="zigzag">Zigzag</option>
+                  <option value="corners">Four corners</option>
+                  <option value="orbit">Orbit</option>
+                  <option value="scatter">Scatter</option>
+                </select>
+              </label>
+              <label>Axis<select data-key="xy.arp.axis">
+                  <option value="x" selected>Horizontal (X)</option>
+                  <option value="y">Vertical (Y)</option>
+                  <option value="xy">Both axes</option>
+                </select>
+              </label>
+              <label>Direction<select data-key="xy.arp.direction">
+                  <option value="up" selected>Forward</option>
+                  <option value="down">Reverse</option>
+                  <option value="updown">Up / down</option>
+                </select>
+              </label>
+              <label>Cycles per loop<select data-key="xy.arp.cycles">
+                  <option value="1">1</option>
+                  <option value="2" selected>2</option>
+                  <option value="3">3</option>
+                  <option value="4">4</option>
+                  <option value="5">5</option>
+                  <option value="6">6</option>
+                  <option value="7">7</option>
+                  <option value="8">8</option>
+                  <option value="9">9</option>
+                  <option value="10">10</option>
+                  <option value="11">11</option>
+                  <option value="12">12</option>
+                  <option value="13">13</option>
+                  <option value="14">14</option>
+                  <option value="15">15</option>
+                  <option value="16">16</option>
+                </select>
+              </label>
+              <label>Steps per cycle<select data-key="xy.arp.steps">
+                  <option value="0" selected>Auto · full pattern</option>
+                  <option value="1">1</option>
+                  <option value="2">2</option>
+                  <option value="3">3</option>
+                  <option value="4">4</option>
+                  <option value="5">5</option>
+                  <option value="6">6</option>
+                  <option value="7">7</option>
+                  <option value="8">8</option>
+                  <option value="9">9</option>
+                  <option value="10">10</option>
+                  <option value="11">11</option>
+                  <option value="12">12</option>
+                  <option value="13">13</option>
+                  <option value="14">14</option>
+                  <option value="15">15</option>
+                  <option value="16">16</option>
+                </select>
+              </label>
+              <div class="it-arp-readout"><span>Current step</span><output data-xy-step>—</output><small data-xy-arp-info>8 steps / loop</small></div>
+            </div>
+            <div class="it-pair">
+              <label class="it-slider">
+                <span>Range <output data-value="xy.arp.range">40%</output></span>
+                <input type="range" data-key="xy.arp.range" min="0" max="100" step="1" value="40" data-unit="%">
+              </label>
+              <label class="it-slider">
+                <span>Gate <output data-value="xy.arp.gate">80%</output></span>
+                <input type="range" data-key="xy.arp.gate" min="15" max="100" step="1" value="80" data-unit="%">
+              </label>
+            </div>
+            <p class="it-note">Range sets the span around the held point; gate briefly returns to the original position between steps.</p>
+          </fieldset>
+        </div>
+      </section>
+    </div>
+    <dialog class="it-target-dialog" id="it-target-picker" data-target-dialog aria-labelledby="it-target-picker-title">
+      <div class="it-target-dialog-head">
+        <div>
+          <h2 id="it-target-picker-title" data-target-title>Choose modulation target</h2>
+          <p class="it-note" data-target-current></p>
+        </div>
+        <div class="it-target-window-tools">
+          <button type="button" class="it-grip" data-target-move aria-label="Move target window" title="Drag to move or use arrow keys">⠿</button>
+          <button type="button" class="it-resize" data-target-resize aria-label="Resize target window" title="Drag horizontally or use arrow keys">↔</button>
+          <button type="button" data-action="target-close" aria-label="Close target picker">×</button>
+        </div>
+      </div>
+      <div class="it-target-picker-grid">
+        <div class="it-target-categories" data-target-groups role="group" aria-label="Target categories"></div>
+        <div class="it-target-options" data-target-options role="group" aria-label="Modulation controls"></div>
+      </div>
+    </dialog>
+    <p class="it-note it-privacy">Images and exports are processed locally; no images or entered text are uploaded. With your permission, choosing Font requests a Google Fonts stylesheet and typeface. Layout saving is also optional. The local typeface and other controls work without these preferences.</p>
+    <noscript>
+      <p>Enable JavaScript to use the Optical Cabinet.</p>
+    </noscript>
+  </main>
+  <footer class="site-footer">
+    <div class="footer-banner">
+      <img class="footer-ornament" src="../assets/images/Heketrocera2026FooterBannerMoths.svg" width="593" height="113" alt="" loading="lazy">
+      <p>Here the Heteroceran creatures dwell.</p>
+      <img class="footer-bat-moth" src="../assets/images/PhospherBatMoth1.svg" width="434" height="398" alt="" loading="lazy">
+    </div>
+    <div class="footer-links">
+      <a class="footer-home" href="../" aria-label="Heketrocera home">
+        <img src="../assets/images/MothLogo.svg" width="32" height="34" alt="" loading="lazy">
+      </a>
+      <ul class="social-links" aria-label="Social links">
+        <li><a href="https://www.youtube.com/channel/UCK04lLnmAcRGU2-MKUA8-Qg" aria-label="YouTube">Y</a></li>
+        <li><a href="https://www.instagram.com/heketrocera" aria-label="Instagram">I</a></li>
+        <li><a href="https://www.facebook.com/profile.php?id=61552263463189" aria-label="Facebook">F</a></li>
+        <li><a href="https://www.linkedin.com/in/leaheketrocera" aria-label="LinkedIn">L</a></li>
+      </ul>
+      <a class="footer-email" href="mailto:heketrocera@gmail.com">heketrocera@gmail.com</a>
+      <div class="footer-privacy-links">
+        <a href="../leahs-cv/">CV</a>
+        <a href="../privacy-policy/">Privacy policy</a>
+        <button type="button" data-cookie-settings hidden>Cookie preferences</button>
+      </div>
+      <small>© 2026 Leah Georgiades</small>
+    </div>
+  </footer>
+</body>
+</html>

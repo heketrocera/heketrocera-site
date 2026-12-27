@@ -102,7 +102,7 @@ test('pad UI enables synth without input permission; tab key-follow is input onl
     constructor(c,n,o){this.name=n;this.options=o;this.messages=[];this.port={postMessage:d=>{this.messages.push(d);if(d.type==='stop')this.port.onmessage({data:{type:'done'}});},close(){}};this.parameters=new Map(['bits','reduction'].map(k=>[k,{value:0,setValueAtTime(v){this.value=v;}}]));}
     connect(){}disconnect(){}
   }
-  const env={AudioContext:Context,AudioWorkletNode:Worklet,location:{href:'http://localhost/audio-toys/'},setTimeout,clearTimeout,setInterval,clearInterval,AudioToysAnalysis:require('../assets/audio-toys-analysis.js'),performance:{now:()=>0},requestAnimationFrame:()=>1,cancelAnimationFrame(){},addEventListener(){}};
+  const env={AudioContext:Context,AudioWorkletNode:Worklet,location:{href:'http://localhost/acoustic-cabinet/'},setTimeout,clearTimeout,setInterval,clearInterval,AudioToysAnalysis:require('../assets/audio-toys-analysis.js'),performance:{now:()=>0},requestAnimationFrame:()=>1,cancelAnimationFrame(){},addEventListener(){}};
   const pad=new Pad(root,input,{...env,setInterval(fn,ms){const id=setInterval(fn,ms);id.unref();return id;}},{sink:'',subscribeOutput(){}},{showPad:s=>shown=s,clearPad(){}});
   // Graph can be plotted before the audio context is enabled. Clicks add
   // in sequence; dragging a nearby point edits rather than duplicating it.
@@ -771,7 +771,7 @@ test('arpeggiator supports step counts, scale/fifth/octave patterns and wider di
 
 test('arpeggiator exposes one to eight octaves, preserving the default and complete patterns',()=>{
   const {arpNote}=require('../assets/kaoss-pad.js');
-  const html=require('node:fs').readFileSync(require('node:path').join(__dirname,'../audio-toys/index.html'),'utf8');
+  const html=require('node:fs').readFileSync(require('node:path').join(__dirname,'../acoustic-cabinet/index.html'),'utf8');
   const select=html.match(/<select data-pad-arp-octaves\b[^>]*>(.*?)<\/select>/s)[1];
   assert.deepEqual([...select.matchAll(/<option value="(\d+)"/g)].map(m=>Number(m[1])),[1,2,3,4,5,6,7,8]);
   assert.match(select,/<option value="2" selected>/);

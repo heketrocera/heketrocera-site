@@ -38,14 +38,21 @@
   function temporalWarmupCount(s){
     return s.effects.time.enabled&&s.effects.time.mix?Math.ceil(s.fps*E.MAX_DELAY_SECONDS)+1:0;
   }
+  const LIVE_LIMIT_MS=120000,LIVE_LIMIT_BYTES=64*1024*1024,LIVE_LOCKS=["recordMode","resolution","fps","output.background"];
   function gifPlan(s){
-    const [w,h]=dimensions(s),count=Math.round(s.duration*s.fps);
-    return {w,h,count,allowed:w*h*count<=25_000_000};
+    const [w,h]=dimensions(s),legCount=Math.max(1,Math.round(s.duration*s.fps)),pingpong=s.recordMode==="pingpong",count=legCount*(pingpong?2:1);
+    return {w,h,count,legCount,pingpong,allowed:w*h*count<=25_000_000};
+  }
+  // Treat motion phase and elapsed history as separate clocks. Time
+  // displacement always samples chronologically, including the reverse leg.
+  function exportPhase(i,plan){
+    const t=E.mod(i/plan.legCount,plan.pingpong?2:1);
+    return E.mod(plan.pingpong&&t>1?2-t:t);
   }
   class Workspace{
     constructor(root,env){
       this.root=root;this.env=env;this.doc=root.ownerDocument;this.state=E.defaults();this.playing=false; // Let visitors read the photosensitivity warning before starting motion.
-      this.phase=0;this.last=env.performance.now();this.lastRender=-Infinity;this.dirty=true;this.textDirty=true;this.exporting=null;
+      this.phase=0;this.last=env.performance.now();this.lastRender=-Infinity;this.dirty=true;this.textDirty=true;this.exporting=null;this.liveRecording=null;
       this.q=sel=>root.querySelector(sel);this.all=sel=>Array.from(root.querySelectorAll(sel));
       this.canvas=this.q("[data-preview]");this.typeCanvas=this.q("[data-type-preview]");this.animCanvas=this.q("[data-animation-preview]");
       this.renderer=new E.Renderer(this.canvas,()=>this.doc.createElement("canvas"));
@@ -87,6 +94,8 @@
       this.surface.addEventListener("keyup",e=>this.keyPointUp(e));
       this.surface.addEventListener("blur",()=>{if(this.xyKeyHeld){this.xyKeyHeld=false;if(this.gesture?.type!=="pad")this.state.xy.held=false;this.drawPath();this.mark();}});
       this.env.addEventListener("blur",()=>this.releaseXY());
+      this.env.addEventListener("pagehide",()=>this.stopLiveWebm());
+      this.doc.addEventListener("visibilitychange",()=>{if(this.doc.hidden)this.stopLiveWebm();});
       for(const panel of this.initialPanels){
         const title=panel.querySelector(".it-panel-header");
         title.addEventListener("dragstart",e=>{if(!this.arranging||this.free.active||this.exporting){e.preventDefault();return;}this.dragPanel=panel;e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain",panel.dataset.panel);});
@@ -285,11 +294,17 @@
       this.q("[data-feedback-warning]").hidden=!this.state.effects.feedback.enabled;
       const play=this.q('[data-action="play"]');play.textContent=this.playing?"Pause":"Play";play.setAttribute("aria-pressed",String(this.playing));
       this.q('[data-action="font"]').disabled=!!this.exporting||this.fontBusy;
-      this.q('[data-action="webm"]').disabled=!!this.exporting||!this.webmMime;
+      const live=this.liveRecording,manual=this.state.recordMode==="continuous",webm=this.q('[data-action="webm"]');
+      webm.disabled=!!this.exporting||!!live||!this.webmMime;webm.textContent=manual?"Record WebM":"WebM";
+      const stop=this.q('[data-action="stop-record"]');stop.hidden=!manual;stop.disabled=!live||live.stopping;
+      this.q("[data-live-record-time]").hidden=!live;
+      this.q("[data-loop-note]").textContent=manual?"Record the live preview, with controls editable, for up to two minutes. Stop to download WebM.":this.state.recordMode==="pingpong"?"Forward and reverse passes · "+(this.state.duration*2)+" s total.":"One pass of the selected loop duration.";
+      for(const key of LIVE_LOCKS)this.q('[data-key="'+key+'"]').disabled=!!this.exporting||!!live;
       if(!this.webmMime)this.q('[data-action="webm"]').title="WebM recording is unavailable in this browser. GIF and PNG export still work.";
       const savedFont=this.q('[data-action="project-font"]');savedFont.hidden=!this.pendingProjectFont;savedFont.disabled=!!this.exporting||this.fontBusy;
       if(this.pendingProjectFont)savedFont.textContent="Load "+this.pendingProjectFont;
       for(const name of ["word","colour",...STILL_TYPES,...LOOP_TYPES.filter(type=>type!=="webm"),"save-project","load-project","restart","reset-feedback","route-text","play","arrange","reset-layout"])this.q('[data-action="'+name+'"]').disabled=!!this.exporting;
+      for(const name of [...STILL_TYPES,...LOOP_TYPES.filter(type=>type!=="webm"),"load-project"])this.q('[data-action="'+name+'"]').disabled=!!this.exporting||!!live||(manual&&LOOP_TYPES.includes(name));
       this.q("[data-font-name]").textContent=this.state.text.font;
       const link=this.q("[data-font-link]");link.hidden=!E.FONTS.includes(this.state.text.font);
       if(!link.hidden)link.href="https://fonts.google.com/specimen/"+encodeURIComponent(this.state.text.font).replace(/%20/g,"+");
@@ -313,7 +328,7 @@
       if(el.hasAttribute("data-scrub")){
         this.phase=Number(el.value)/1000%1;this.renderer.reset();this.mark();this.render(false);return;
       }
-      if(!key)return;
+      if(!key||(this.liveRecording&&LIVE_LOCKS.includes(key)))return;
       const prev=E.get(this.state,key),value=el.type==="checkbox"?el.checked:typeof prev==="number"?Number(el.value):el.value;
       if(typeof prev==="number"&&!Number.isFinite(value))return;
       E.set(this.state,key,value);
@@ -327,12 +342,13 @@
       if(key.startsWith("xy.")||key==="duration"||key==="fps"){this.syncXYControls();this.updateCursor();}
       // Do not detach and reappend the effect controls while a slider is being dragged.
       const out=this.q('[data-value="'+key+'"]');if(out)out.textContent=String(value)+(el.dataset.unit||"");
-      if(/^[abcd]\.source$/.test(key)||["xy.mode","effects.feedback.enabled","mod.shapeA","mod.shapeB","mod.cyclesA","mod.cyclesB","mod.mix","mod.depth"].includes(key))this.sync();
+      if(/^[abcd]\.source$/.test(key)||["recordMode","duration","xy.mode","effects.feedback.enabled","mod.shapeA","mod.shapeB","mod.cyclesA","mod.cyclesB","mod.mix","mod.depth"].includes(key))this.sync();
       else this.mark(key.startsWith("text."));
     }
     onClick(e){
       const button=e.target.closest("button[data-action]");if(!button||button.disabled)return;
       const action=button.dataset.action;
+      if(action==="stop-record"){this.stopLiveWebm();return;}
       if(action==="cancel-export"){if(this.exporting)this.exporting.cancelled=true;return;}
       if(action==="target-close"){this.targetDialog.close();return;}
       if(this.exporting)return;
@@ -361,7 +377,7 @@
         this.state.layerOrder=moveItem(this.state.layerOrder,id,action==="layer-up"?-1:1);this.renderer.reset();this.sync();
         this.layerCards.get(id).querySelector("[data-layer-grip]").focus();
       }
-      else if(action==="play"){this.playing=!this.playing;this.last=this.env.performance.now();this.sync();}
+      else if(action==="play"){if(this.liveRecording)this.stopLiveWebm();this.playing=!this.playing;this.last=this.env.performance.now();this.sync();}
       else if(action==="restart"){this.phase=0;this.state.xy.arp.startPhase=0;this.renderer.reset();this.mark();this.render(false);}
       else if(action==="reset-feedback"){this.renderer.reset();this.mark();this.render(false);this.status("Temporal history cleared.");}
       else if(action==="effect-up"||action==="effect-down"){this.state.order=moveItem(this.state.order,button.closest("[data-effect]").dataset.effect,action==="effect-up"?-1:1);this.renderer.reset();this.sync();}
@@ -426,11 +442,12 @@
       this.status("Project saved. Uploaded media is not embedded.");
     }
     async loadProject(input){
+      if(this.liveRecording){input.value="";return;}
       const file=input.files?.[0];input.value="";if(!file||this.exporting)return;
       try{
         if(file.size>1024*1024)throw Error("Project JSON exceeds 1 MB");
         const data=X.readProject(JSON.parse(await file.text()),X.rulesFromControls(this.all("[data-key]")));
-        if(this.exporting)return;
+        if(this.exporting||this.liveRecording)return;
         const savedFont=data.state.text.font,hasFont=savedFont===this.state.text.font&&(!E.FONTS.includes(savedFont)||
           this.fontSheet&&this.env.HeketroceraCookies?.allows("googleFonts")===true);
         this.fontEpoch++;this.pendingFontSheet?.remove();this.pendingFontSheet=null;this.fontBusy=false;
@@ -645,6 +662,7 @@
         if(this.playing)this.phase=E.mod(this.phase+elapsed/this.state.duration);
         if(this.dirty||(this.playing&&now-this.lastRender>=1000/this.state.fps-2)){this.render(this.playing);this.lastRender=now;}
       }
+      this.updateLiveReadout(now);
       this.env.requestAnimationFrame(t=>this.tick(t));
     }
     lockExport(value){
@@ -656,8 +674,12 @@
       this.env.setTimeout(()=>this.env.URL.revokeObjectURL(url),30000);
     }
     async export(type){
-      if(this.exporting)return;
+      if(this.exporting||this.liveRecording)return;
       if(this.fontBusy){this.status("Wait for the selected font to finish loading.");return;}
+      if(this.state.recordMode==="continuous"&&LOOP_TYPES.includes(type)){
+        if(type==="webm")return this.startLiveWebm();
+        this.status("Choose Linked or Ping-pong for an animated-image export.");return;
+      }
       const state=clone(this.state),plan=gifPlan(state),still=STILL_TYPES.includes(type),quality=state.output.quality/100;
       if(!still&&type!=="webm"&&!plan.allowed){this.status("Offline loops are limited to 25 million frame pixels. Reduce resolution, duration or frame rate, or use WebM.");return;}
       if(type==="webm"&&!this.webmMime){this.status("WebM is unavailable in this browser.");return;}
@@ -694,7 +716,7 @@
           const warmup=temporalWarmupCount(state);
           for(let i=warmup;i>0&&!token.cancelled;i--){
             this.status("Preparing time displacement · "+(warmup-i+1)+" / "+warmup);
-            renderer.render(state,E.mod(-i/plan.count));await delay(this.env);
+            renderer.render(state,exportPhase(-i,plan),true,-i/plan.legCount);await delay(this.env);
           }
           if(!token.cancelled&&type==="webm")blob=await this.recordWebm(renderer,state,plan,token,progress,webmMime);
           else if(!token.cancelled){
@@ -703,7 +725,7 @@
               type==="animated-webp"?new X.AnimatedWebpWriter(plan.w,plan.h):new X.ZipWriter();
             for(let i=0;i<plan.count;i++){
               if(token.cancelled)break;
-              const frame=renderer.render(state,i/plan.count);
+              const frame=renderer.render(state,exportPhase(i,plan),true,i/plan.legCount);
               if(type==="gif")writer.add(frame.data,Math.round((i+1)*100/state.fps)-Math.round(i*100/state.fps));
               else if(type==="apng")await writer.add(frame.data);
               else if(type==="animated-webp"){
@@ -720,6 +742,59 @@
         else throw Error("No export was produced");
       }catch(err){this.status(token.cancelled?"Export cancelled.":"Export failed: "+(err.message||"Try a smaller output."));}
       finally{this.exporting=null;this.lockExport(false);this.last=this.env.performance.now();this.mark();}
+    }
+    updateLiveReadout(now=this.env.performance.now()){
+      const s=this.liveRecording;if(!s)return;
+      const elapsed=s.startedAt===undefined?0:Math.min(LIVE_LIMIT_MS,Math.max(0,now-s.startedAt)),seconds=Math.floor(elapsed/1000);
+      this.q("[data-live-record-time]").textContent=(s.stopping?"Finishing…":s.startedAt===undefined?"Preparing…":"● Recording · ")+Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0")+" / 2:00";
+    }
+    async startLiveWebm(){
+      if(this.liveRecording||this.exporting||!this.webmMime)return;
+      const s={chunks:[],size:0,stopping:false,failed:false};this.liveRecording=s;this.sync();this.updateLiveReadout();
+      try{
+        let mime=this.webmMime;
+        if(this.state.output.background==="transparent"){
+          this.status("Checking browser WebM alpha support…");
+          if(this.alphaWebmMime===undefined){
+            let supported=null;
+            for(const candidate of this.webmCandidates()){
+              if(await this.probeWebmAlpha(candidate)){supported=candidate;break;}
+              if(s.stopping)return;
+            }
+            if(s.stopping)return;this.alphaWebmMime=supported;
+          }
+          mime=this.alphaWebmMime;if(!mime)throw Error("This browser could not verify WebM transparency. Choose a solid output background or a linked alpha image export.");
+        }
+        if(s.stopping||this.liveRecording!==s)return;
+        this.render(false);s.stream=this.canvas.captureStream(this.state.fps);
+        const recorder=s.recorder=new this.env.MediaRecorder(s.stream,{mimeType:mime,videoBitsPerSecond:4_000_000});
+        recorder.ondataavailable=e=>{
+          if(e.data?.size){s.chunks.push(e.data);s.size+=e.data.size;}
+          if(s.size>LIVE_LIMIT_BYTES)this.stopLiveWebm();
+        };
+        recorder.onerror=()=>{s.failed=true;this.stopLiveWebm();};
+        recorder.onstop=()=>{
+          this.env.clearTimeout(s.timer);s.stream.getTracks().forEach(track=>track.stop());
+          if(this.liveRecording!==s)return;
+          this.liveRecording=null;this.sync();
+          if(s.failed||!s.size){this.status("Recording failed or was empty.");return;}
+          const blob=new Blob(s.chunks,{type:recorder.mimeType||mime});
+          this.download(blob,"webm");this.status("WebM recording ready · "+(blob.size/1024/1024).toFixed(2)+" MB.");
+        };
+        recorder.start(1000);s.startedAt=this.env.performance.now();this.last=s.startedAt;
+        this.playing=true;this.sync();this.status("Recording live preview…");this.updateLiveReadout();
+        s.timer=this.env.setTimeout(()=>this.stopLiveWebm(),LIVE_LIMIT_MS);
+      }catch(error){
+        s.stream?.getTracks().forEach(track=>track.stop());
+        if(this.liveRecording===s){this.liveRecording=null;this.status("Recording unavailable: "+error.message);this.sync();}
+      }
+    }
+    stopLiveWebm(){
+      const s=this.liveRecording;if(!s||s.stopping)return;s.stopping=true;this.env.clearTimeout(s.timer);
+      if(!s.recorder){this.liveRecording=null;this.status("Recording cancelled.");this.sync();return;}
+      this.sync();this.updateLiveReadout();
+      try{if(s.recorder.state!=="inactive")s.recorder.stop();}
+      catch{s.stream?.getTracks().forEach(track=>track.stop());this.liveRecording=null;this.sync();this.status("Recording failed.");}
     }
     async probeWebmAlpha(mime){
       // Only offer transparent video after a real local encode/decode check.
@@ -746,7 +821,7 @@
       }
     }
     async recordWebm(renderer,state,plan,token,progress,mime=this.webmMime){
-      renderer.render(state,0);
+      renderer.render(state,exportPhase(0,plan),true,0);
       const stream=renderer.canvas.captureStream(state.fps),chunks=[];
       let recorder;
       try{
@@ -761,7 +836,7 @@
         recorder.start();const start=this.env.performance.now();
         for(let i=0;i<plan.count;i++){
           if(token.cancelled||recorder.state==="inactive")break;
-          if(i)renderer.render(state,i/plan.count);
+          if(i)renderer.render(state,exportPhase(i,plan),true,i/plan.legCount);
           progress(i+1,plan.count);
           await delay(this.env,Math.max(0,start+(i+1)*1000/state.fps-this.env.performance.now()));
         }
@@ -773,5 +848,5 @@
       }
     }
   }
-  return {Workspace,shuffleProperty,moveItem,reorderLayer,gifPlan,dimensions,temporalWarmupCount};
+  return {Workspace,shuffleProperty,moveItem,reorderLayer,gifPlan,exportPhase,dimensions,temporalWarmupCount};
 });

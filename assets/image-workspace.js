@@ -6,7 +6,7 @@
 })(typeof window==="object"?window:globalThis,function(geometry){
   "use strict";
   const {freeBounds,fixedPlace}=geometry,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-  const STORAGE="heketrocera.image-workspace.layout.v1";
+  const STORAGE="heketrocera.image-workspace.layout.v1",SIGNAL_STORAGE="heketrocera.signal-workspace.layout.v1";
   function normaliseLayout(input,ids){
     const order=[],positions={};
     for(const id of [...(Array.isArray(input?.order)?input.order:[]),...ids])if(ids.includes(id)&&!order.includes(id))order.push(id);
@@ -20,14 +20,18 @@
     }
     return {order,preferred:input?.preferred===true,positions};
   }
-  function loadLayout(env,ids){
-    if(env.HeketroceraCookies?.allows("imageWorkspace")!==true)return null;
-    try{const raw=env.localStorage.getItem(STORAGE);return raw?normaliseLayout(JSON.parse(raw),ids):null;}catch{return null;}
+  function loadStoredLayout(env,ids,category,key){
+    if(env.HeketroceraCookies?.allows(category)!==true)return null;
+    try{const raw=env.localStorage.getItem(key);return raw?normaliseLayout(JSON.parse(raw),ids):null;}catch{return null;}
   }
-  function saveLayout(env,value,ids){
-    if(env.HeketroceraCookies?.allows("imageWorkspace")!==true)return false;
-    try{env.localStorage.setItem(STORAGE,JSON.stringify(normaliseLayout(value,ids)));return true;}catch{return false;}
+  function saveStoredLayout(env,value,ids,category,key){
+    if(env.HeketroceraCookies?.allows(category)!==true)return false;
+    try{env.localStorage.setItem(key,JSON.stringify(normaliseLayout(value,ids)));return true;}catch{return false;}
   }
+  const loadLayout=(env,ids)=>loadStoredLayout(env,ids,"imageWorkspace",STORAGE),
+    saveLayout=(env,value,ids)=>saveStoredLayout(env,value,ids,"imageWorkspace",STORAGE),
+    loadSignalLayout=(env,ids)=>loadStoredLayout(env,ids,"signalWorkspace",SIGNAL_STORAGE),
+    saveSignalLayout=(env,value,ids)=>saveStoredLayout(env,value,ids,"signalWorkspace",SIGNAL_STORAGE);
   class FreeLayout{
     constructor(grid,env,onChange=()=>{},onPersist=()=>{}){
       this.grid=grid;this.env=env;this.onChange=onChange;this.onPersist=onPersist;this.panels=new Map(Array.from(grid.children,p=>[p.dataset.panel,p]));
@@ -218,5 +222,5 @@
       if(kind==="move")this.place(left+dx,top+dy,width);else this.place(left,top,width+(dx||dy));
     }
   }
-  return {FreeLayout,FloatingWindow,STORAGE,normaliseLayout,loadLayout,saveLayout};
+  return {FreeLayout,FloatingWindow,STORAGE,SIGNAL_STORAGE,normaliseLayout,loadLayout,saveLayout,loadSignalLayout,saveSignalLayout};
 });

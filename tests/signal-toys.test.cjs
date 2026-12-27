@@ -1,12 +1,12 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
-const E=require('../assets/signal-toys-engine.js'),I=require('../assets/image-toys-engine.js'),P=require('../assets/kaoss-pad.js');
-const html=fs.readFileSync(require.resolve('../signal-toys/index.html'),'utf8');
+const E=require('../assets/signal-toys-engine.js'),I=require('../assets/image-toys-engine.js'),P=require('../assets/kaoss-pad.js'),W=require('../assets/image-workspace.js'),C=require('../assets/cookie-consent.js');
+const html=fs.readFileSync(require.resolve('../synaesthetic-cabinet/index.html'),'utf8');
 test('controls, route definitions, navigation and local scripts have valid targets',()=>{
   const fields=[...html.matchAll(/data-controls="([^"]+)"/g)].flatMap(m=>m[1].split(' '));
   assert.equal(new Set(fields).size,fields.length);assert.deepEqual(fields.sort(),Object.keys(E.schema).sort());
   for(const key of Object.keys(E.TARGET_LABELS))assert.ok(key==='hue'||Number.isFinite(E.schema[key].min));
   for(const m of html.matchAll(/(?:src|href)="\.\.\/assets\/([^"]+)"/g))if(!/images\//.test(m[1]))assert.ok(fs.existsSync(require('node:path').join(__dirname,'../assets',m[1])),m[1]);
-  for(const path of ['../index.html','../audio-toys/index.html','../image-toys/index.html','../privacy-policy/index.html'])assert.match(fs.readFileSync(require.resolve(path),'utf8'),/signal-toys\/">Synaesthetic Cabinet/);
+  for(const path of ['../index.html','../acoustic-cabinet/index.html','../optical-cabinet/index.html','../privacy-policy/index.html'])assert.match(fs.readFileSync(require.resolve(path),'utf8'),/synaesthetic-cabinet\/">Synaesthetic Cabinet/);
   assert.match(html,/Photosensitivity warning/);assert.match(html,/Playback starts paused and sound disabled/);
 });
 test('valid project round-trips all parameters, graph handles and routes without live or file state',()=>{
@@ -187,13 +187,16 @@ test('generated pitch remains key-constrained and note scheduling uses the exist
 // Small deterministic DOM and audio harness for the page controller. Real
 // canvas/MediaRecorder encoding still requires a browser; the harness checks
 // the integration, event wiring and lifecycle without browser dependencies.
-function harness(){
+function harness(values=new Map()){
   const datasetKey=k=>k.slice(5).replace(/-([a-z])/g,(_,c)=>c.toUpperCase());
   class Node{
     constructor(tag){this.tag=tag;this.attrs={};this.children=[];this.dataset={};this.style={};this.events={};this.classList={toggle(){},add(){},remove(){}};this.value='';this.checked=false;this.width=320;this.height=240;this.hidden=false;this.disabled=false;this.files=[];}
     setAttribute(k,v){this.attrs[k]=String(v);if(k.startsWith('data-'))this.dataset[datasetKey(k)]=String(v);if(k==='value')this.value=String(v);if(k==='checked')this.checked=true;if(k==='hidden')this.hidden=true;if(k==='width'||k==='height')this[k]=+v;}
     getAttribute(k){return this.attrs[k]??null;}
     append(...items){for(const n of items){if(typeof n==='string')continue;if(n.parent)n.remove();n.parent=this;this.children.push(n);}}
+    get previousElementSibling(){return this.parent?.children[this.parent.children.indexOf(this)-1]||null;}
+    get nextElementSibling(){return this.parent?.children[this.parent.children.indexOf(this)+1]||null;}
+    insertBefore(node,before){if(node===before)return;if(node.parent)node.remove();const i=before?this.children.indexOf(before):this.children.length;this.children.splice(i,0,node);node.parent=this;}
     replaceChildren(...items){this.children.forEach(n=>n.parent=null);this.children=[];this.append(...items);}
     remove(){if(this.parent){this.parent.children.splice(this.parent.children.indexOf(this),1);this.parent=null;}}
     matches(sel){if(sel.startsWith('.'))return (this.attrs.class||'').split(' ').includes(sel.slice(1));const m=sel.match(/^\[([^=\]]+)(?:="([^"]*)")?\]$/);return m?this.getAttribute(m[1])!==null&&(m[2]===undefined||this.getAttribute(m[1])===m[2]):this.tag===sel;}
@@ -223,15 +226,40 @@ function harness(){
   class Graph{constructor(c,mode){assert.equal(mode,'synth');this.context=c;this.analyser=analyser;this.destination={stream:{getAudioTracks:()=>[original]}};this.master={gain:{cancelScheduledValues(){},setValueAtTime(v){calls.push(['master',v]);}}};audioGraph=this;}
     settings(s){calls.push(['settings',s.volume]);} stopArp(){} release(){} playArpNote(n,s,when,duration){calls.push(['note',n.midi,when,duration]);} press(){calls.push('press');} dispose(){calls.push('disposed');}
   }
-  class FreeLayout{constructor(){this.active=false;this.preferred=false;}setArranging(){}setPreferred(v){this.preferred=v;this.active=v;}reset(){}}
+  let freeLayout;
+  class FreeLayout{
+    constructor(grid,env,onChange,onPersist){this.active=false;this.preferred=false;this.positions={};this.onChange=onChange;this.onPersist=onPersist;freeLayout=this;}
+    setArranging(){}
+    restore(saved){this.preferred=saved.preferred;this.active=saved.preferred;this.positions=saved.positions;this.onChange();}
+    setPreferred(v){this.preferred=v;this.active=v;this.onChange();this.onPersist();}
+    reset(){this.preferred=false;this.active=false;this.positions={};this.onChange();}
+  }
   class Recorder{static isTypeSupported(){return true;}constructor(stream,{mimeType}){this.stream=stream;this.mimeType=mimeType;this.state='inactive';}start(){this.state='recording';calls.push('recording');}stop(){this.state='inactive';this.ondataavailable({data:new Blob(['av'])});this.onstop();}}
   class Stream{constructor(tracks){assert.deepEqual(tracks,[video,clone]);}}
-  const env={SignalToysEngine:E,ImageToysEngine:I,AudioToysPad:{...P,PadGraph:Graph},ImageToysWorkspace:{FreeLayout},AudioContext:Audio,MediaRecorder:Recorder,performance:{now:()=>now},setInterval(fn){interval=fn;return 1;},clearInterval(){interval=null;},requestAnimationFrame(fn){frame=fn;return 1;},cancelAnimationFrame(){frame=null;},setTimeout(){return 1;},clearTimeout(){},URL:{createObjectURL(blob){downloads.push(blob);return 'blob:test';},revokeObjectURL(){}},addEventListener(){}};
+  const storage={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)},consent=C.createConsent(storage);
+  const env={localStorage:storage,HeketroceraCookies:consent,SignalToysEngine:E,ImageToysEngine:I,AudioToysPad:{...P,PadGraph:Graph},ImageToysWorkspace:{...W,FreeLayout},AudioContext:Audio,MediaRecorder:Recorder,performance:{now:()=>now},setInterval(fn){interval=fn;return 1;},clearInterval(){interval=null;},requestAnimationFrame(fn){frame=fn;return 1;},cancelAnimationFrame(){frame=null;},setTimeout(){return 1;},clearTimeout(){},URL:{createObjectURL(blob){downloads.push(blob);return 'blob:test';},revokeObjectURL(){}},addEventListener(){}};
   vm.runInNewContext(fs.readFileSync(require.resolve('../assets/signal-toys.js'),'utf8'),{window:env,document:doc,Blob,MediaStream:Stream,MediaRecorder:Recorder,console});
   const advance=ms=>{now+=ms;if(audioGraph)audioGraph.context.currentTime+=ms/1000;interval?.();const f=frame;frame=null;f?.(now);};
-  return{q,action,advance,calls,downloads,created:()=>created};
+  return{q,action,advance,calls,downloads,consent,values,freeLayout,created:()=>created};
 }
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
+test('Synaesthetic layout saves and restores only after separate consent and revoking keeps the live arrangement',()=>{
+  const h=harness(),order=()=>h.q('[data-panels]').children.map(p=>p.dataset.panel);
+  const original=order();h.action('arrange').click();const routePanel=h.q('[data-panel="routing"]');
+  routePanel.querySelector('[data-move-order="-1"]').click();
+  assert.notDeepEqual(order(),original);assert.ok(!h.values.has(W.SIGNAL_STORAGE));
+  h.action('free').click();h.freeLayout.positions.preview={x:.2,y:100,w:.5,z:2};h.freeLayout.onPersist();
+  assert.ok(!h.values.has(W.SIGNAL_STORAGE));
+  h.consent.set({signalWorkspace:true});const saved=JSON.parse(h.values.get(W.SIGNAL_STORAGE));
+  assert.deepEqual(saved.order,order());assert.equal(saved.preferred,true);assert.deepEqual(saved.positions.preview,{x:.2,y:100,w:.5,z:2});
+  const restored=harness(h.values);assert.deepEqual(restored.q('[data-panels]').children.map(p=>p.dataset.panel),saved.order);
+  assert.equal(restored.freeLayout.preferred,true);assert.equal(restored.freeLayout.positions.preview.y,100);
+  restored.consent.set({signalWorkspace:false});assert.ok(!h.values.has(W.SIGNAL_STORAGE));
+  assert.equal(restored.freeLayout.preferred,true);assert.deepEqual(restored.q('[data-panels]').children.map(p=>p.dataset.panel),saved.order);
+  restored.action('reset-layout').click();assert.ok(!h.values.has(W.SIGNAL_STORAGE));
+  restored.consent.set({signalWorkspace:true});const reset=JSON.parse(h.values.get(W.SIGNAL_STORAGE));
+  assert.deepEqual(reset.order,original);assert.equal(reset.preferred,false);assert.deepEqual(reset.positions,{});
+});
 test('page starts paused and silent, live graph edits, explicit enable, and AV capture/stop work together',async()=>{
   const h=harness();assert.equal(h.created(),0);assert.equal(h.action('play').textContent,'Play');assert.equal(h.action('record').disabled,true);
   h.action('play').click();h.advance(100);assert.equal(h.created(),0);assert.equal(h.action('play').textContent,'Pause');
@@ -336,7 +364,7 @@ test('Synaesthetic Cabinet displays the arpeggio cursor and numbered anchors whi
   assert.equal(labels[0].textContent,1);assert.equal(labels[0].getAttribute('x'),points[0].getAttribute('cx'));assert.equal(labels[0].getAttribute('y'),points[0].getAttribute('cy'));
 });
 test('all three graph editors share the Acoustic Cabinet anchor stylesheet and numbered-circle classes',()=>{
-  for(const name of ['audio-toys','image-toys','signal-toys']){
+  for(const name of ['acoustic-cabinet','optical-cabinet','synaesthetic-cabinet']){
     const page=fs.readFileSync(require.resolve('../'+name+'/index.html'),'utf8');
     assert.match(page,/href="\.\.\/assets\/toy-graph\.css"/);assert.match(page,/<svg[^>]*class="[^"]*toy-graph[^"]*"/);
   }
@@ -345,4 +373,39 @@ test('all three graph editors share the Acoustic Cabinet anchor stylesheet and n
   }
   const css=fs.readFileSync(require.resolve('../assets/toy-graph.css'),'utf8');
   assert.match(css,/fill:#23170a;stroke:#ffc15d/);assert.match(css,/fill:#654219;stroke:#fff1bd/);assert.match(css,/text-anchor:middle;dominant-baseline:central;pointer-events:none/);
+});
+
+test('record plans follow the transport duration, reverse graph and note positions, and migrate legacy projects',()=>{
+  const s=E.defaults(),v=s.values;Object.assign(v,{mode:'graph',bars:1,bpm:120,division:'8',recordMode:'pingpong',sourceA:'tunnel',tunnelTravel:1,tunnelSpeed:1});
+  let plan=E.recordPlan(v);assert.equal(plan.totalBeats,8);assert.equal(plan.limitMs,4000);
+  assert.equal(E.recordPosition(5,plan),3);assert.equal(E.recordPosition(8,plan),0);
+  for(const b of [0.25,1.25,2.75,3.5]){
+    const a=E.signals(s,b,{},plan),z=E.signals(s,8-b,{},plan);
+    for(const k of ['x','y','lfoA','lfoB'])assert.ok(Math.abs(a[k]-z[k])<1e-8,k);
+  }
+  assert.deepEqual(Array.from({length:16},(_,i)=>E.recordNoteIndex(i,v.division,plan)),[0,1,2,3,4,5,6,7,7,6,5,4,3,2,1,0]);
+  const clock=E.tunnelClock();E.advanceTunnelClock(clock,v,0,plan);
+  const forward=E.advanceTunnelClock(clock,v,1,plan);
+  E.advanceTunnelClock(clock,v,4,plan);
+  assert.deepEqual(E.advanceTunnelClock(clock,v,7,plan),forward);
+  assert.ok(Math.abs(E.advanceTunnelClock(clock,v,8,plan).a)<1e-8);
+  v.recordMode='linked';assert.equal(E.recordPlan(v).limitMs,2000);
+  v.recordMode='continuous';assert.equal(E.recordPlan(v).limitMs,120000);
+  const old=E.project(s);delete old.values.recordMode;assert.equal(E.validate(old).values.recordMode,'continuous');
+});
+test('recording timer advances, stops automatically for linked and ping-pong, and retains the measured take',async()=>{
+  const h=harness(),choose=(key,value)=>{const control=h.q('[data-field="'+key+'"]').querySelector(key==='bpm'||key==='bars'?'input':'select');control.value=String(value);control.emit('input');};
+  h.action('sound').click();await flush();
+  choose('bpm',120);choose('bars',1);choose('recordMode','linked');
+  assert.equal(h.q('[data-record-limit]').textContent,'/ 0:02');
+  assert.equal(h.action('record').disabled,false);
+  h.action('record').click();assert.equal(h.q('[data-record-meter]').dataset.recordState,'recording');
+  assert.equal(h.action('restart').disabled,true);assert.equal(h.action('play').textContent,'Pause');
+  h.advance(1000);assert.equal(h.q('[data-record-time]').textContent,'0:01.0');assert.equal(h.q('[data-record-progress]').value,1);
+  h.advance(1000);assert.equal(h.action('play').textContent,'Play');assert.equal(h.q('[data-record-meter]').dataset.recordState,'ready');assert.equal(h.q('[data-record-time]').textContent,'0:02.0');
+  choose('recordMode','pingpong');h.action('record').click();h.advance(2000);
+  assert.equal(h.action('play').textContent,'Pause');assert.equal(h.q('[data-record-time]').textContent,'0:02.0');assert.equal(h.q('[data-record-progress]').max,4);assert.match(h.q('[data-record-label]').textContent,/reverse/);
+  h.advance(2000);assert.equal(h.action('download').disabled,false);assert.equal(h.action('play').textContent,'Play');assert.equal(h.q('[data-record-time]').textContent,'0:04.0');
+  choose('recordMode','continuous');h.action('play').click();h.action('record').click();h.advance(1250);h.action('stop-record').click();assert.equal(h.q('[data-record-time]').textContent,'0:01.2');assert.equal(h.action('play').textContent,'Pause');
+  h.advance(800);assert.equal(h.q('[data-record-time]').textContent,'0:01.2');
 });

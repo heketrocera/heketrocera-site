@@ -63,8 +63,8 @@ test('decorative video loops respect tab motion preference, OS reduced motion an
 test('GitHub workflow includes full regression suite and syntax checks',()=>{
   const workflow=read('.github/workflows/site-checks.yml');assert.match(workflow,/push:/);assert.match(workflow,/pull_request:/);assert.match(workflow,/node --check/);assert.match(workflow,/node --test tests\/\*\.test\.cjs/);
 });
-test('Cabinet display names appear on every menu, page title, description, social metadata and cookie preference while established URLs remain canonical',()=>{
-  const names={'audio-toys':'Acoustic Cabinet','image-toys':'Optical Cabinet','signal-toys':'Synaesthetic Cabinet'};
+test('Cabinet display names appear on every menu, page title, description, social metadata and cookie preferences and new canonical URLs',()=>{
+  const names={'acoustic-cabinet':'Acoustic Cabinet','optical-cabinet':'Optical Cabinet','synaesthetic-cabinet':'Synaesthetic Cabinet'};
   for(const [route,name] of Object.entries(names)){
     const page=route+'/index.html',html=read(page);
     assert.ok(html.includes('<h1>'+name+'</h1>'));
@@ -72,9 +72,33 @@ test('Cabinet display names appear on every menu, page title, description, socia
     assert.match(html,new RegExp('property="og:title" content="'+name+' — '));
     assert.match(html,new RegExp('name="description" content="The '+name));
     assert.ok(html.includes('rel="canonical" href="https://heketrocera.co.uk/'+route+'/"'));
-    for(const p of normal)assert.ok(read(p).includes('>'+name+'</a>'),p);
+    for(const p of normal){
+      const menu=read(p).match(/<nav class="site-nav"[^>]*>([\s\S]*?)<\/nav>/)[1];
+      const link=[...menu.matchAll(/<a\b[^>]*href="([^"]+)"[^>]*>(.*?)<\/a>/g)].find(m=>m[2]===name);
+      assert.ok(link,p+' '+name);assert.equal(path.resolve(root,path.dirname(p),link[1]),path.join(root,route));
+    }
   }
   for(const p of all)assert.doesNotMatch(read(p),/\b(?:Audio|Image|Signal) Toys\b/,p);
   assert.match(read('assets/cookie-consent.js'),/Remember Acoustic Cabinet layout/);
   assert.match(read('assets/cookie-consent.js'),/Remember Optical Cabinet layout/);
+  assert.match(read('assets/cookie-consent.js'),/Remember Synaesthetic Cabinet layout/);
+});
+
+test('legacy cabinet URLs redirect to the renamed pages without instantiating duplicate workstations',()=>{
+  const map={'audio-toys':'acoustic-cabinet','image-toys':'optical-cabinet','signal-toys':'synaesthetic-cabinet'};
+  for(const [old,route] of Object.entries(map)){
+    const html=read(old+'/index.html');
+    assert.match(html,/data-legacy-cabinet-redirect/);assert.match(html,/name="robots" content="noindex"/);
+    assert.ok(html.includes('rel="canonical" href="https://heketrocera.co.uk/'+route+'/"'));
+    assert.ok(html.includes('http-equiv="refresh" content="0; url=../'+route+'/"'));
+    assert.ok(html.includes('href="../'+route+'/"'));
+    assert.doesNotMatch(html,/data-signal-toys|data-image-toys|data-audio-toys|cookie-consent\.js/);
+    const code=html.match(/<script>([\s\S]*?)<\/script>/)[1];
+    for(const base of ['https://heketrocera.co.uk/','http://localhost:5500/project/']){
+      const location=new URL(base+old+'/?test=1#main');let target;
+      vm.runInNewContext(code,{window:{location:{search:location.search,hash:location.hash,replace(v){target=new URL(v,location).href;}}}});
+      assert.equal(target,base+route+'/?test=1#main');
+    }
+    assert.ok(!read('sitemap.xml').includes('/'+old+'/'));
+  }
 });

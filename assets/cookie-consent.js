@@ -7,10 +7,12 @@
 })(typeof window==="object"?window:globalThis,function(){
   "use strict";
   const KEY="heketrocera.cookie-preferences.v1";
-  const VERSION=2,TTL=90*24*60*60*1000;
-  const CATEGORIES=["youtube","adobe","workspace","imageWorkspace","googleFonts"];
+  const VERSION=3,TTL=90*24*60*60*1000;
+  const CATEGORIES=["youtube","adobe","workspace","imageWorkspace","signalWorkspace","googleFonts"];
+  const LEGACY_CATEGORIES={1:["youtube","adobe","workspace"],2:["youtube","adobe","workspace","imageWorkspace","googleFonts"]};
   const WORKSPACE_KEYS=["heketrocera.audio-workspace.layout.v1","heketrocera.audio-workspace.free.v1"];
   const IMAGE_WORKSPACE_KEY="heketrocera.image-workspace.layout.v1";
+  const SIGNAL_WORKSPACE_KEY="heketrocera.signal-workspace.layout.v1";
   const all=value=>Object.fromEntries(CATEGORIES.map(key=>[key,value===true]));
   function createConsent(storage,now=Date.now){
     const subscribers=new Set();
@@ -18,6 +20,7 @@
     const clearDisallowed=value=>{
       if(!value?.workspace)WORKSPACE_KEYS.forEach(remove);
       if(!value?.imageWorkspace)remove(IMAGE_WORKSPACE_KEY);
+      if(!value?.signalWorkspace)remove(SIGNAL_WORKSPACE_KEY);
     };
     function read(){
       let raw;
@@ -30,8 +33,9 @@
         }
         // Preserve existing decisions and their original expiry. New uses
         // require their own opt-in, rather than inheriting older acceptance.
-        if(value.version===1&&["youtube","adobe","workspace"].every(key=>typeof value[key]==="boolean")){
-          const migrated={version:VERSION,expiresAt:value.expiresAt,...all(false),youtube:value.youtube,adobe:value.adobe,workspace:value.workspace};
+        const legacy=LEGACY_CATEGORIES[value.version];
+        if(legacy&&legacy.every(key=>typeof value[key]==="boolean")){
+          const migrated={version:VERSION,expiresAt:value.expiresAt,...all(false),...Object.fromEntries(legacy.map(key=>[key,value[key]]))};
           try{storage?.setItem(KEY,JSON.stringify(migrated));}catch{}
           clearDisallowed(migrated);return migrated;
         }
@@ -139,6 +143,7 @@
           <label><input type="checkbox" data-cookie-category-choice="adobe"> Adobe CV and zine embeds</label>
           <label><input type="checkbox" data-cookie-category-choice="workspace"> Remember Acoustic Cabinet layout</label>
           <label><input type="checkbox" data-cookie-category-choice="imageWorkspace"> Remember Optical Cabinet layout</label>
+          <label><input type="checkbox" data-cookie-category-choice="signalWorkspace"> Remember Synaesthetic Cabinet layout</label>
           <label><input type="checkbox" data-cookie-category-choice="googleFonts"> Google Fonts typeface requests</label>
           <button type="button" data-cookie-save>Save preferences</button>
         </div>
@@ -193,5 +198,5 @@
     applyMedia(document,consent,env);scheduleExpiry();
     return Object.assign(consent,{openPreferences:trigger=>open(trigger,true)});
   }
-  return {KEY,TTL,VERSION,CATEGORIES,WORKSPACE_KEYS,IMAGE_WORKSPACE_KEY,all,createConsent,applyMedia,mount};
+  return {KEY,TTL,VERSION,CATEGORIES,WORKSPACE_KEYS,IMAGE_WORKSPACE_KEY,SIGNAL_WORKSPACE_KEY,all,createConsent,applyMedia,mount};
 });

@@ -7,13 +7,13 @@
   const q=s=>root.querySelector(s),qa=s=>Array.from(root.querySelectorAll(s)),doc=document,env=window;
   const action=name=>q('[data-action="'+name+'"]'),status=message=>q("[data-status]").textContent=message,projectStatus=message=>q("[data-project-status]").textContent=message;
   const parameterWords=Object.fromEntries(E.parameterDefs.flatMap(([key,label])=>["A","B"].map(id=>[E.parameterKey(id,key),key==="tunnelTravel"?label+" (− reverse)":["tileWidth","sourceMotion","tunnelRoundness"].includes(key)?label+" (%)":key==="tunnelSpeed"?label+" (×)":label])));
-  const words={...parameterWords,angleB:"Rotation (°)",distortionB:"Distortion (%)",bpm:"Tempo (BPM)",bars:"Graph loop (bars)",division:"Note division",arp:"Enable arpeggiator",steps:"Steps",octaves:"Octave range",direction:"Direction",pattern:"Pattern",gate:"Gate (%)",mode:"Control mode",motion:"Path motion",x:"X",y:"Y",shapeA:"Envelope A",shapeB:"Envelope B",rateA:"A · cycles / beat",rateB:"B · cycles / beat",blend:"Blend · A → B (%)",smooth:"Analysis smoothing (%)",wave:"Waveform",key:"Musical key",octave:"Base octave",pitch:"Base pitch (%)",volume:"Level (%)",filter:"Filter type",cutoff:"Cutoff (log scale)",resonance:"Resonance",fmWave:"Modulator waveform",fmRatio:"FM ratio",fmIndex:"FM index",fmTrimDb:"FM gain (dB)",fmHigh:"FM high-pass (Hz)",fmLow:"FM low-pass (Hz)",attack:"Attack (s)",decay:"Decay (s)",sustain:"Sustain (%)",release:"Release (s)",pitchAmount:"Pitch envelope (st)",pitchDecay:"Pitch decay (s)",effect:"Effect",wet:"Wet (%)",feedback:"Feedback (%)",sourceA:"Source A",sourceB:"Source B",layerB:"Enable channel B",blendA:"Blend mode",opacityA:"Opacity (%)",blendB:"Blend mode",opacity:"Opacity (%)",frequency:"Spatial frequency / zoom",frequencyB:"Spatial frequency",angle:"Rotation (°)",distortion:"Distortion (%)",power:"Fractal power",iterations:"Iterations",juliaReal:"Julia real (c)",juliaImag:"Julia imaginary (c)",mandelX:"Centre X",mandelY:"Centre Y",depth:"Recursion depth",low:"Shadow colour",high:"Highlight colour",lowB:"Shadow colour",highB:"Highlight colour",rgb:"RGB separation (%)",pixel:"Pixel size (px)",text:"Enter text",textAmount:"Motion amount (%)",textMode:"Text animation",resolution:"Resolution"};
+  const words={...parameterWords,recordMode:"Recording mode",angleB:"Rotation (°)",distortionB:"Distortion (%)",bpm:"Tempo (BPM)",bars:"Graph loop (bars)",division:"Note division",arp:"Enable arpeggiator",steps:"Steps",octaves:"Octave range",direction:"Direction",pattern:"Pattern",gate:"Gate (%)",mode:"Control mode",motion:"Path motion",x:"X",y:"Y",shapeA:"Envelope A",shapeB:"Envelope B",rateA:"A · cycles / beat",rateB:"B · cycles / beat",blend:"Blend · A → B (%)",smooth:"Analysis smoothing (%)",wave:"Waveform",key:"Musical key",octave:"Base octave",pitch:"Base pitch (%)",volume:"Level (%)",filter:"Filter type",cutoff:"Cutoff (log scale)",resonance:"Resonance",fmWave:"Modulator waveform",fmRatio:"FM ratio",fmIndex:"FM index",fmTrimDb:"FM gain (dB)",fmHigh:"FM high-pass (Hz)",fmLow:"FM low-pass (Hz)",attack:"Attack (s)",decay:"Decay (s)",sustain:"Sustain (%)",release:"Release (s)",pitchAmount:"Pitch envelope (st)",pitchDecay:"Pitch decay (s)",effect:"Effect",wet:"Wet (%)",feedback:"Feedback (%)",sourceA:"Source A",sourceB:"Source B",layerB:"Enable channel B",blendA:"Blend mode",opacityA:"Opacity (%)",blendB:"Blend mode",opacity:"Opacity (%)",frequency:"Spatial frequency / zoom",frequencyB:"Spatial frequency",angle:"Rotation (°)",distortion:"Distortion (%)",power:"Fractal power",iterations:"Iterations",juliaReal:"Julia real (c)",juliaImag:"Julia imaginary (c)",mandelX:"Centre X",mandelY:"Centre Y",depth:"Recursion depth",low:"Shadow colour",high:"Highlight colour",lowB:"Shadow colour",highB:"Highlight colour",rgb:"RGB separation (%)",pixel:"Pixel size (px)",text:"Enter text",textAmount:"Motion amount (%)",textMode:"Text animation",resolution:"Resolution"};
   const labels={fm:"Frequency modulation","pink-noise":"Pink noise",saw:"Sawtooth",sawtooth:"Sawtooth",flat:"Flat",updown:"Up / down",step:"Stepped",trace:"Continuous trace",lowpass:"Low-pass",highpass:"High-pass",julia:"Julia set",mandelbrot:"Mandelbrot",sierpinski:"Sierpiński triangle",carpet:"Sierpiński carpet",hexagonal:"Hexagonal lattice",truchet:"Truchet tiles",tunnel:"Circular tunnel","polygon-tunnel":"Polygonal tunnel","spiral-tunnel":"Spiral tunnel","checker-tunnel":"Checker tunnel",interference:"Wave interference",radial:"Radial waves",stripes:"Sine stripes",grid:"Geometric grid",checker:"Checkerboard",noise:"Noise",solid:"Solid colour",text:"Typography",image:"Imported image"};
   const percentages=new Set(["blend","smooth","pitch","volume","sustain","wet","feedback","opacity","opacityA"]);
   const create=(tag,attrs={},value)=>{const e=doc.createElement(tag);Object.entries(attrs).forEach(([k,v])=>e.setAttribute(k,v));if(value!==undefined)e.textContent=value;return e;};
   const title=value=>labels[value]||value.charAt(0).toUpperCase()+value.slice(1);
-  function optionLabel(key,value){if(key==="key")return P.manualKey(value).name;if(key==="resolution")return value.replace("x"," × ");if(key==="division")return "1 / "+value;if(key==="blendB")return I.BLEND_MODES.find(([k])=>k===value)?.[1]||value;if(key==="wave"&&value==="noise")return "White noise";return title(value);}
-  let state=E.defaults(),selected=-1,gesture=null,playing=false,beats=0,anchor=0,anchorBeats=0,raf=0,lastFrame=-Infinity,graph=null,context=null,starting=false,generation=0,timer=null,lastScheduled=-1,lastArp=null,lastNote=null,features={},renderError=false,upload=null,uploadEpoch=0,projectEpoch=0,opening=false,recording=null,take=null,arranging=false;
+  function optionLabel(key,value){if(key==="recordMode")return {continuous:"Continuous · manual",linked:"Linked · one loop",pingpong:"Ping-pong · forward / reverse"}[value];if(key==="key")return P.manualKey(value).name;if(key==="resolution")return value.replace("x"," × ");if(key==="division")return "1 / "+value;if(key==="blendB")return I.BLEND_MODES.find(([k])=>k===value)?.[1]||value;if(key==="wave"&&value==="noise")return "White noise";return title(value);}
+  let state=E.defaults(),selected=-1,gesture=null,playing=false,beats=0,anchor=0,anchorBeats=0,raf=0,lastFrame=-Infinity,graph=null,context=null,starting=false,generation=0,timer=null,lastScheduled=-1,lastArp=null,lastNote=null,features={},renderError=false,upload=null,uploadEpoch=0,projectEpoch=0,opening=false,recording=null,take=null,takeDuration=0,takeLimit=120000,arranging=false;
   const canvas=q("[data-preview]"),renderer=new I.Renderer(canvas,()=>doc.createElement("canvas")),pad=q("[data-pad]"),scope=q("[data-scope]"),scopeCtx=scope.getContext("2d");
   let waveSamples=null,bins=null,tunnelTransport=E.tunnelClock();
   const scheduledSteps=new Map();
@@ -31,6 +31,7 @@
       label.htmlFor=id;if(d.boolean)label.append(input,name);else label.append(name,input);
       row.append(label);controlMap.set(key,{input,output,label});
       input.addEventListener("input",()=>{
+        if(recording&&(["resolution","recordMode"].includes(key)||(recording.plan.totalBeats!==null&&["bpm","bars","division"].includes(key)))){updateControls();return;}
         if(key==="bpm")reanchor();
         const next=d.boolean?input.checked:d.options||d.text||d.color?input.value:Number(input.value);
         state.values[key]=E.field(key,next);
@@ -38,7 +39,7 @@
         if(key==="mode"){selected=-1;drawPath();}
         if(["arp","steps","division","direction","pattern","octaves","bpm"].includes(key))resetScheduling();
         if(key==="resolution"&&recording)stopRecording("Resolution changed.");
-        updateControls();invalidate();
+        updateControls();updateTransport();invalidate();
       });
     }
   }
@@ -151,10 +152,11 @@
   function reanchor(value=currentBeats()){beats=value;anchorBeats=value;anchor=clock();}
   function resetScheduling(){scheduledSteps.clear();lastScheduled=-1;if(graph){graph.stopArp();graph.release({...state.values,release:.025},true);}lastArp=null;lastNote=null;}
   function settings(v){return {...v,envAShape:"flat",envBShape:"flat",envMix:0,envARate:1,envBRate:1,volume:E.clamp(v.volume,0,.4),fmHigh:Math.min(v.fmHigh,v.fmLow)};}
-  function routedAt(b){return E.routed(state,E.signals(state,b,features));}
+  function routedAt(b){return E.routed(state,E.signals(state,b,features,recording?.plan));}
   function tick(){
     if(!playing||!graph||context?.state!=="running")return;
-    const b=currentBeats(),v=routedAt(b),s=settings(v),now=context.currentTime;
+    const b=currentBeats(),plan=recording?.plan;if(plan?.totalBeats!=null&&b>=plan.totalBeats){finishTimedRecording();return;}
+    const v=routedAt(b),s=settings(v),now=context.currentTime;
     try{
       graph.settings(s,v.pitch,v.cutoff);
       if(lastArp!==v.arp){graph.stopArp();graph.release({...s,release:.025},true);lastScheduled=-1;lastArp=v.arp;}
@@ -162,20 +164,20 @@
         // Schedule upcoming steps, with bounded lookahead. If a tab stalls,
         // skip missed steps rather than replaying a burst of old notes.
         const timing=E.timing(v,b),sub=4/Number(v.division);
-        const future=b+.10*v.bpm/60,end=E.timing(v,future).index;
+        const future=b+.10*v.bpm/60,end=Math.min(E.timing(v,future).index,plan?.totalBeats!=null?Math.ceil(plan.totalBeats/sub)-1:Infinity);
         // A tenth of a second of audio-clock lookahead allows raster
         // rendering to run without shifting the arpeggiator's beat grid.
         // Do not queue missed steps when a slow frame overruns that window.
         for(let idx=Math.max(timing.index,lastScheduled+1);idx<=end;idx++){
           const startBeat=idx*sub,when=now+Math.max(.005,(startBeat-b)*60/v.bpm);
-          const nv=routedAt(Math.max(startBeat,b)),note=E.noteFor(nv,idx);
+          const nv=routedAt(Math.max(startBeat,b)),note=E.noteFor(nv,E.recordNoteIndex(idx,nv.division,plan));
           const duration=(startBeat+sub*nv.gate/100-Math.max(startBeat,b))*60/v.bpm;
           if(duration>=.015){graph.playArpNote(note,settings(nv),when,duration);scheduledSteps.set(idx,{values:nv,note,when,end:when+duration});}lastScheduled=idx;
         }
         // This describes the note belonging to the current visual step,
         // not the one scheduled slightly ahead of it.
         for(const index of scheduledSteps.keys())if(index<timing.index)scheduledSteps.delete(index);
-        const note=E.noteFor(v,timing.index);lastNote=scheduledSteps.get(timing.index)?.note||null;features.note=E.clamp((note.midi-36)/60);
+        const note=E.noteFor(v,E.recordNoteIndex(timing.index,v.division,plan));lastNote=scheduledSteps.get(timing.index)?.note||null;features.note=E.clamp((note.midi-36)/60);
       }else{const note=E.noteFor(v,0);graph.press(note,s);lastNote=note;features.note=E.clamp((note.midi-36)/60);}
     }catch(error){pause("Audio error: "+error.message);disableSound();}
   }
@@ -196,7 +198,7 @@
     finally{if(token===generation){starting=false;updateTransport();}}
   }
   async function disableSound(){
-    ++generation;starting=false;const position=currentBeats();stopRecording("Sound disabled.");
+    ++generation;starting=false;if(recording?.plan.totalBeats!=null)pause("Sound disabled.");const position=currentBeats();stopRecording("Sound disabled.");
     if(timer!==null){env.clearInterval(timer);timer=null;}
     const c=context,g=graph;context=null;graph=null;scheduledSteps.clear();reanchor(position);lastNote=null;lastArp=null;lastScheduled=-1;
     try{g?.dispose();}catch{}clearAudioFeatures();updateTransport();invalidate();status(playing?"Playing · sound off":"Paused · sound off");
@@ -230,48 +232,65 @@
     const line=q("[data-scanline]");line.hidden=!q("[data-scan-toggle]").checked;line.style.top=(t.phase*100)+"%";
   }
   function render(advance=false){
-    const b=currentBeats(),v=state.values,t=E.timing(v,b);
+    const b=currentBeats(),v=state.values,plan=recording?.plan,t=E.recordTiming(v,b,plan);
     if(graph&&playing){const a=E.audioFeatures(graph.analyser,context.sampleRate,waveSamples,bins);Object.assign(features,E.smoothFeatures(features,a,v.smooth));}
-    const p=E.signals(state,b,features),effective=E.routed(state,p),travel=E.advanceTunnelClock(tunnelTransport,effective,b),image=E.visualState(effective,!!upload,t.phase,travel);
+    const p=E.signals(state,b,features,plan),effective=E.routed(state,p),travel=E.advanceTunnelClock(tunnelTransport,effective,b,plan),image=E.visualState(effective,!!upload,t.phase,travel);
     const [w,h]=v.resolution.split("x").map(Number);renderer.resize(w,h);
     const frame=renderer.render(image,t.phase,advance);
     // When paused, refresh only if settings change; while running, sample one
     // completed frame and feed its features into the next modulation tick.
     Object.assign(features,E.smoothFeatures(features,E.sampleImage(frame,t.phase),v.smooth));
-    updateReadouts(b,p,t,effective);drawScope();
+    updateReadouts(E.recordPosition(b,plan),p,t,effective);drawScope();updateRecordingReadout();
   }
   function safeRender(advance){try{render(advance);renderError=false;}catch(error){if(!renderError){renderError=true;pause("Rendering stopped: "+error.message);}}}
-  function animation(now){raf=0;if(!playing)return;if(now-lastFrame>=1000/24){lastFrame=now;safeRender(true);}if(playing)raf=env.requestAnimationFrame(animation);}
+  function animation(now){raf=0;if(!playing)return;if(recording?.plan.totalBeats!=null&&currentBeats()>=recording.plan.totalBeats){finishTimedRecording();return;}if(now-lastFrame>=1000/24){lastFrame=now;safeRender(true);}if(playing)raf=env.requestAnimationFrame(animation);}
   function invalidate(){if(!playing)safeRender(false);}
   function play(){if(playing||opening)return;reanchor();playing=true;lastFrame=-Infinity;resetScheduling();updateTransport();status(graph?"Playing · sound enabled":"Playing · sound off");tick();raf=env.requestAnimationFrame(animation);}
-  function pause(message){if(playing){reanchor();playing=false;}if(raf)env.cancelAnimationFrame(raf);raf=0;stopRecording();resetScheduling();if(graph){const p=graph.master.gain;p.cancelScheduledValues(context.currentTime);p.setValueAtTime(0,context.currentTime);}clearAudioFeatures();const p=E.signals(state,beats,features);updateReadouts(beats,p,E.timing(state.values,beats),E.routed(state,p));updateTransport();status(message||"Paused · "+(graph?"sound enabled":"sound off"));}
-  function restart(){reanchor(0);tunnelTransport=E.tunnelClock();renderer.reset();features={};resetScheduling();invalidate();}
+  function pause(message){const plan=recording?.plan;if(playing){reanchor(E.recordPosition(currentBeats(),plan));playing=false;}if(plan?.mode==="pingpong")tunnelTransport.beat=beats;if(raf)env.cancelAnimationFrame(raf);raf=0;stopRecording();resetScheduling();if(graph){const p=graph.master.gain;p.cancelScheduledValues(context.currentTime);p.setValueAtTime(0,context.currentTime);}clearAudioFeatures();const p=E.signals(state,beats,features);updateReadouts(beats,p,E.timing(state.values,beats),E.routed(state,p));updateTransport();status(message||"Paused · "+(graph?"sound enabled":"sound off"));}
+  function restart(){if(recording?.plan.totalBeats!=null)return;reanchor(0);tunnelTransport=E.tunnelClock();renderer.reset();features={};resetScheduling();invalidate();}
+  const timeLabel=(ms,tenths=false)=>{
+    const units=Math.floor(Math.max(0,ms)/(tenths?100:1000)),seconds=tenths?Math.floor(units/10):units;
+    return Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0")+(tenths?"."+units%10:"");
+  };
+  const elapsedRecording=s=>s.elapsed??Math.max(0,env.performance.now()-s.startedAt);
+  function updateRecordingReadout(){
+    const s=recording,elapsed=s?elapsedRecording(s):take?takeDuration:0,limit=s?s.limitMs:take?takeLimit:E.recordPlan(state.values).limitMs;
+    q("[data-record-meter]").dataset.recordState=s?(s.stopping?"stopping":"recording"):take?"ready":"idle";
+    q("[data-record-label]").textContent=s?(s.stopping?"Finishing…":s.plan.mode==="pingpong"?(currentBeats()<s.plan.loopBeats?"Recording · forward":"Recording · reverse"):"Recording"):take?"Last recording":"Ready to record";
+    q("[data-record-time]").textContent=timeLabel(elapsed,true);q("[data-record-limit]").textContent="/ "+timeLabel(limit,limit%1000!==0);
+    const progress=q("[data-record-progress]");progress.max=limit/1000;progress.value=Math.min(elapsed,limit)/1000;
+  }
   function updateTransport(){
     action("play").textContent=playing?"Pause":"Play";action("play").setAttribute("aria-pressed",playing);action("play").disabled=opening;
     action("sound").textContent=starting?"Enabling…":graph?"Disable sound":"Enable sound";action("sound").disabled=starting||opening;action("sound").setAttribute("aria-pressed",!!graph);
-    action("record").disabled=!(playing&&graph&&!recording&&env.MediaRecorder&&canvas.captureStream&&webmMime());
-    action("record").title=webmMime()&&canvas.captureStream?"Play with sound enabled to record":"WebM recording is unavailable in this browser";
+    const timed=state.values.recordMode!=="continuous",locked=!!recording&&recording.plan.totalBeats!==null;
+    action("record").disabled=!(graph&&(playing||timed)&&!recording&&env.MediaRecorder&&canvas.captureStream&&webmMime());
+    action("record").title=webmMime()&&canvas.captureStream?(timed?"Enable sound to record from the loop origin":"Play with sound enabled to record"):"WebM recording is unavailable in this browser";
     action("stop-record").disabled=!recording||recording.stopping;action("download").disabled=!take;
-    controlMap.get("resolution").input.disabled=!!recording;
+    for(const key of ["resolution","recordMode"])controlMap.get(key).input.disabled=!!recording;
+    for(const key of ["bpm","bars","division"])controlMap.get(key).input.disabled=locked;action("restart").disabled=locked;
+    updateRecordingReadout();
   }
   function webmMime(){if(!env.MediaRecorder?.isTypeSupported)return "";return ["video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm"].find(m=>env.MediaRecorder.isTypeSupported(m))||"";}
   function download(blob,name){const url=env.URL.createObjectURL(blob),a=create("a",{href:url,download:name});doc.body.append(a);a.click();a.remove();env.setTimeout(()=>env.URL.revokeObjectURL(url),1500);}
   function timestamp(){return new Date().toISOString().replace(/[:.]/g,"-");}
   function startRecording(){
-    if(!graph||!playing||recording)return;const mimeType=webmMime();if(!mimeType){status("This browser cannot record WebM with audio.");return;}
+    const plan=E.recordPlan(state.values);if(!graph||(!playing&&plan.totalBeats===null)||recording)return;const mimeType=webmMime();if(!mimeType){status("This browser cannot record WebM with audio.");return;}
     let tracks=[];
     try{
       const stream=canvas.captureStream(24);tracks=stream.getVideoTracks();
       const audio=graph.destination.stream.getAudioTracks()[0];if(!audio||!tracks.length)throw Error("Audio or video track unavailable.");
       tracks.push(audio.clone());const media=new MediaStream(tracks),recorder=new MediaRecorder(media,{mimeType,videoBitsPerSecond:2500000,audioBitsPerSecond:128000});
-      const session={recorder,tracks,chunks:[],size:0,stopping:false,timer:null,failed:false};recording=session;
-      recorder.ondataavailable=e=>{if(e.data.size){session.chunks.push(e.data);session.size+=e.data.size;}if(session.size>64*1024*1024)stopRecording("Recording size limit reached.");};
-      recorder.onerror=()=>{session.failed=true;stopRecording("Recording failed.");};
-      recorder.onstop=()=>{env.clearTimeout(session.timer);tracks.forEach(t=>t.stop());if(!session.failed&&session.size){take=new Blob(session.chunks,{type:recorder.mimeType||mimeType});status("Recording ready · "+(take.size/1024/1024).toFixed(1)+" MB");}else status("Recording failed or was empty.");if(recording===session)recording=null;updateTransport();};
-      recorder.start(1000);session.timer=env.setTimeout(()=>stopRecording("Two-minute recording limit reached."),120000);status("Recording audio and image…");updateTransport();
+      if(plan.totalBeats!==null){if(playing)pause();restart();}
+      const session={recorder,tracks,chunks:[],size:0,stopping:false,timer:null,failed:false,startedAt:env.performance.now(),limitMs:plan.limitMs,plan};recording=session;
+      recorder.ondataavailable=e=>{if(e.data.size){session.chunks.push(e.data);session.size+=e.data.size;}if(session.size>64*1024*1024&&!session.stopping){if(plan.totalBeats!==null)pause("Recording size limit reached.");else stopRecording("Recording size limit reached.");}};
+      recorder.onerror=()=>{session.failed=true;if(plan.totalBeats!==null)pause("Recording failed.");else stopRecording("Recording failed.");};
+      recorder.onstop=()=>{env.clearTimeout(session.timer);tracks.forEach(t=>t.stop());if(!session.failed&&session.size){take=new Blob(session.chunks,{type:recorder.mimeType||mimeType});takeDuration=elapsedRecording(session);takeLimit=session.limitMs;status("Recording ready · "+(take.size/1024/1024).toFixed(1)+" MB");}else status("Recording failed or was empty.");if(recording===session)recording=null;updateTransport();};
+      recorder.start(1000);session.startedAt=env.performance.now();if(plan.totalBeats!==null)play();session.timer=env.setTimeout(()=>plan.totalBeats===null?stopRecording("Two-minute recording limit reached."):finishTimedRecording(),session.limitMs);status("Recording audio and image…");updateTransport();
     }catch(error){tracks.forEach(t=>t.stop());recording=null;status("Recording unavailable: "+error.message);updateTransport();}
   }
-  function stopRecording(message){const s=recording;if(!s||s.stopping)return;s.stopping=true;env.clearTimeout(s.timer);try{if(s.recorder.state!=="inactive")s.recorder.stop();}catch{ s.tracks.forEach(t=>t.stop());recording=null;}if(message)status(message);updateTransport();}
+  function finishTimedRecording(){const s=recording;if(!s||s.stopping||s.plan.totalBeats===null)return;reanchor(s.plan.totalBeats);safeRender(true);pause(s.plan.mode==="pingpong"?"Forward / reverse loop captured.":"Linked loop captured.");}
+  function stopRecording(message){const s=recording;if(!s||s.stopping)return;s.elapsed=elapsedRecording(s);s.stopping=true;env.clearTimeout(s.timer);try{if(s.recorder.state!=="inactive")s.recorder.stop();}catch{ s.tracks.forEach(t=>t.stop());recording=null;}if(message)status(message);updateTransport();}
   async function openProject(file){
     if(!file)return;const token=++projectEpoch;if(file.size>1024*1024){opening=false;updateTransport();projectStatus("Project is too large.");return;}
     try{
@@ -297,19 +316,38 @@
   makeControls();drawRoutes();updateControls();drawPath();
   const grid=q("[data-panels]"),initialOrder=Array.from(grid.children);
   function reflectLayout(){if(!layout)return;const free=layout.active;action("free").setAttribute("aria-pressed",layout.preferred);action("arrange").setAttribute("aria-pressed",arranging);grid.dataset.arranging=String(arranging);for(const panel of grid.children){panel.querySelector(".it-panel-tools").hidden=!arranging;panel.querySelector("[data-free-move]").hidden=!free;panel.querySelector("[data-free-resize]").hidden=!free;for(const b of panel.querySelectorAll("[data-move-order]"))b.hidden=free;}}
-  let layout=new env.ImageToysWorkspace.FreeLayout(grid,env,()=>reflectLayout());
-  for(const button of qa("[data-move-order]"))button.addEventListener("click",()=>{if(!arranging||layout.active)return;const panel=button.closest("[data-panel]");if(+button.dataset.moveOrder<0&&panel.previousElementSibling)grid.insertBefore(panel,panel.previousElementSibling);else if(+button.dataset.moveOrder>0&&panel.nextElementSibling)grid.insertBefore(panel.nextElementSibling,panel);});
+  const panelIds=initialOrder.map(p=>p.dataset.panel);
+  function saveLayout(){
+    return env.ImageToysWorkspace.saveSignalLayout(env,{order:Array.from(grid.children,p=>p.dataset.panel),preferred:layout.preferred,positions:layout.positions},panelIds);
+  }
+  let layout=new env.ImageToysWorkspace.FreeLayout(grid,env,()=>reflectLayout(),saveLayout);
+  const savedLayout=env.ImageToysWorkspace.loadSignalLayout(env,panelIds);
+  if(savedLayout){
+    const panels=new Map(initialOrder.map(p=>[p.dataset.panel,p]));
+    for(const id of savedLayout.order)grid.append(panels.get(id));
+    layout.restore(savedLayout);
+  }
+  env.HeketroceraCookies?.subscribe((choice,previous)=>{
+    if(choice?.signalWorkspace&&!previous?.signalWorkspace)saveLayout();
+  });
+  for(const button of qa("[data-move-order]"))button.addEventListener("click",()=>{
+    if(!arranging||layout.active)return;const panel=button.closest("[data-panel]");
+    if(+button.dataset.moveOrder<0&&panel.previousElementSibling)grid.insertBefore(panel,panel.previousElementSibling);
+    else if(+button.dataset.moveOrder>0&&panel.nextElementSibling)grid.insertBefore(panel,panel.nextElementSibling);
+    else return;
+    saveLayout();
+  });
   const handlers={
     play:()=>playing?pause():play(),restart,sound:()=>graph?disableSound():enableSound(),
     png:()=>canvas.toBlob(b=>b?download(b,"signal-toys-"+timestamp()+".png"):status("PNG export failed."),"image/png"),
-    record:startRecording,"stop-record":()=>stopRecording(),"download":()=>take&&download(take,"signal-toys-"+timestamp()+".webm"),
+    record:startRecording,"stop-record":()=>recording?.plan.totalBeats!=null?pause("Recording stopped."):stopRecording(),"download":()=>take&&download(take,"signal-toys-"+timestamp()+".webm"),
     save:()=>{download(new Blob([JSON.stringify(E.project(state),null,2)],{type:"application/json"}),"signal-toys-"+timestamp()+".json");projectStatus("Project settings saved · media files are separate.");},
     open:()=>q("[data-project-file]").click(),
     "add-route":()=>{if(state.routes.length<16){state.routes.push(E.route("lfo",E.activeTargets(state.values).has("distortion")?"distortion":"rgb",0,1,.5));drawRoutes();invalidate();}},
     "reset-routes":()=>{state.routes=E.defaults().routes;drawRoutes();invalidate();},
     "add-point":()=>{if(state.points.length<32){state.points.push({x:state.values.x,y:state.values.y});selected=state.points.length-1;drawPath();invalidate();}},
     "delete-point":deletePoint,"clear-points":()=>{state.points=[];selected=-1;drawPath();invalidate();},"reset-points":()=>{state.points=E.defaults().points;selected=-1;drawPath();invalidate();},
-    free:()=>{arranging=true;layout.setArranging(true);layout.setPreferred(!layout.preferred);reflectLayout();},"arrange":()=>{arranging=!arranging;layout.setArranging(arranging);reflectLayout();},"reset-layout":()=>{layout.reset();arranging=false;layout.setArranging(false);initialOrder.forEach(p=>grid.append(p));reflectLayout();}
+    free:()=>{arranging=true;layout.setArranging(true);layout.setPreferred(!layout.preferred);reflectLayout();},"arrange":()=>{arranging=!arranging;layout.setArranging(arranging);reflectLayout();},"reset-layout":()=>{layout.reset();arranging=false;layout.setArranging(false);initialOrder.forEach(p=>grid.append(p));reflectLayout();saveLayout();}
   };
   for(const [name,handler] of Object.entries(handlers))action(name).addEventListener("click",handler);
   q("[data-project-file]").addEventListener("change",event=>{const f=event.target.files[0];event.target.value="";openProject(f);});

@@ -1,6 +1,6 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {FreeLayout,FloatingWindow,STORAGE,loadLayout,saveLayout,normaliseLayout}=require('../assets/image-workspace.js');
+const {FreeLayout,FloatingWindow,STORAGE,SIGNAL_STORAGE,loadLayout,saveLayout,loadSignalLayout,saveSignalLayout,normaliseLayout}=require('../assets/image-workspace.js');
 
 function harness(){
   const listeners={},events={};
@@ -85,4 +85,15 @@ test('Image Toys layout storage is fail-closed, validates saved geometry, and re
   assert.deepEqual(saved.order,['xy','preview','sources']);assert.equal(saved.preferred,true);
   assert.deepEqual(saved.positions.preview,{x:.5,y:0,w:.5,z:1,pixelWidth:800,pixelLeft:20});assert.ok(!saved.positions.bogus);
   allow=false;assert.equal(loadLayout(env,ids),null);assert.equal(saveLayout(env,layout,ids),false);assert.deepEqual(calls,['write','read']);
+});
+
+test('Synaesthetic storage uses its own consent category and key and sanitises restored layouts',()=>{
+  const values=new Map(),calls=[],ids=['preview','sound','routing'],layout={order:['routing','preview','bogus'],preferred:true,positions:{routing:{x:0,y:210,w:.6,z:2},bogus:{x:0,y:0,w:1,z:1}}};
+  let allow=false;const env={HeketroceraCookies:{allows:k=>k==='signalWorkspace'&&allow},localStorage:{getItem(k){calls.push(['read',k]);return values.get(k)??null;},setItem(k,v){calls.push(['write',k]);values.set(k,v);}}};
+  assert.equal(loadSignalLayout(env,ids),null);assert.equal(saveSignalLayout(env,layout,ids),false);assert.deepEqual(calls,[]);
+  allow=true;assert.equal(saveSignalLayout(env,layout,ids),true);assert.equal(saveLayout(env,layout,ids),false);
+  assert.ok(values.has(SIGNAL_STORAGE)&&!values.has(STORAGE));
+  assert.deepEqual(loadSignalLayout(env,ids),{order:['routing','preview','sound'],preferred:true,positions:{routing:{x:0,y:210,w:.6,z:2}}});
+  allow=false;assert.equal(loadSignalLayout(env,ids),null);assert.equal(saveSignalLayout(env,layout,ids),false);
+  assert.deepEqual(calls,[['write',SIGNAL_STORAGE],['read',SIGNAL_STORAGE]]);
 });

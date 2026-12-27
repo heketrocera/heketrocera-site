@@ -11,8 +11,8 @@ Open this folder in VS Code and launch Live Server from the root `index.html`. Y
 - `/` is the portfolio homepage.
 - `/heketroceran-songs/` and `/musical-tele-visions/` give the former homepage sections their own pages.
 - `/kafkatron/` is the intro. Its eleven scenes are direct subfolders and follow the existing adventure branches. Exhibition material belongs at `/kafkatron/about/`.
-- `/leahs-cv/`, `/audio-toys/`, `/zines/` and `/ccsources/` keep their current paths.
-- `/image-toys/` is the new visual synthesis and animation workstation.
+- `/leahs-cv/`, `/zines/` and `/ccsources/` keep their current paths. Acoustic Cabinet uses `/acoustic-cabinet/`.
+- `/optical-cabinet/` is the new visual synthesis and animation workstation.
 
 ## Acoustic Cabinet · Stridulator
 
@@ -58,7 +58,7 @@ Run the audio tests with `node --test tests/kaoss-pad.test.cjs tests/audio-*.tes
 ## Optical Cabinet
 
 The first visual workstation runs locally in the browser, without a build
-step or an uploaded input. Open `/image-toys/` from the homepage or Acoustic Cabinet.
+step or an uploaded input. Open `/optical-cabinet/` from the homepage or Acoustic Cabinet.
 The workspace warns about flashing, flicker and high-contrast patterns, and
 starts paused; exported animations can also contain flashing imagery.
 
@@ -179,8 +179,13 @@ starts paused; exported animations can also contain flashing imagery.
   GIF uses binary transparency with an adjustable alpha threshold; APNG
   and PNG frames retain the full alpha channel. Animated WebP uses
   native browser still-WebP encoding and a local animated container.
-  WebM uses browser MediaRecorder in real time; transparent WebM requires
-  a successful local encode/decode alpha test. No MP4 encoder is included.
+  Linked mode exports one pass; Ping-pong doubles the duration and frame
+  budget by following the loop phase forwards and backwards. Continuous
+  mode records the live preview to WebM only, with generator and effect
+  controls editable, until Stop recording, pause, a hidden tab or the
+  two-minute / 64 MiB safety limit. WebM uses browser MediaRecorder in
+  real time; transparent WebM requires a successful local encode/decode
+  alpha test. No MP4 encoder is included.
   Time Displacement primes its history from the preceding loop for
   animation exports. Recursive feedback may leave a visible seam.
   Preview and real-time WebM frame rates depend on device performance.
@@ -241,7 +246,7 @@ redirects or server configuration are installed by this change.
 A shared floating phosphermoth notice appears until a visitor makes a
 choice. Essential consent storage lasts up to 90 days. YouTube embeds,
 Adobe InDesign embeds, saving the Acoustic Cabinet arrangement, saving the Optical
-Cabinet arrangement, and Google Fonts requests are separate optional choices
+Cabinet arrangement, saving the Synaesthetic Cabinet arrangement, and Google Fonts requests are separate optional choices
 and remain off until accepted. Older choices preserve their original expiry;
 new categories default to off. Revoking a layout preference removes that
 layout’s storage. Revoking Google Fonts restores the local typeface. Declining does not block
@@ -264,7 +269,7 @@ additional purposes or providers are introduced.
 
 ## Synaesthetic Cabinet
 
-Open `/signal-toys/` to combine the original Acoustic and Optical Cabinet engines in
+Open `/synaesthetic-cabinet/` to combine the original Acoustic and Optical Cabinet engines in
 one audiovisual instrument. The workspace starts paused and silent with a
 photosensitivity warning; Play starts animation and Enable sound separately
 activates the local synthesiser. No capture permissions or external assets
@@ -311,15 +316,22 @@ are required.
   analysis uses the previous completed frame and a moving scanline; the
   guide is outside the captured canvas. Measurements are smoothed and
   routed values are bounded; no pixel streams feed speakers directly.
-- Use Play and Enable sound together to record a live audiovisual WebM
-  where the browser supports canvas capture and WebM MediaRecorder.
-  Recordings are limited to 120 seconds (or 64 MiB) and can be downloaded
-  after Stop recording. PNG captures the current canvas. Recording stops
-  on pause, audio disable, hidden tab or project reopening.
+- Enable sound to record an audiovisual WebM where the browser supports
+  canvas capture and WebM MediaRecorder. Continuous mode records while
+  playing until manually stopped; Linked mode starts at the origin and
+  captures one tempo/bar loop; Ping-pong records a forward and reverse
+  pass. The graph, envelopes, arpeggio and procedural motion follow the
+  reflected transport, but sound is synthesised live rather than sample
+  reversed. The elapsed-time indicator and progress bar retain the last
+  take duration. Recordings are limited to 120 seconds (or 64 MiB) and
+  can be downloaded after stopping. PNG captures the current canvas.
+  Recording stops on pause, audio disable, hidden tab or project reopening.
 - Save/Open JSON stores the generator parameters, modulation routes and
   editable graph, not uploaded images, generated media or playback state.
   Opening a project stops audio and motion; reselect any imported image.
-  Layouts are session-only, with the existing arrange/free-drag geometry.
+  Layouts use the existing arrange/free-drag geometry and stay in the session
+  unless the optional Synaesthetic Cabinet layout preference is allowed.
+  Withdrawing consent removes only the saved arrangement.
 
 Run the combined regression suite with `node --test tests/*.test.cjs`.
 
@@ -350,7 +362,10 @@ Node regression suite on pushes and pull requests. No package installation
 or build is needed.
 
 
-The three creative workstations are presented as the Acoustic Cabinet,
-Optical Cabinet and Synaesthetic Cabinet. Existing public route paths
-(`/audio-toys/`, `/image-toys/`, `/signal-toys/`), internal module names,
-storage keys and versioned JSON formats are retained for compatibility.
+The three creative workstations use the canonical routes
+`/acoustic-cabinet/`, `/optical-cabinet/` and `/synaesthetic-cabinet/`.
+The former /audio-toys/, /image-toys/ and /signal-toys/ paths are static
+redirect pages, with a no-JavaScript fallback link and meta refresh. The
+navigation, canonical/social metadata and sitemap use the new paths.
+Internal module names, existing storage keys and versioned JSON formats
+are retained for compatibility.

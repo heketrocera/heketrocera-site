@@ -1,7 +1,7 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path');
-const {KEY,TTL,VERSION,CATEGORIES,WORKSPACE_KEYS,IMAGE_WORKSPACE_KEY,all,createConsent,applyMedia}=require('../assets/cookie-consent.js');
+const {KEY,TTL,VERSION,CATEGORIES,WORKSPACE_KEYS,IMAGE_WORKSPACE_KEY,SIGNAL_WORKSPACE_KEY,all,createConsent,applyMedia}=require('../assets/cookie-consent.js');
 
 function storageHarness(){
   const values=new Map(),read=[],written=[],removed=[];
@@ -19,7 +19,7 @@ test('no decision is fail-closed: only essential choice is inspected or saved',(
   assert.deepEqual(h.read,[KEY]);assert.deepEqual(h.written,[]);
   consent.set(all(false));
   assert.deepEqual(h.written,[KEY]);
-  assert.deepEqual(h.removed,[...WORKSPACE_KEYS,IMAGE_WORKSPACE_KEY]);
+  assert.deepEqual(h.removed,[...WORKSPACE_KEYS,IMAGE_WORKSPACE_KEY,SIGNAL_WORKSPACE_KEY]);
   const next=createConsent(h.storage,()=>2000);
   assert.equal(next.get().expiresAt,1000+TTL);
   assert.equal(next.allows('youtube'),false);
@@ -36,7 +36,7 @@ test('separate permissions persist; revoking workspace removes its two saved lay
   assert.equal(restored.allows('youtube'),true);assert.equal(restored.allows('adobe'),false);
   assert.ok(WORKSPACE_KEYS.every(key=>!h.values.has(key)));
 });
-test('version-one choices migrate with their expiry intact and both new purposes denied',()=>{
+test('version-one choices migrate with their expiry intact and all newer purposes denied',()=>{
   const h=storageHarness(),expiresAt=1000+TTL;
   h.values.set(KEY,JSON.stringify({version:1,expiresAt,youtube:true,adobe:false,workspace:true}));
   for(const key of WORKSPACE_KEYS)h.values.set(key,'audio');
@@ -44,9 +44,29 @@ test('version-one choices migrate with their expiry intact and both new purposes
   const c=createConsent(h.storage,()=>2000);
   assert.equal(c.get().version,VERSION);assert.equal(c.get().expiresAt,expiresAt);
   assert.equal(c.allows('youtube'),true);assert.equal(c.allows('workspace'),true);
-  assert.equal(c.allows('imageWorkspace'),false);assert.equal(c.allows('googleFonts'),false);
+  assert.equal(c.allows('imageWorkspace'),false);assert.equal(c.allows('signalWorkspace'),false);assert.equal(c.allows('googleFonts'),false);
   assert.ok(WORKSPACE_KEYS.every(key=>h.values.has(key)));assert.ok(!h.values.has(IMAGE_WORKSPACE_KEY));
   assert.equal(JSON.parse(h.values.get(KEY)).version,VERSION);
+});
+test('version-two decisions keep their existing permissions and expiry; Synaesthetic saving requires a new opt-in',()=>{
+  const h=storageHarness(),expiresAt=1500+TTL;
+  h.values.set(KEY,JSON.stringify({version:2,expiresAt,youtube:true,adobe:false,workspace:true,imageWorkspace:true,googleFonts:true}));
+  h.values.set(IMAGE_WORKSPACE_KEY,'image');h.values.set(SIGNAL_WORKSPACE_KEY,'orphan');
+  const c=createConsent(h.storage,()=>2000);
+  assert.equal(c.get().version,VERSION);assert.equal(c.get().expiresAt,expiresAt);
+  assert.equal(c.allows('workspace'),true);assert.equal(c.allows('imageWorkspace'),true);assert.equal(c.allows('googleFonts'),true);
+  assert.equal(c.allows('signalWorkspace'),false);assert.ok(!h.values.has(SIGNAL_WORKSPACE_KEY));assert.equal(h.values.get(IMAGE_WORKSPACE_KEY),'image');
+});
+test('Synaesthetic layout permission is separate, and withdrawal or expiry removes only disallowed layouts',()=>{
+  const h=storageHarness();let now=2000;
+  const c=createConsent(h.storage,()=>now);
+  c.set({workspace:true,imageWorkspace:true,signalWorkspace:true});
+  for(const k of [...WORKSPACE_KEYS,IMAGE_WORKSPACE_KEY,SIGNAL_WORKSPACE_KEY])h.values.set(k,'saved');
+  const other=createConsent(h.storage,()=>now);other.set({workspace:true,imageWorkspace:true,signalWorkspace:false});
+  c.refresh(true);assert.equal(c.allows('signalWorkspace'),false);assert.ok(!h.values.has(SIGNAL_WORKSPACE_KEY));
+  for(const k of [...WORKSPACE_KEYS,IMAGE_WORKSPACE_KEY])assert.ok(h.values.has(k));
+  c.set({signalWorkspace:true});h.values.set(SIGNAL_WORKSPACE_KEY,'saved');now+=TTL+1;c.refresh();
+  assert.equal(c.allows('signalWorkspace'),false);assert.ok(!h.values.has(SIGNAL_WORKSPACE_KEY));
 });
 test('new font and layout preferences are independent and revocation removes only the relevant saved layout',()=>{
   const h=storageHarness(),c=createConsent(h.storage,()=>1000);
@@ -119,6 +139,7 @@ test('every public page loads the consent controller and offers privacy/preferen
   const pages=walk(root);assert.ok(pages.length>=27);
   for(const page of pages){
     const html=fs.readFileSync(page,'utf8');
+    if(html.includes('data-legacy-cabinet-redirect'))continue;
     assert.ok(/<script src="[^"]*assets\/cookie-consent\.js" defer><\/script>/.test(html),page);
     assert.ok(/href="[^"]*privacy-policy\/">Privacy policy<\/a>/.test(html),page);
     assert.ok(html.includes('data-cookie-settings hidden>Cookie preferences'),page);
@@ -130,7 +151,8 @@ test('every public page loads the consent controller and offers privacy/preferen
     assert.doesNotMatch(html.match(/<header\b[\s\S]*?<\/header>/i)?.[0]||'',/>CV<\/a>/);
     for(const tag of html.matchAll(/<(?:script|iframe)\b[^>]*>/gi))
       assert.ok(!/\ssrc\s*=\s*["'](?:https?:)?\/\//i.test(tag[0]),page+' eager external resource');
-    if(page.includes('audio-toys'))assert.ok(html.indexOf('cookie-consent.js')<html.indexOf('audio-workspace.js'));
+    if(page.includes('acoustic-cabinet'))assert.ok(html.indexOf('cookie-consent.js')<html.indexOf('audio-workspace.js'));
+    if(page.includes('synaesthetic-cabinet'))assert.ok(html.indexOf('cookie-consent.js')<html.indexOf('signal-toys.js'));
     if(page.includes('musical-tele-visions')){
       assert.ok(!/<script[^>]*src="[^"]*television\.js"/.test(html));
       assert.ok(html.includes('data-cookie-script="../assets/television.js" data-cookie-category="youtube"'));

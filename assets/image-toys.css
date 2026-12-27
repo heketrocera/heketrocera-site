@@ -169,3 +169,6 @@ body.image-toys-page { max-width: 100rem; }
   .it-target-options { max-height:45dvh; }
   .it-target-dialog-head { flex-wrap:wrap; gap:.4rem; }
 }
+
+/* Live Optical Cabinet capture uses the same warm accent as the transport. */
+[data-live-record-time] { color:#ffd2bf; font-variant-numeric:tabular-nums; font-size:.85rem; }

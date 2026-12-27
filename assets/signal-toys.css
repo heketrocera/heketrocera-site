@@ -42,3 +42,16 @@
 .st-mod { grid-column:1/-1; }
 .st-mod .it-panel-body { grid-template-columns:repeat(2,minmax(0,1fr)); }
 @container(max-width:650px) { .st-mod .it-panel-body { grid-template-columns:1fr; } }
+
+
+/* Recording duration remains readable in both docked and free layouts. */
+.st-record-options { display:grid; grid-template-columns:minmax(0,1fr); }
+.st-record-meter { display:grid; gap:.35rem; padding:.55rem .65rem; background:#090705; border:1px solid #6b583c; border-radius:.25rem; }
+.st-record-readout { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:.35rem .65rem; font-variant-numeric:tabular-nums; color:var(--it-muted); font-size:.85rem; }
+.st-record-label { display:inline-flex; align-items:center; gap:.4rem; }
+.st-record-dot { display:inline-block; width:.52rem; height:.52rem; border-radius:50%; background:#766c59; flex:none; }
+.st-record-meter[data-record-state="recording"] .st-record-dot { background:#ee5a55; box-shadow:0 0 .35rem #ee5a5577; }
+.st-record-meter[data-record-state="recording"] .st-record-label { color:#ffd2bf; }
+.st-record-meter [data-record-time] { color:var(--it-gold,#ffdc84); font-weight:600; }
+.st-record-limit { opacity:.8; }
+.st-record-meter progress { width:100%; height:.45rem; accent-color:#e16e62; }

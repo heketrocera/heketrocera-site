@@ -1,6 +1,6 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),zlib=require('node:zlib');
 const E=require('../assets/image-toys-engine.js'),X=require('../assets/image-toys-export.js');
-const html=fs.readFileSync(require.resolve('../image-toys/index.html'),'utf8');
+const html=fs.readFileSync(require.resolve('../optical-cabinet/index.html'),'utf8');
 const pixels=(...values)=>Uint8ClampedArray.from(values);
 const ab=async blob=>Buffer.from(await blob.arrayBuffer());
 function pngChunks(bytes){
@@ -116,6 +116,39 @@ test('workspace exports the new offline loops through the real render/encode pip
   assert.deepEqual(results.map(r=>r.ext),['apng','zip','webp']);
   assert.deepEqual(results.map(r=>r.blob.type),['image/apng','application/zip','image/webp']);
   assert.deepEqual(locks,[true,false,true,false,true,false]);assert.equal(ws.exporting,null);assert.ok(status.every(m=>!m.startsWith('Export failed')));
+  ws.state.recordMode='pingpong';await ws.export('apng');
+  const ping=Buffer.from(await results.at(-1).blob.arrayBuffer()),control=ping.indexOf('acTL');
+  assert.equal(ping.readUInt32BE(control+4),4);
+  ws.state.recordMode='linked';results.pop();
   ws.canvas.toBlob=fn=>fn(new Blob(['not JPEG'],{type:'image/png'}));ws.state.output.background='black';await ws.export('jpeg');
   assert.equal(results.length,3);assert.match(status.at(-1),/encoding unavailable/);
+});
+
+test('Optical loop plans double ping-pong duration and frame budget, with mirrored phase and monotonic history',()=>{
+  const UI=require('../assets/image-toys.js'),s=E.defaults();s.resolution='320x240';s.duration=1;s.fps=8;
+  let p=UI.gifPlan(s);assert.equal(p.count,8);
+  s.recordMode='pingpong';p=UI.gifPlan(s);assert.equal(p.count,16);assert.equal(p.legCount,8);
+  assert.deepEqual(Array.from({length:16},(_,i)=>UI.exportPhase(i,p)),[0,.125,.25,.375,.5,.625,.75,.875,0,.875,.75,.625,.5,.375,.25,.125]);
+  assert.equal(UI.exportPhase(-1,p),.125);
+  s.resolution='640x480';s.duration=4;s.fps=12;s.recordMode='linked';assert.equal(UI.gifPlan(s).allowed,true);
+  s.recordMode='pingpong';assert.equal(UI.gifPlan(s).allowed,false);
+  const data=X.projectData(s,{});assert.equal(X.readProject(data,pageRules()).state.recordMode,'pingpong');delete data.state.recordMode;assert.equal(X.readProject(data,pageRules()).state.recordMode,'linked');
+});
+
+test('Optical manual WebM records the live canvas, stops and downloads, and releases capture tracks',async()=>{
+  const UI=require('../assets/image-toys.js'),state=E.defaults();state.recordMode='continuous';
+  const results=[],statuses=[],stops=[],readout={},calls=[];let now=0,timeout;
+  class Recorder{
+    constructor(stream,options){this.stream=stream;this.mimeType=options.mimeType;this.state='inactive';}
+    start(){this.state='recording';calls.push('start');}
+    stop(){this.state='inactive';this.ondataavailable({data:new Blob(['live frames'])});this.onstop();}
+  }
+  const ws=Object.assign(Object.create(UI.Workspace.prototype),{state,canvas:{captureStream(fps){assert.equal(fps,state.fps);return {getTracks:()=>[{stop:()=>stops.push('track')}]};}},playing:false,
+    webmMime:'video/webm',env:{MediaRecorder:Recorder,performance:{now:()=>now},setTimeout:fn=>{timeout=fn;return 1;},clearTimeout:()=>{}},
+    q:()=>readout,sync(){},render(){calls.push('render');},status:m=>statuses.push(m),download:(blob,ext)=>results.push({blob,ext})});
+  await ws.export('gif');assert.match(statuses.at(-1),/Choose Linked or Ping-pong/);
+  await ws.export('webm');assert.equal(ws.playing,true);assert.deepEqual(calls,['render','start']);assert.ok(ws.liveRecording);
+  now=1250;ws.updateLiveReadout();assert.match(readout.textContent,/0:01/);
+  ws.stopLiveWebm();assert.equal(ws.liveRecording,null);assert.deepEqual(stops,['track']);assert.equal(results[0].ext,'webm');
+  await ws.startLiveWebm();timeout();assert.equal(ws.liveRecording,null);assert.equal(results.length,2);
 });

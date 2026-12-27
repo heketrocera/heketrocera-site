@@ -6,7 +6,7 @@ const UI=require('../assets/image-toys.js');
 const pixels=(w,h)=>new Uint8ClampedArray(w*h*4);
 
 test('all page controls map to a defined state, and the independent typography windows are present',()=>{
-  const html=fs.readFileSync(require.resolve('../image-toys/index.html'),'utf8'),s=E.defaults();
+  const html=fs.readFileSync(require.resolve('../optical-cabinet/index.html'),'utf8'),s=E.defaults();
   for(const match of html.matchAll(/<(?:input|select|textarea)\b[^>]*data-key="([^"]+)"/g))assert.notEqual(E.get(s,match[1]),undefined,match[1]);
   for(const id of ['preview','sources','typography','animator','effects','modulation','xy'])assert.match(html,new RegExp('data-panel="'+id+'"'));
   for(const action of ['word','font','colour','route-text','add-layer','layer-up','layer-down','remove-layer','png','gif','webm','arrange','free-drag','xy-latch','xy-release','xy-path-play'])assert.match(html,new RegExp('data-action="'+action+'"'));
@@ -85,7 +85,7 @@ test('procedural generators are deterministic, animated and periodic for a compl
 });
 
 test('all four sources can select geometrical patterns; their controls modify the rendered image',()=>{
-  const html=fs.readFileSync(require.resolve('../image-toys/index.html'),'utf8'),s=E.defaults(),w=96,h=64;
+  const html=fs.readFileSync(require.resolve('../optical-cabinet/index.html'),'utf8'),s=E.defaults(),w=96,h=64;
   const sources=['sierpinski','carpet','mandelbrot','julia','hexagonal','truchet'],samples=[];
   for(const id of E.CHANNEL_IDS){
     const select=html.match(new RegExp('<select data-key="'+id+'\\.source">([\\s\\S]*?)</select>'))[1];
@@ -108,7 +108,7 @@ test('all four sources can select geometrical patterns; their controls modify th
 });
 
 test('source-specific parameters are rendered on all four channels with the engine defaults and steps',()=>{
-  const html=fs.readFileSync(require.resolve('../image-toys/index.html'),'utf8'),s=E.defaults();
+  const html=fs.readFileSync(require.resolve('../optical-cabinet/index.html'),'utf8'),s=E.defaults();
   for(const id of E.CHANNEL_IDS){
     for(const [key,label,min,max,unit,step,value] of E.SOURCE_PARAMETER_DEFS){
       const input=html.match(new RegExp('<input type="range" data-key="'+id+'\\.'+key+'"[^>]*>'))[0];
@@ -139,7 +139,7 @@ test('every source-specific parameter visibly changes its own geometry, preserve
 
 
 test('perspective tunnels are available on all channels and travel reverses without a loop seam',()=>{
-  const s=E.defaults(),w=72,h=48,html=fs.readFileSync(require.resolve('../image-toys/index.html'),'utf8'),images=[];
+  const s=E.defaults(),w=72,h=48,html=fs.readFileSync(require.resolve('../optical-cabinet/index.html'),'utf8'),images=[];
   const draw=(source,settings={},phase=.1875)=>E.procedural(pixels(w,h),w,h,{...s.a,source,angle:0,frequency:5,distortion:12,cycles:1,...settings},phase);
   for(const id of E.CHANNEL_IDS){
     const select=html.match(new RegExp('<select data-key="'+id+'\\.source">([\\s\\S]*?)</select>'))[1];
@@ -188,7 +188,7 @@ test('fractal parameters are independent XY and waveform targets, with integer r
 });
 
 test('the photosensitivity warning precedes the preview, and playback starts paused',()=>{
-  const html=fs.readFileSync(require.resolve('../image-toys/index.html'),'utf8');
+  const html=fs.readFileSync(require.resolve('../optical-cabinet/index.html'),'utf8');
   const js=fs.readFileSync(require.resolve('../assets/image-toys.js'),'utf8');
   assert.match(html,/id="flash-warning"[\s\S]*?Photosensitivity warning[\s\S]*?flashing[\s\S]*?data-preview/);
   assert.match(html,/data-action="play" aria-pressed="false"[^>]*>Play<\/button>/);
@@ -298,7 +298,7 @@ test('bitcrusher quantises individual channels and independently reduces spatial
 });
 
 test('the eight rack panels match the engine order, and effect controls are available modulation targets',()=>{
-  const s=E.defaults(),html=fs.readFileSync(require.resolve('../image-toys/index.html'),'utf8');
+  const s=E.defaults(),html=fs.readFileSync(require.resolve('../optical-cabinet/index.html'),'utf8');
   assert.deepEqual(Array.from(html.matchAll(/data-effect="([^"]+)"/g),m=>m[1]),s.order);
   assert.equal(s.effects.bitcrusher.enabled,false);
   for(const [key,target] of [['effects.rgb.feather',[0,5]],['effects.bitcrusher.bits',[1,8]],['effects.bitcrusher.block',[1,32]],['effects.colour.frequency',[.25,16]],['effects.colour.saturation',[0,100]],['effects.colour.angle',[0,360]],['effects.time.delay',[0,1000]],['effects.time.decay',[0,100]],['effects.ascii.cell',[6,32]]]){
@@ -599,7 +599,7 @@ test('transparent effects cannot create opaque pixels from an empty source, and 
 test('new text modes use the original glyphs or clips, repeat at the loop boundary and have a zero-amount bypass',()=>{
   const s=E.defaults().text;s.word='ABCD';s.scope='character';s.offset=21;
   const modes=['stretch','shear','flip','bend','pendulum','slice','dissolve','scan','outline','glyphshuffle','radial','spiral','tunnel'];
-  const html=fs.readFileSync(require.resolve('../image-toys/index.html'),'utf8');
+  const html=fs.readFileSync(require.resolve('../optical-cabinet/index.html'),'utf8');
   function paint(mode,phase,amount){
     const c=fakeCanvas(180,100),calls=[];
     for(const name of ['save','restore','setTransform','clearRect','fillRect','translate','rotate','scale','transform','beginPath','rect','clip','fillText','strokeText'])
@@ -677,7 +677,7 @@ test('blend modes and alpha correctly handle opaque, translucent and transparent
 });
 
 test('layer cards expose source, blend, opacity and controls for every possible channel',()=>{
-  const html=fs.readFileSync(require.resolve('../image-toys/index.html'),'utf8');
+  const html=fs.readFileSync(require.resolve('../optical-cabinet/index.html'),'utf8');
   for(const id of E.CHANNEL_IDS){
     assert.match(html,new RegExp('data-layer="'+id+'"'));
     for(const key of ['source','blendMode','opacity','visible','transparent'])assert.match(html,new RegExp('data-key="'+id+'\\.'+key+'"'));
@@ -829,7 +829,7 @@ test('shared pop-out picker opens at current channel, browses categories, picks 
   ws.openTargetPicker('mod.target',buttons[0]);assert.equal(dialog.open,true);assert.equal(ws.targetPickerKey,'mod.target');assert.equal(ws.targetPickerGroup,'time');
   dialog.close();assert.equal(state.xy.targetY,'a.distortion');
   ws.exporting={};ws.syncTargetButtons();assert.ok(buttons.every(btn=>btn.disabled));ws.openTargetPicker('mod.target',buttons[0]);assert.equal(dialog.open,false);
-  const html=fs.readFileSync(require.resolve('../image-toys/index.html'),'utf8');assert.equal((html.match(/data-action="target-open"/g)||[]).length,3);assert.match(html,/<dialog[^>]*data-target-dialog/);assert.doesNotMatch(html,/data-targets/);
+  const html=fs.readFileSync(require.resolve('../optical-cabinet/index.html'),'utf8');assert.equal((html.match(/data-action="target-open"/g)||[]).length,3);assert.match(html,/<dialog[^>]*data-target-dialog/);assert.doesNotMatch(html,/data-targets/);
 });
 
 test('routing typography into a new channel leaves its compositing and other channels unchanged',()=>{
@@ -866,7 +866,7 @@ test('background picker keeps No fill while shuffling and a new colour restores 
   input('text.background','color','#224466');
   assert.equal(state.text.noFill,false);assert.equal(check.checked,false);assert.equal(root.dataset.textNoFill,'false');
   assert.equal(swatch.style.backgroundColor,'#224466');assert.equal(readout.textContent,'#224466');
-  const html=fs.readFileSync(require.resolve('../image-toys/index.html'),'utf8');
+  const html=fs.readFileSync(require.resolve('../optical-cabinet/index.html'),'utf8');
   assert.match(html,/<details class="it-background-picker">[\s\S]*?data-key="text.background"[\s\S]*?data-key="text.noFill"[\s\S]*?<\/details>/);
 });
 
