@@ -155,12 +155,24 @@ test('perspective tunnels are available on all channels and travel reverses with
     const centre=(h/2*w+w/2)*4;assert.deepEqual([...a.slice(centre,centre+4)],[16,13,20,255],source+' vanishing point');
     assert.ok(new Set(a.filter((_,i)=>i%4===0)).size>20,source+' varied shading');
     images.push(a);
-    s.a.source=source;for(const key of ['tunnelDepth','tunnelTravel','tunnelTwist','tunnelAperture','tunnelX','tunnelY','tunnelRibs'])assert.ok(E.activeTargets(s)['a.'+key],key);
+    s.a.source=source;for(const key of ['tunnelDepth','tunnelTravel','tunnelAperture','tunnelX','tunnelY','tunnelRibs'])assert.ok(E.activeTargets(s)['a.'+key],key);
     assert.equal(!!E.activeTargets(s)['a.tunnelSides'],source==='polygon-tunnel');
+    assert.equal(!!E.activeTargets(s)['a.tunnelRoundness'],source==='polygon-tunnel');
+    assert.equal(!!E.activeTargets(s)['a.tunnelTwist'],source!=='tunnel');
   }
   for(let i=0;i<images.length;i++)for(let j=i+1;j<images.length;j++)assert.notDeepEqual(images[i],images[j]);
   s.a.source='polygon-tunnel';s.mod.target='a.tunnelSides';s.xy.targetX='a.tunnelY';s.a.source='radial';E.repairTargets(s);
   assert.equal(s.mod.target,'a.opacity');assert.equal(s.xy.targetX,'a.opacity');
+});
+test('circular ribs are concentric and polygon roundness reaches the same circular geometry',()=>{
+  const w=100,h=100,{a}=E.defaults(),draw=(source,settings={})=>E.procedural(pixels(w,h),w,h,{...a,source,angle:0,frequency:5,distortion:15,tunnelSides:4,tunnelRibs:8,tunnelTwist:.8,cycles:1,...settings},.1875);
+  const circular=draw('tunnel'),square=draw('polygon-tunnel'),rounded=draw('polygon-tunnel',{tunnelRoundness:50}),circle=draw('polygon-tunnel',{tunnelRoundness:100});
+  assert.notDeepEqual(square,rounded);assert.notDeepEqual(rounded,circle);assert.deepEqual(circle,circular);
+  assert.deepEqual(circular,draw('tunnel',{tunnelTwist:-2,tunnelSides:12}));
+  const at=(x,y)=>[...circular.slice((y*w+x)*4,(y*w+x)*4+4)];
+  assert.deepEqual(at(70,50),at(50,70));assert.deepEqual(at(65,60),at(60,65));
+  assert.notDeepEqual(circular,draw('tunnel',{tunnelRibs:3}));assert.notDeepEqual(square,draw('polygon-tunnel',{tunnelSides:6}));
+  assert.notDeepEqual(draw('spiral-tunnel'),circular);assert.notDeepEqual(draw('spiral-tunnel'),square);
 });
 test('fractal parameters are independent XY and waveform targets, with integer rounding and safe route repair',()=>{
   const s=E.defaults();s.a.source='julia';const before={...s.a};

@@ -6,7 +6,7 @@
   const root=document.querySelector("[data-signal-toys]");if(!root)return;
   const q=s=>root.querySelector(s),qa=s=>Array.from(root.querySelectorAll(s)),doc=document,env=window;
   const action=name=>q('[data-action="'+name+'"]'),status=message=>q("[data-status]").textContent=message,projectStatus=message=>q("[data-project-status]").textContent=message;
-  const parameterWords=Object.fromEntries(E.parameterDefs.flatMap(([key,label])=>["A","B"].map(id=>[E.parameterKey(id,key),key==="tunnelTravel"?label+" (− reverse)":key==="tileWidth"?label+" (%)":label])));
+  const parameterWords=Object.fromEntries(E.parameterDefs.flatMap(([key,label])=>["A","B"].map(id=>[E.parameterKey(id,key),key==="tunnelTravel"?label+" (− reverse)":["tileWidth","sourceMotion","tunnelRoundness"].includes(key)?label+" (%)":key==="tunnelSpeed"?label+" (×)":label])));
   const words={...parameterWords,angleB:"Rotation (°)",distortionB:"Distortion (%)",bpm:"Tempo (BPM)",bars:"Graph loop (bars)",division:"Note division",arp:"Enable arpeggiator",steps:"Steps",octaves:"Octave range",direction:"Direction",pattern:"Pattern",gate:"Gate (%)",mode:"Control mode",motion:"Path motion",x:"X",y:"Y",shapeA:"Envelope A",shapeB:"Envelope B",rateA:"A · cycles / beat",rateB:"B · cycles / beat",blend:"Blend · A → B (%)",smooth:"Analysis smoothing (%)",wave:"Waveform",key:"Musical key",octave:"Base octave",pitch:"Base pitch (%)",volume:"Level (%)",filter:"Filter type",cutoff:"Cutoff (log scale)",resonance:"Resonance",fmWave:"Modulator waveform",fmRatio:"FM ratio",fmIndex:"FM index",fmTrimDb:"FM gain (dB)",fmHigh:"FM high-pass (Hz)",fmLow:"FM low-pass (Hz)",attack:"Attack (s)",decay:"Decay (s)",sustain:"Sustain (%)",release:"Release (s)",pitchAmount:"Pitch envelope (st)",pitchDecay:"Pitch decay (s)",effect:"Effect",wet:"Wet (%)",feedback:"Feedback (%)",sourceA:"Source A",sourceB:"Source B",layerB:"Enable channel B",blendA:"Blend mode",opacityA:"Opacity (%)",blendB:"Blend mode",opacity:"Opacity (%)",frequency:"Spatial frequency / zoom",frequencyB:"Spatial frequency",angle:"Rotation (°)",distortion:"Distortion (%)",power:"Fractal power",iterations:"Iterations",juliaReal:"Julia real (c)",juliaImag:"Julia imaginary (c)",mandelX:"Centre X",mandelY:"Centre Y",depth:"Recursion depth",low:"Shadow colour",high:"Highlight colour",lowB:"Shadow colour",highB:"Highlight colour",rgb:"RGB separation (%)",pixel:"Pixel size (px)",text:"Enter text",textAmount:"Motion amount (%)",textMode:"Text animation",resolution:"Resolution"};
   const labels={fm:"Frequency modulation","pink-noise":"Pink noise",saw:"Sawtooth",sawtooth:"Sawtooth",flat:"Flat",updown:"Up / down",step:"Stepped",trace:"Continuous trace",lowpass:"Low-pass",highpass:"High-pass",julia:"Julia set",mandelbrot:"Mandelbrot",sierpinski:"Sierpiński triangle",carpet:"Sierpiński carpet",hexagonal:"Hexagonal lattice",truchet:"Truchet tiles",tunnel:"Circular tunnel","polygon-tunnel":"Polygonal tunnel","spiral-tunnel":"Spiral tunnel","checker-tunnel":"Checker tunnel",interference:"Wave interference",radial:"Radial waves",stripes:"Sine stripes",grid:"Geometric grid",checker:"Checkerboard",noise:"Noise",solid:"Solid colour",text:"Typography",image:"Imported image"};
   const percentages=new Set(["blend","smooth","pitch","volume","sustain","wet","feedback","opacity","opacityA"]);
@@ -15,7 +15,7 @@
   function optionLabel(key,value){if(key==="key")return P.manualKey(value).name;if(key==="resolution")return value.replace("x"," × ");if(key==="division")return "1 / "+value;if(key==="blendB")return I.BLEND_MODES.find(([k])=>k===value)?.[1]||value;if(key==="wave"&&value==="noise")return "White noise";return title(value);}
   let state=E.defaults(),selected=-1,gesture=null,playing=false,beats=0,anchor=0,anchorBeats=0,raf=0,lastFrame=-Infinity,graph=null,context=null,starting=false,generation=0,timer=null,lastScheduled=-1,lastArp=null,lastNote=null,features={},renderError=false,upload=null,uploadEpoch=0,projectEpoch=0,opening=false,recording=null,take=null,arranging=false;
   const canvas=q("[data-preview]"),renderer=new I.Renderer(canvas,()=>doc.createElement("canvas")),pad=q("[data-pad]"),scope=q("[data-scope]"),scopeCtx=scope.getContext("2d");
-  let waveSamples=null,bins=null;
+  let waveSamples=null,bins=null,tunnelTransport=E.tunnelClock();
   const scheduledSteps=new Map();
   const controlMap=new Map();
   let routingSignature="";
@@ -232,7 +232,7 @@
   function render(advance=false){
     const b=currentBeats(),v=state.values,t=E.timing(v,b);
     if(graph&&playing){const a=E.audioFeatures(graph.analyser,context.sampleRate,waveSamples,bins);Object.assign(features,E.smoothFeatures(features,a,v.smooth));}
-    const p=E.signals(state,b,features),effective=E.routed(state,p),image=E.visualState(effective,!!upload,t.phase);
+    const p=E.signals(state,b,features),effective=E.routed(state,p),travel=E.advanceTunnelClock(tunnelTransport,effective,b),image=E.visualState(effective,!!upload,t.phase,travel);
     const [w,h]=v.resolution.split("x").map(Number);renderer.resize(w,h);
     const frame=renderer.render(image,t.phase,advance);
     // When paused, refresh only if settings change; while running, sample one
@@ -245,7 +245,7 @@
   function invalidate(){if(!playing)safeRender(false);}
   function play(){if(playing||opening)return;reanchor();playing=true;lastFrame=-Infinity;resetScheduling();updateTransport();status(graph?"Playing · sound enabled":"Playing · sound off");tick();raf=env.requestAnimationFrame(animation);}
   function pause(message){if(playing){reanchor();playing=false;}if(raf)env.cancelAnimationFrame(raf);raf=0;stopRecording();resetScheduling();if(graph){const p=graph.master.gain;p.cancelScheduledValues(context.currentTime);p.setValueAtTime(0,context.currentTime);}clearAudioFeatures();const p=E.signals(state,beats,features);updateReadouts(beats,p,E.timing(state.values,beats),E.routed(state,p));updateTransport();status(message||"Paused · "+(graph?"sound enabled":"sound off"));}
-  function restart(){reanchor(0);renderer.reset();features={};resetScheduling();invalidate();}
+  function restart(){reanchor(0);tunnelTransport=E.tunnelClock();renderer.reset();features={};resetScheduling();invalidate();}
   function updateTransport(){
     action("play").textContent=playing?"Pause":"Play";action("play").setAttribute("aria-pressed",playing);action("play").disabled=opening;
     action("sound").textContent=starting?"Enabling…":graph?"Disable sound":"Enable sound";action("sound").disabled=starting||opening;action("sound").setAttribute("aria-pressed",!!graph);
@@ -280,7 +280,7 @@
       // Remove the previous project's imported image rather than treating it
       // as part of a newly opened JSON file.
       ++uploadEpoch;upload?.close?.();upload=null;renderer.uploads.a=renderer.uploads.b=null;q("[data-upload]").value="";q("[data-upload-note]").textContent="If this project uses an imported image, choose the file again.";
-      state=next;selected=-1;features={};reanchor(0);renderer.reset();updateControls();drawPath();drawRoutes();invalidate();projectStatus("Project opened · motion and sound off.");
+      state=next;selected=-1;features={};reanchor(0);tunnelTransport=E.tunnelClock();renderer.reset();updateControls();drawPath();drawRoutes();invalidate();projectStatus("Project opened · motion and sound off.");
     }catch(error){if(token===projectEpoch)projectStatus("Could not open project: "+error.message);}
     finally{if(token===projectEpoch){opening=false;updateTransport();}}
   }

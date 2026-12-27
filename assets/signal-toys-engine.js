@@ -12,11 +12,14 @@
   const sources=["julia","mandelbrot","sierpinski","carpet","hexagonal","truchet",...Image.TUNNEL_SOURCES,"interference","radial","spiral","stripes","grid","checker","noise","grain","solid","text","image"];
   // Keep the original A recursion-depth key for saved version-one projects.
   const parameterKey=(channel,key)=>channel==="B"?key+"B":["triangleDepth","carpetDepth"].includes(key)?"depth":key;
-  // Julia's own seed orbit uses the transport phase, independently of the image's
-  // spatial rotation, zoom and distortion. The shared Optical engine is unchanged.
+  // Intrinsic source motion is independent of rotation, zoom and distortion.
+  const MOTION_SOURCES=sources.filter(source=>!["julia","solid","text","image",...Image.TUNNEL_SOURCES].includes(source));
   const parameterDefs=[...Image.SOURCE_PARAMETER_DEFS,
     ["juliaOrbit","Seed orbit radius",0,.6,"",.01,.18,["julia"]],
-    ["juliaCycles","Seed orbits per loop",1,8,"",1,1,["julia"]]
+    ["juliaCycles","Seed orbits per loop",1,8,"",1,1,["julia"]],
+    ["sourceMotion","Motion amount",0,100,"%",1,65,MOTION_SOURCES],
+    ["sourceMotionCycles","Motion cycles per loop",1,8,"",1,1,MOTION_SOURCES],
+    ["tunnelSpeed","Travel speed multiplier",0,12,"×",.05,1,Image.TUNNEL_SOURCES]
   ];
   const sourceFields=Object.fromEntries(parameterDefs.flatMap(([key,,min,max,,step,initial])=>["A","B"].map(channel=>[parameterKey(channel,key),num(initial,min,max,step)])));
   const sourceParameterKeys=(channel,source)=>parameterDefs.filter(def=>def[7].includes(source)).map(([key])=>parameterKey(channel,key));
@@ -84,17 +87,35 @@
     }
     values.high=Image.hslToHex(swatch);return values;
   }
-  function visualState(v,hasUpload,phase=0){
+  // Keep travel phase continuous when the speed, direction, tempo,
+  // loop length or routed signal changes. This is transport-only state.
+  function tunnelClock(){return {beat:0,phase:{a:0,b:0},rate:{a:0,b:0}};}
+  function advanceTunnelClock(clock,v,beat){
+    const now=Math.max(0,finite(beat)),delta=Math.max(0,now-clock.beat);
+    for(const id of ["A","B"]){
+      const k=id.toLowerCase(),suffix=id==="A"?"":"B",active=Image.TUNNEL_SOURCES.includes(v["source"+id])&&(id==="A"||v.layerB);
+      clock.phase[k]=mod(clock.phase[k]+delta*clock.rate[k]);
+      clock.rate[k]=active?field("tunnelTravel"+suffix,v["tunnelTravel"+suffix])*field("tunnelSpeed"+suffix,v["tunnelSpeed"+suffix])/(field("bars",v.bars)*4):0;
+    }
+    clock.beat=now;return {...clock.phase};
+  }
+  function visualState(v,hasUpload,phase=0,tunnelPhases){
     const s=Image.defaults();s.layerOrder=v.layerB?["a","b"]:["a"];
     Object.assign(s.a,{source:v.sourceA==="image"&&!hasUpload?"solid":v.sourceA,frequency:v.frequency,distortion:v.distortion,angle:v.angle,cycles:Image.TUNNEL_SOURCES.includes(v.sourceA)?1:0,opacity:v.layerB?v.opacityA*100:100,blendMode:v.layerB?v.blendA:"normal",low:v.low,high:v.high});
     Object.assign(s.b,{source:v.sourceB==="image"&&!hasUpload?"solid":v.sourceB,frequency:v.frequencyB,distortion:v.distortionB,angle:v.angleB,cycles:Image.TUNNEL_SOURCES.includes(v.sourceB)?1:0,opacity:v.opacity*100,blendMode:v.blendB,low:v.lowB,high:v.highB});
     for(const [key] of Image.SOURCE_PARAMETER_DEFS)for(const id of ["A","B"]){const k=parameterKey(id,key);s[id.toLowerCase()][key]=field(k,v[k]);}
     for(const id of ["A","B"]){
-      const layer=s[id.toLowerCase()];if(layer.source!=="julia")continue;
-      const radius=field(parameterKey(id,"juliaOrbit"),v[parameterKey(id,"juliaOrbit")]),cycles=field(parameterKey(id,"juliaCycles"),v[parameterKey(id,"juliaCycles")]);
-      const theta=mod(finite(phase)*cycles)*2*Math.PI;
-      layer.juliaReal=clamp(layer.juliaReal+radius*Math.cos(theta),-1.5,1.5);
-      layer.juliaImag=clamp(layer.juliaImag+radius*Math.sin(theta),-1.5,1.5);
+      const k=id.toLowerCase(),layer=s[k],read=key=>field(parameterKey(id,key),v[parameterKey(id,key)]);
+      if(layer.source==="julia"){
+        const radius=read("juliaOrbit"),theta=mod(finite(phase)*read("juliaCycles"))*2*Math.PI;
+        layer.juliaReal=clamp(layer.juliaReal+radius*Math.cos(theta),-1.5,1.5);
+        layer.juliaImag=clamp(layer.juliaImag+radius*Math.sin(theta),-1.5,1.5);
+      }else if(MOTION_SOURCES.includes(layer.source)){
+        layer.intrinsicMotion={amount:read("sourceMotion")/100,phase:mod(finite(phase)*read("sourceMotionCycles"))};
+      }else if(Image.TUNNEL_SOURCES.includes(layer.source)){
+        layer.tunnelSpeed=read("tunnelSpeed");
+        if(Number.isFinite(tunnelPhases?.[k]))layer.tunnelPhase=tunnelPhases[k];
+      }
     }
     Object.assign(s.text,{word:v.text,mode:v.textMode,amount:v.textAmount,noFill:true,font:"WF Schelter Antiqua"});
     Object.assign(s.effects.rgb,{enabled:v.rgb>0,amount:v.rgb,feather:2});
@@ -131,5 +152,5 @@
     }
     return result;
   }
-  return {schema,defaults,field,validate,project,SOURCE_LABELS,TARGET_LABELS,parameterDefs,parameterKey,sourceParameterKeys,procedural,targetGroups,activeTargets,route,timing,signals,routed,visualState,sampleImage,audioFeatures,smoothFeatures,noteFor,arpDisplay,clamp};
+  return {schema,defaults,field,validate,project,SOURCE_LABELS,TARGET_LABELS,parameterDefs,MOTION_SOURCES,parameterKey,sourceParameterKeys,procedural,targetGroups,activeTargets,route,timing,signals,routed,tunnelClock,advanceTunnelClock,visualState,sampleImage,audioFeatures,smoothFeatures,noteFor,arpDisplay,clamp};
 });

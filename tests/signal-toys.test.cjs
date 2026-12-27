@@ -129,6 +129,56 @@ test('Julia seeds orbit independently of rotation and zoom, following the shared
   const old=E.project(s);delete old.values.juliaOrbit;delete old.values.juliaCyclesB;
   assert.equal(E.validate(old).values.juliaOrbit,.18);assert.equal(E.validate(old).values.juliaCyclesB,1);
 });
+test('each additional procedural source evolves intrinsically with independent motion and a zero-amount hold',()=>{
+  const v=E.defaults().values,draw=(cfg)=>I.procedural(new Uint8ClampedArray(96*64*4),96,64,cfg,0);
+  Object.assign(v,{layerB:true,sourceMotion:65,sourceMotionB:0,angle:0,angleB:0,frequency:5,frequencyB:5,distortion:0,distortionB:0});
+  for(const source of E.MOTION_SOURCES){
+    Object.assign(v,{sourceA:source,sourceB:source});
+    const first=E.visualState(v,false,0),phases=[.25,.5,.75].map(p=>E.visualState(v,false,p)),end=E.visualState(v,false,1);
+    const frame=draw(first.a);
+    assert.ok(phases.some(p=>draw(p.a).some((n,i)=>n!==frame[i])),source+' morph');
+    if(source==='mandelbrot')assert.notDeepEqual(draw(phases[1].a),frame,'initial seed orbit changes across both halves');
+    for(const p of phases){assert.equal(p.a.frequency,first.a.frequency);assert.equal(p.a.angle,first.a.angle);assert.deepEqual(draw(p.b),draw(first.b),source+' B freeze');}
+    assert.deepEqual(draw(end.a),frame,source+' loop');
+    assert.ok(E.activeTargets(v).has('sourceMotion')&&E.activeTargets(v).has('sourceMotionB'));
+  }
+  Object.assign(v,{sourceA:'grid',sourceB:'noise',sourceMotionCycles:2,sourceMotionB:65,sourceMotionCyclesB:1});
+  const a=E.visualState(v,false,0),b=E.visualState(v,false,.5);
+  assert.deepEqual(draw(a.a),draw(b.a));assert.notDeepEqual(draw(a.b),draw(b.b));
+  v.sourceA='solid';assert.ok(!E.activeTargets(v).has('sourceMotion'));
+});
+test('noise and grain evolve through four deterministic seed fields with a smooth loop seam',()=>{
+  const v=E.defaults().values,w=96,h=64;
+  Object.assign(v,{sourceMotion:100,angle:0,frequency:5,distortion:0});
+  const draw=phase=>I.procedural(new Uint8ClampedArray(w*h*4),w,h,E.visualState(v,false,phase).a,phase);
+  for(const source of ['noise','grain']){
+    v.sourceA=source;const frames=[0,.25,.5,.75].map(draw);
+    for(let i=0;i<4;i++)for(let j=i+1;j<4;j++)assert.notDeepEqual(frames[i],frames[j],source+' distinct seed slices');
+    assert.deepEqual(draw(1),frames[0]);assert.deepEqual(draw(.5),frames[2]);
+    const pre=draw(.9999),post=draw(.0001);
+    const maxDiff=(a,b)=>a.reduce((max,value,i)=>Math.max(max,Math.abs(value-b[i])),0);
+    assert.ok(maxDiff(pre,frames[0])<=1);assert.ok(maxDiff(post,frames[0])<=1);
+    v.sourceMotion=0;assert.deepEqual(draw(.25),draw(.75));assert.deepEqual(draw(.25),frames[0]);v.sourceMotion=100;
+  }
+});
+test('tunnel speed is an independently routable continuous rate, including hold and reversal',()=>{
+  const s=E.defaults(),v=s.values,clock=E.tunnelClock(),step=b=>E.advanceTunnelClock(clock,v,b);
+  Object.assign(v,{sourceA:'tunnel',sourceB:'polygon-tunnel',layerB:true,bars:2,tunnelTravel:1,tunnelSpeed:1,tunnelTravelB:-1,tunnelSpeedB:2});
+  assert.deepEqual(step(0),{a:0,b:0});assert.deepEqual(step(1),{a:.125,b:.75});
+  v.tunnelSpeed=4;assert.deepEqual(step(1),{a:.125,b:.75});assert.deepEqual(step(2),{a:.625,b:.5});
+  v.tunnelSpeed=0;v.tunnelTravelB=1;assert.deepEqual(step(2),{a:.625,b:.5});
+  assert.deepEqual(step(3),{a:.625,b:.75});
+  v.layerB=false;step(3);assert.deepEqual(step(4),{a:.625,b:.75});
+  v.tunnelSpeed=.5;step(4);const phase=step(5);assert.deepEqual(phase,{a:.6875,b:.75});
+  const visual=E.visualState(v,false,.1,phase);
+  assert.equal(visual.a.tunnelPhase,.6875);assert.equal(visual.a.tunnelSpeed,.5);
+  const draw=(cfg,p)=>I.procedural(new Uint8ClampedArray(72*48*4),72,48,cfg,p);
+  assert.deepEqual(draw(visual.a,.1),draw(visual.a,.9));assert.notDeepEqual(draw(visual.a,.1),draw({...visual.a,tunnelPhase:0},.1));
+  s.routes=[E.route('x','tunnelSpeed'),E.route('y','tunnelRoundnessB')];v.layerB=true;
+  const routed=E.routed(s,{x:.5,y:1});assert.equal(routed.tunnelSpeed,6);assert.equal(routed.tunnelRoundnessB,100);
+  assert.ok(!E.activeTargets(v).has('tunnelRoundness')&&E.activeTargets(v).has('tunnelRoundnessB'));
+  const old=E.project(s);delete old.values.tunnelSpeed;delete old.values.sourceMotion;assert.equal(E.validate(old).values.tunnelSpeed,1);assert.equal(E.validate(old).values.sourceMotion,65);
+});
 test('generated pitch remains key-constrained and note scheduling uses the existing arp',()=>{
   const s=E.defaults();for(let i=0;i<16;i++){const v={...s.values,key:'0:minor',octaves:4,steps:16};const n=E.noteFor(v,i);assert.ok([0,2,3,5,7,8,10].includes(n.midi%12));assert.ok(n.midi<=119);assert.ok(Number.isFinite(n.frequency));}
   assert.deepEqual(E.noteFor({...s.values,arp:false},0),P.padNote(s.values.pitch,P.manualKey(s.values.key),s.values.octave));
@@ -246,6 +296,19 @@ test('Julia seed controls appear only when Julia is selected and the live previe
   choose('sourceB','julia');assert.equal(field('juliaOrbitB').hidden,false);assert.equal(field('juliaCyclesB').hidden,false);
   const targets=h.q('[aria-label="Route 1 target"]').querySelectorAll('option').map(o=>o.value);
   assert.ok(targets.includes('juliaOrbitB')&&!targets.includes('juliaOrbit'));
+});
+test('motion, travel speed and polygon roundness controls follow sources and live speed zero holds the preview',()=>{
+  const h=harness(),field=k=>h.q('[data-field="'+k+'"]'),choose=(k,value)=>{const input=field(k).querySelector('select');input.value=value;input.emit('input');},
+    set=(k,value)=>{const input=field(k).querySelector('input');input.value=String(value);input.emit('input');};
+  choose('sourceA','mandelbrot');assert.equal(field('sourceMotion').hidden,false);assert.equal(field('tunnelSpeed').hidden,true);
+  choose('sourceA','polygon-tunnel');assert.equal(field('sourceMotion').hidden,true);assert.equal(field('tunnelSpeed').hidden,false);assert.equal(field('tunnelRoundness').hidden,false);
+  set('tunnelSides',4);set('tunnelRoundness',30);set('tunnelSpeed',3);
+  h.action('play').click();h.advance(100);const preview=h.q('[data-preview]'),first=preview.lastFrame.data.slice();h.advance(300);assert.notDeepEqual(preview.lastFrame.data,first);
+  set('tunnelSpeed',0);h.advance(100);const held=preview.lastFrame.data.slice();h.advance(300);assert.deepEqual(preview.lastFrame.data,held);
+  set('tunnelSpeed',2);h.advance(100);h.advance(300);assert.notDeepEqual(preview.lastFrame.data,held);
+  choose('sourceA','tunnel');assert.equal(field('tunnelRoundness').hidden,true);assert.equal(field('tunnelTwist').hidden,true);
+  const targets=h.q('[aria-label="Route 1 target"]').querySelectorAll('option').map(o=>o.value);
+  assert.ok(targets.includes('tunnelSpeed')&&!targets.includes('tunnelRoundness')&&!targets.includes('sourceMotion'));
 });
 test('arp cursor follows the musical pattern, preserves the base XY anchor and returns to it on rests',()=>{
   const state=E.defaults(),v={...state.values,pattern:'octaves',octaves:3,steps:3,direction:'up',division:'8',gate:50},base={x:.4,y:.6};

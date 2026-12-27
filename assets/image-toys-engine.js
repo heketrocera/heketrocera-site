@@ -43,9 +43,10 @@
     ["tunnelDepth","Tunnel depth",0.5,4,"",0.05,1.25,TUNNEL_SOURCES],
     ["tunnelAperture","Vanishing aperture",0.03,0.35,"",0.01,0.08,TUNNEL_SOURCES],
     ["tunnelTravel","Travel cycles",-4,4,"",1,1,TUNNEL_SOURCES],
-    ["tunnelTwist","Tunnel twist",-2,2,"",0.05,0,TUNNEL_SOURCES],
+    ["tunnelTwist","Tunnel twist",-2,2,"",0.05,0,["polygon-tunnel","spiral-tunnel","checker-tunnel"]],
     ["tunnelRibs","Ribs / arms",2,16,"",1,8,TUNNEL_SOURCES],
     ["tunnelSides","Polygon sides",3,12,"",1,6,["polygon-tunnel"]],
+    ["tunnelRoundness","Polygon roundness",0,100,"%",1,0,["polygon-tunnel"]],
     ["tunnelX","Vanishing point X",-0.4,0.4,"",0.01,0,TUNNEL_SOURCES],
     ["tunnelY","Vanishing point Y",-0.4,0.4,"",0.01,0,TUNNEL_SOURCES]
   ];
@@ -264,13 +265,22 @@
     return s;
   }
   function colour(hex){const n=Number.parseInt(hex.slice(1),16);return [(n>>16)&255,(n>>8)&255,n&255];}
-  function hash(x,y){
-    let n=Math.imul(x,374761393)+Math.imul(y,668265263)|0;
+  function hash(x,y,seed=0){
+    let n=Math.imul(x,374761393)+Math.imul(y,668265263)+Math.imul(seed,1442695041)|0;
     n=Math.imul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967295;
   }
-  function noise(x,y){
+  function noise(x,y,seed=0){
     const ix=Math.floor(x),iy=Math.floor(y),a=x-ix,b=y-iy,u=a*a*(3-2*a),v=b*b*(3-2*b);
-    return (hash(ix,iy)*(1-u)+hash(ix+1,iy)*u)*(1-v)+(hash(ix,iy+1)*(1-u)+hash(ix+1,iy+1)*u)*v;
+    return (hash(ix,iy,seed)*(1-u)+hash(ix+1,iy,seed)*u)*(1-v)+(hash(ix,iy+1,seed)*(1-u)+hash(ix+1,iy+1,seed)*u)*v;
+  }
+  // Treat time as a periodic seed dimension. Interpolate neighbouring
+  // seed fields with a smoothstep rather than translating or rerolling the
+  // image; zero amount reproduces the exact original unseeded field.
+  function evolvingSample(sample,x,y,amount,seedA,seedB,mix){
+    const base=sample(x,y,0);if(!amount)return base;
+    const first=seedA?sample(x,y,seedA):base;
+    const next=mix?(seedB?sample(x,y,seedB):base):first;
+    return base*(1-amount)+(first*(1-mix)+next*mix)*amount;
   }
   // Recursive geometry is evaluated directly in each source's coordinate
   // space. Animation offsets are periodic, so export needs no random seed.
@@ -307,12 +317,12 @@
     const smooth=i+1-Math.log2(Math.log2(Math.sqrt(Math.max(4,r2))))*invLogPower;
     return clamp(Math.sqrt(Math.max(0,smooth)/limit));
   }
-  function hexLattice(x,y,rings){
+  function hexLattice(x,y,rings,phase=0){
     const h=Math.sqrt(3),ax=fract(x)-.5,ay=(fract(y/h)-.5)*h,bx=fract(x-.5)-.5,by=(fract(y/h-.5)-.5)*h;
     const near=ax*ax+ay*ay<bx*bx+by*by,u=near?ax:bx,v=near?ay:by,
       radius=Math.max(Math.abs(u),Math.abs(u)*.5+Math.abs(v)*.8660254);
     // Nested concentric hexagons rather than a rectangular grid.
-    return .5+.5*Math.cos(radius*TAU*rings);
+    return .5+.5*Math.cos(radius*TAU*rings+phase);
   }
   function truchet(x,y,width,seed){
     const ix=Math.floor(x),iy=Math.floor(y),u=fract(x),v=fract(y);
@@ -324,31 +334,42 @@
   // distance gives diminishing rings towards the vanishing point, without
   // the singularity and high-frequency aliasing of 1/r at the centre.
   // A signed integer travel count makes both directions loop seamlessly.
-  function tunnelPixel(x,y,source,f,dist,travel,depth,aperture,twist,ribs,sides){
-    const radius=Math.hypot(x,y),angle=Math.atan2(y,x);
-    let a=angle+dist*.45*Math.sin(angle*3+radius*4);
-    let r=radius*(1+dist*.17*Math.cos(a*3));
-    if(source==="polygon-tunnel"){
-      const sector=TAU/sides;
-      r*=Math.cos(mod(a+sector/2,sector)-sector/2)/Math.cos(sector/2);
+  function tunnelPixel(x,y,source,f,dist,travel,depth,aperture,twist,ribs,sides,roundness){
+    const radius=Math.hypot(x,y),angle=Math.atan2(y,x),round=clamp(roundness/100);
+    const geometric=source==="tunnel"||source==="polygon-tunnel";
+    let a=angle,r=radius,facet=1;
+    if(geometric){
+      // A cylinder has transverse rings only. Polygon seams and optional
+      // twisting follow the actual sides, never an unrelated angular arm count.
+      r*=1+dist*.15*Math.sin(radius*7);
+      if(source==="polygon-tunnel"){
+        const sector=TAU/sides,initialZ=Math.log2(1+.65/(r+aperture*.65));
+        a+=twist*initialZ*.38+dist*.12*Math.sin(angle*sides+radius*4);
+        const face=Math.floor((a+sector/2)/sector),local=a-face*sector;
+        const correction=Math.cos(local)/Math.cos(sector/2);
+        r*=1+(correction-1)*(1-round);
+        const edge=Math.pow(clamp(Math.abs(local)/(sector/2)),12),
+          panel=.68+.24*(.5+.5*Math.cos(face*sector+.8))+.08*edge;
+        facet=round+(1-round)*panel;
+      }
+    }else{
+      a+=dist*.45*Math.sin(angle*3+radius*4);
+      r*=1+dist*.17*Math.cos(a*3);
     }
     const z=Math.log2(1+.65/(r+aperture*.65)),
       axial=z*f*depth/4+travel,around=(a/TAU+twist*z*.33)*ribs,
-      ring=.5+.5*Math.cos(axial*TAU),rib=.5+.5*Math.cos(around*TAU);
-    // The shadow/vanishing aperture tapers the innermost fine detail even
-    // at extremes of density. It also maintains a dark centre in every mode.
+      ring=.5+.5*Math.cos(axial*TAU);
+    // The shadow/vanishing aperture tapers the innermost fine detail.
     const edge=clamp((r-aperture*.38)/(.11+aperture*.6)),fade=edge*edge*(3-2*edge);
     let shade;
-    if(source==="checker-tunnel"){
+    if(geometric){
+      const rib=.5+.5*Math.cos(axial*TAU*ribs);
+      shade=(.12+.88*ring*ring)*(.76+.24*rib)*facet;
+    }else if(source==="checker-tunnel"){
       shade=.5+.5*Math.tanh(3.4*Math.cos(axial*TAU)*Math.cos(around*TAU));
-    }else if(source==="spiral-tunnel"){
+    }else{
       const helix=.5+.5*Math.cos((around-axial)*TAU);
       shade=(.08+.92*helix*helix)*(.4+.6*ring);
-    }else if(source==="polygon-tunnel"){
-      const sector=TAU/sides,facet=.55+.45*Math.cos(Math.floor((a+Math.PI)/sector)*sector+.8);
-      shade=(.12+.88*ring*ring)*(.55+.45*rib)*(.6+.4*facet);
-    }else{
-      shade=(.12+.88*ring*ring)*(.55+.45*rib)+.18*rib*(1-ring);
     }
     return clamp(shade*fade);
   }
@@ -364,47 +385,75 @@
       juliaReal=sourceParameter(s,"juliaReal")+shiftX,juliaImag=sourceParameter(s,"juliaImag")+shiftY,juliaBailout=Math.max(4,juliaReal*juliaReal+juliaImag*juliaImag),
       octaves=sourceParameter(s,"noiseOctaves"),noiseWeight=NOISE_BANDS.slice(0,octaves).reduce((sum,b)=>sum+b[3],0),
       rings=sourceParameter(s,"hexRings"),tileWidth=sourceParameter(s,"tileWidth"),tileSeed=sourceParameter(s,"tileSeed"),
+      // Optional Synaesthetic-only motion state leaves Optical's existing
+      // deterministic loop renderer unchanged when absent.
+      motion=clamp(Number.isFinite(s.intrinsicMotion?.amount)?s.intrinsicMotion.amount:0),
+      motionPhase=mod(Number.isFinite(s.intrinsicMotion?.phase)?s.intrinsicMotion.phase:0),
+      motionTheta=motionPhase*TAU,seedPosition=motionPhase*4,seedA=Math.floor(seedPosition),seedB=(seedA+1)%4,seedFraction=seedPosition-seedA,seedMix=seedFraction*seedFraction*(3-2*seedFraction),
+      motionSin=Math.sin(motionTheta),motionCos=Math.cos(motionTheta),
+      evolve=motion*(1-motionCos)*.5,wavePhase=motion*TAU*motionSin,
+      mandelSeedX=motion*(.32+.9*motionCos),mandelSeedY=motion*.9*motionSin,
+      triLevel=clamp(triangleDepth+motion*3.5*motionSin,0,7),carpetLevel=clamp(carpetDepth+motion*3.5*motionSin,0,6),
+      triLow=Math.floor(triLevel),triMix=triLevel-triLow,carpetLow=Math.floor(carpetLevel),carpetMix=carpetLevel-carpetLow,
+      animatedRings=clamp(rings+motion*2*motionCos,1,12),
+      animatedWidth=clamp(tileWidth*(1+.6*motion*motionSin),1,20),
       isTunnel=TUNNEL_SOURCES.includes(s.source),
-      travel=sourceParameter(s,"tunnelTravel")*t/TAU,tunnelDepth=sourceParameter(s,"tunnelDepth"),
+      travel=Number.isFinite(s.tunnelPhase)?mod(s.tunnelPhase):sourceParameter(s,"tunnelTravel")*t/TAU*(Number.isFinite(s.tunnelSpeed)?clamp(s.tunnelSpeed,0,12):1),tunnelDepth=sourceParameter(s,"tunnelDepth"),
       aperture=sourceParameter(s,"tunnelAperture"),twist=sourceParameter(s,"tunnelTwist"),
-      ribs=sourceParameter(s,"tunnelRibs"),sides=sourceParameter(s,"tunnelSides"),
+      ribs=sourceParameter(s,"tunnelRibs"),sides=sourceParameter(s,"tunnelSides"),roundness=sourceParameter(s,"tunnelRoundness"),
       centreX=sourceParameter(s,"tunnelX"),centreY=sourceParameter(s,"tunnelY");
     for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i+=4){
       const u=(x/w-.5)*aspect,v=y/h-.5,px=(u*co-v*si)*f,py=(u*si+v*co)*f;
       let k;
       if(isTunnel){
         const x0=u-centreX,y0=v-centreY;
-        k=tunnelPixel(x0*co-y0*si,x0*si+y0*co,s.source,f,dist,travel,tunnelDepth,aperture,twist,ribs,sides);
+        k=tunnelPixel(x0*co-y0*si,x0*si+y0*co,s.source,f,dist,travel,tunnelDepth,aperture,twist,ribs,sides,roundness);
       }else{
       const a=px+Math.sin(py*1.7+t)*dist*1.7,b=py+Math.sin(px*1.5-t)*dist*1.7;
       switch(s.source){
-        case "radial":k=.5+.5*Math.sin(Math.hypot(a,b)*TAU+t);break;
-        case "spiral":k=.5+.5*Math.sin(Math.hypot(a,b)*TAU+Math.atan2(b,a)*3+t);break;
-        case "grid":k=(.5+.5*Math.cos(a*TAU+t))*(.5+.5*Math.cos(b*TAU-t));break;
-        case "checker":k=(Math.floor(a+ct*.5)+Math.floor(b+st*.5))&1;break;
+        case "radial":k=.5+.5*Math.sin(Math.hypot(a,b)*TAU+t+wavePhase);break;
+        case "spiral":k=.5+.5*Math.sin(Math.hypot(a,b)*TAU+Math.atan2(b,a)*3+t+wavePhase);break;
+        case "grid":k=(.5+.5*Math.cos(a*TAU+t+wavePhase))*(.5+.5*Math.cos(b*TAU-t-wavePhase));break;
+        case "checker":
+          k=motion>0?.5-.5*Math.tanh((12-9*motion)*Math.sin(Math.PI*(a+ct*.5)+wavePhase*.5)*Math.sin(Math.PI*(b+st*.5)-wavePhase*.5)):(Math.floor(a+ct*.5)+Math.floor(b+st*.5))&1;break;
         case "noise":{
           const nx=a+ct*1.7,ny=b+st*1.7;k=0;
-          for(let o=0;o<octaves;o++){const [scale,ox,oy,weight]=NOISE_BANDS[o];k+=weight*noise(nx*scale+ox,ny*scale+oy);}
+          for(let o=0;o<octaves;o++){
+            const [scale,ox,oy,weight]=NOISE_BANDS[o],x1=nx*scale+ox,y1=ny*scale+oy;
+            k+=weight*evolvingSample(noise,x1,y1,motion,seedA,seedB,seedMix);
+          }
           k/=noiseWeight;break;
         }
-        case "grain":k=hash(Math.floor(a*17+ct*11),Math.floor(b*17+st*11));break;
-        case "stripes":k=.5+.5*Math.sin(a*TAU+t);break;
-        case "sierpinski":k=sierpinski(fract(a*.26+ct*.14),fract(b*.26+st*.14),triangleDepth);break;
-        case "carpet":k=carpet(fract(a*.24+ct*.14),fract(b*.24+st*.14),carpetDepth);break;
+        case "grain":{
+          const gx=Math.floor(a*17+ct*11),gy=Math.floor(b*17+st*11);
+          k=evolvingSample(hash,gx,gy,motion,seedA,seedB,seedMix);break;
+        }
+        case "stripes":k=.5+.5*Math.sin(a*TAU+t+wavePhase);break;
+        case "sierpinski":{
+          const u1=fract(a*.26+ct*.14),v1=fract(b*.26+st*.14),base=sierpinski(u1,v1,triLow);
+          k=triMix&&base?base*(1-triMix)+sierpinski(u1,v1,triLow+1)*triMix:base;break;
+        }
+        case "carpet":{
+          const u1=fract(a*.24+ct*.14),v1=fract(b*.24+st*.14),base=carpet(u1,v1,carpetLow);
+          k=carpetMix&&base?base*(1-carpetMix)+carpet(u1,v1,carpetLow+1)*carpetMix:base;break;
+        }
         case "mandelbrot":{
           const zoom=.65+f/6,x0=px/f*3.1/zoom+mandelX+Math.sin(b*.6+t)*dist*.12,
             y0=py/f*3.1/zoom+mandelY+Math.sin(a*.6-t)*dist*.12;
-          k=escapeFractal(0,0,x0,y0,limit,power,invLogPower);break;
+          k=escapeFractal(mandelSeedX,mandelSeedY,x0,y0,limit,power,invLogPower);break;
         }
         case "julia":{
           const zoom=.7+f/10,zx=px/f*3.25/zoom+Math.sin(b*.6+t)*dist*.16,
             zy=py/f*3.25/zoom+Math.sin(a*.6-t)*dist*.16;
           k=escapeFractal(zx,zy,juliaReal,juliaImag,limit,power,invLogPower,juliaBailout);break;
         }
-        case "hexagonal":k=hexLattice(a+ct*.25,b+st*.25,rings);break;
-        case "truchet":k=truchet(a*.7+ct*.25,b*.7+st*.25,tileWidth,tileSeed);break;
+        case "hexagonal":k=hexLattice(a+ct*.25,b+st*.25,animatedRings,wavePhase);break;
+        case "truchet":{
+          const tx=a*.7+ct*.25,ty=b*.7+st*.25,base=truchet(tx,ty,animatedWidth,tileSeed);
+          k=evolve?base*(1-evolve)+truchet(tx,ty,animatedWidth,tileSeed+1)*evolve:base;break;
+        }
         case "solid":k=1;break;
-        case "interference":default:k=.5+.25*(Math.sin(a*TAU+t)+Math.sin(b*TAU-t));break;
+        case "interference":default:k=.5+.25*(Math.sin(a*TAU+t+wavePhase)+Math.sin(b*TAU-t-wavePhase));break;
       }
       }
       out[i]=low[0]+(high[0]-low[0])*k;out[i+1]=low[1]+(high[1]-low[1])*k;out[i+2]=low[2]+(high[2]-low[2])*k;out[i+3]=255;

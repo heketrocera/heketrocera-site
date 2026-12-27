@@ -81,8 +81,11 @@ starts paused; exported animations can also contain flashing imagery.
   Each channel retains its own values when switching source types.
   The Perspective tunnels source group offers circular, polygonal, spiral
   and checker tunnels. Controls set perspective depth, vanishing aperture
-  and X/Y position, twist, ribs/arms and (for a polygon) the number of sides.
-  Travel cycles are signed: positive and negative produce opposite motion,
+  and X/Y position, ribs/arms and twist where applicable. Polygons also have a
+  side count.
+  Circular tunnels use concentric ribs; polygonal tunnels use facet seams and
+  a roundness control (0% polygon to 100% circle). Travel cycles are signed:
+  positive and negative produce opposite motion,
   and zero freezes travel. In Optical Cabinet the channel's Cycles per loop
   multiplies that signed count. Motion wraps seamlessly for fixed settings.
   All tunnel parameters can be routed independently through the waveform
@@ -282,11 +285,20 @@ are required.
   selection includes procedural waves, geometric fractals, perspective
   tunnels, typography and a locally imported still. Both A and B have independent
   source-specific fractal, geometric and tunnel parameters; travel
-  counts follow the shared bar loop, so they can be linked to audio analysis,
-  the XY graph or the dual envelopes. B also has independent angle,
+  counts follow the shared bar loop, with a continuously integrated 0–12×
+  travel speed multiplier (zero holds, signed counts reverse). Speed and
+  geometry can be linked to audio analysis, the XY graph or the dual envelopes.
+  Circular tunnels have transverse ribs; polygonal tunnels have facet seams
+  and roundness, with 100% matching the cylinder. Spiral and checker tunnels
+  retain their own angular patterns. B also has independent angle,
   distortion and spatial frequency. Julia sources independently orbit their
   routed real/imaginary seed on the shared bar loop, with adjustable radius
-  (zero freezes the orbit) and orbits per loop. Default zoom and rotation
+  (zero freezes the orbit) and orbits per loop. Other procedural sources
+  have independent motion amount and motion cycles: a Mandelbrot initial-seed
+  orbit, smoothly changing Sierpiński recursion, hexagonal ring motion,
+  Truchet tile transitions, noise/grain evolving through four smoothly
+  interpolated seed fields, and propagating wave phases.
+  Zero motion leaves the original pattern stationary. Default zoom and rotation
   routes are off; enable them separately if wanted. RGB
   separation and pixelation reuse the Optical Cabinet effect engine.
 - The dual envelopes have beat-relative rates and an adjustable A/B blend.
