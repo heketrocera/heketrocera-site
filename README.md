@@ -461,3 +461,30 @@ not embedded; uploaded image layers may be reattached.
   linear RGB, SDR raster conversion), indexed GIF still export and the
   corresponding generation stages. PCX supports 8-bit indexed and 24-bit
   RGB input. The raster workspace does not preserve HDR or alpha in PCX/RGBE.
+
+### Long-run encoder
+
+The dedicated batch panel accepts **1–1,000,000 completed round-trips**.
+It is deliberately separate from the eight-generation interactive preview.
+Specify a small image working edge (down to 16 pixels) or a short audio
+excerpt (down to 20 ms), then start an explicit job. The selected codec
+chain cycles through its actual encoding stages, omitting “No codec”;
+cumulative, independent and feedback modes are respected. Optional
+preprocessing reapplies the configured compression artefacts each pass.
+No pass is skipped, treated as an extrapolation, or counted merely because
+the output has converged. A failed encode/decode stops the run and leaves
+the last successful checkpoint available.
+
+Processing cooperatively yields to the page, with pause/resume, cancellation,
+completed-pass count, active elapsed time and an estimate based on observed
+throughput. Native encoding speed, browser scheduling, clip length and
+resolution determine the actual runtime; one million passes can take hours
+or longer. The tab must remain open. For large experiments, start at a
+small resolution/short excerpt and measure the rate before increasing the
+target. Logarithmic checkpoints (1, 2, 5 times powers of ten and the last
+completed pass) retain up to 32 MiB of encoded streams/raster snapshots.
+The report preserves older checkpoint metadata even when binary snapshots
+are evicted. Export the latest actual stream, a ZIP with retained checkpoint
+streams and report, an image checkpoint APNG, or use the latest decoded
+output as a fresh source. The APNG samples real checkpoints rather than
+attempting a million-frame animation.

@@ -1,9 +1,9 @@
 /* Browser controller for the Compression Cabinet. Uploaded media is never
    sent to a codec service; native encoders and our portable codecs run locally. */
 (function(root,factory){
-  const common=typeof module==="object"&&module.exports,api=factory(common?require("./compression-engine.js"):root.CompressionEngine,common?require("./image-toys-engine.js"):root.ImageToysEngine,common?require("./image-toys-export.js"):root.ImageToysExport,common?require("./signal-toys-engine.js"):root.SignalToysEngine,common?require("./audio-toys-project.js"):root.AudioToysProject,common?require("./image-workspace.js"):root.ImageToysWorkspace,common?require("./compression-audio.js"):root.CompressionAudio,common?require("./compression-visuals.js"):root.CompressionVisuals);
+  const common=typeof module==="object"&&module.exports,api=factory(common?require("./compression-engine.js"):root.CompressionEngine,common?require("./image-toys-engine.js"):root.ImageToysEngine,common?require("./image-toys-export.js"):root.ImageToysExport,common?require("./signal-toys-engine.js"):root.SignalToysEngine,common?require("./audio-toys-project.js"):root.AudioToysProject,common?require("./image-workspace.js"):root.ImageToysWorkspace,common?require("./compression-audio.js"):root.CompressionAudio,common?require("./compression-visuals.js"):root.CompressionVisuals,common?require("./compression-batch.js"):root.CompressionBatch);
   if(common)module.exports=api;else if(root.document.querySelector("[data-compression-cabinet]"))new api.Workspace(root.document.querySelector("[data-compression-cabinet]"),root);
-})(typeof window==="object"?window:globalThis,function(C,I,X,S,A,W,CA,V){
+})(typeof window==="object"?window:globalThis,function(C,I,X,S,A,W,CA,V,Batch){
   "use strict";
   const delay=(env,ms=0)=>new Promise(resolve=>env.setTimeout(resolve,ms)),clamp=C.clamp,clone=s=>JSON.parse(JSON.stringify(s)),SVG="http://www.w3.org/2000/svg";
   const bytesLabel=n=>n>=1024*1024?(n/1024/1024).toFixed(2)+" MiB":n>=1024?(n/1024).toFixed(1)+" KiB":n+" B";
@@ -46,7 +46,7 @@
   class Workspace{
     constructor(root,env){
       this.root=root;this.env=env;this.doc=root.ownerDocument;this.q=s=>root.querySelector(s);this.all=s=>Array.from(root.querySelectorAll(s));this.action=s=>this.q('[data-action="'+s+'"]');
-      this.state=C.defaults();this.measurements={};this.mediumTargets={audio:"audioBits",image:"quality1"};this.temporalHistory={};this.temporalIndex=0;this.audioDetail=null;this.loopPlayback=null;this.monitorMode=null;this.audioWorker=null;this.audioDirtyAt=0;this.lastAudioVisual=-Infinity;this.source={kind:"pattern",pattern:"bars",name:"Colour bars",width:16,height:9,info:{Type:"Generated image"}};this.projectSource=null;this.phase=0;this.playing=false;this.last=env.performance.now();this.lastRender=-Infinity;this.dirty=true;this.revision=0;this.rendering=false;this.loading=false;this.loadEpoch=0;this.exporting=null;this.live=null;this.take=null;this.pixel={x:.5,y:.5};
+      this.state=C.defaults();this.batchRun=null;this.batchResult=null;this.measurements={};this.mediumTargets={audio:"audioBits",image:"quality1"};this.temporalHistory={};this.temporalIndex=0;this.audioDetail=null;this.loopPlayback=null;this.monitorMode=null;this.audioWorker=null;this.audioDirtyAt=0;this.lastAudioVisual=-Infinity;this.source={kind:"pattern",pattern:"bars",name:"Colour bars",width:16,height:9,info:{Type:"Generated image"}};this.projectSource=null;this.phase=0;this.playing=false;this.last=env.performance.now();this.lastRender=-Infinity;this.dirty=true;this.revision=0;this.rendering=false;this.loading=false;this.loadEpoch=0;this.exporting=null;this.live=null;this.take=null;this.pixel={x:.5,y:.5};
       this.rawCanvas=this.doc.createElement("canvas");this.encodeCanvas=this.doc.createElement("canvas");this.decodeCanvas=this.doc.createElement("canvas");this.captureCanvas=this.doc.createElement("canvas");this.originalCanvas=this.q("[data-original]");this.processedCanvas=this.q("[data-processed]");
       this.stageList=this.q("[data-stage-list]");this.grid=this.q("[data-panels]");this.panels=Array.from(this.grid.children);this.panelIds=this.panels.map(p=>p.dataset.panel);this.arranging=false;
       this.stageList.addEventListener("input",e=>this.stageInput(e));
@@ -344,7 +344,7 @@
       for(const option of Array.from(vv.options))option.disabled=option.value!=="auto"&&!allowed.includes(option.value);
       vv.value=allowed.includes(s.visualiser)?s.visualiser:"auto";this.q('[data-key="visualBit"]').disabled=busy||audio;this.q('[data-key="visualChannel"]').disabled=busy||audio;
       const modeTarget=this.q('[data-key="target"]');for(const option of Array.from(modeTarget.options)){const aa=/^(audio|spectral|packet|buffer|midBits|sideBits)/.test(option.value);option.disabled=aa!==audio;}
-      this.drawRoutes();
+      this.drawRoutes();this.syncBatch();
       this.q("[data-original-pane]").hidden=!audio&&s.compare!=="side";this.q("[data-monitors]").dataset.compare=audio?"side":s.compare;this.visibility();
     }
     renderStages(){
@@ -374,6 +374,7 @@
       if(key==="resolution"||key==="temporalOn"){this.prior=null;this.temporalHistory={};this.temporalIndex=0;this.source.renderer?.reset();this.inspect();}
       if(key==="pattern"&&this.source.kind==="pattern"&&!["tone","sweep","synth"].includes(this.state.pattern)){this.source.pattern=this.state.pattern;this.source.name=patternNames[this.state.pattern];this.inspect();}
       this.sync();
+      if(key.startsWith("batch"))return;
       if(key==="audioLoop"){
         const mode=this.monitorMode;if(mode){if(this.state.audioLoop)this.listen(mode);else this.audioStop();}this.sync(false,false);return;
       }
@@ -388,6 +389,8 @@
       const a=button.dataset.action;if(!a)return;
       if(a==="cancel"){if(this.exporting)this.exporting.cancelled=true;return;}
       if(a==="stop-record"){this.stopLive();return;}
+      if(a==="batch-pause"&&this.batchRun){this.batchRun.paused=!this.batchRun.paused;this.syncBatch();return;}
+      if(a==="batch-cancel"&&this.batchRun){this.batchRun.cancelled=true;this.batchRun.paused=false;this.syncBatch();return;}
       if(this.exporting)return;
       if(a==="pattern")this.usePattern();
       else if(a==="play"){if(this.playing&&this.live)this.stopLive();this.playing=!this.playing;this.last=this.env.performance.now();this.sync();this.renderSoon();}
@@ -414,6 +417,11 @@
       else if(a==="visualiser-still")this.exportVisualiserStill();
       else if(a==="visualiser-animation")this.exportVisualiser();
       else if(a==="clear-measurements"){this.measurements={};this.drawRoutes();}
+      else if(a==="batch-start")this.startBatch();
+      else if(a==="batch-stream")this.downloadBatchStream();
+      else if(a==="batch-source")this.useBatchSource();
+      else if(a==="batch-zip")this.exportBatchZip();
+      else if(a==="batch-animation")this.exportBatchAnimation();
       else if(a==="audio-export")this.exportAudio();
     }
     drawGraph(){
@@ -621,6 +629,108 @@
         abort(token);this.download(blob,ext);this.exportStatus(type.toUpperCase()+" ready · "+bytesLabel(blob.size)+(video?" · silent video.":"."));
       }catch(e){this.exportStatus(token.cancelled?"Export cancelled.":"Animation export failed: "+e.message);}
       finally{source.renderer?.reset();this.prior=null;this.temporalHistory={};this.temporalIndex=0;this.endExport(token);}
+    }
+    syncBatch(){
+      const audio=this.source.kind==="audio",run=this.batchRun,busy=!!this.exporting,done=this.batchResult;
+      this.q("[data-batch-image]").hidden=audio;this.q("[data-batch-audio]").hidden=!audio;
+      const stages=audio?Array.from({length:this.state.audioStages},(_,i)=>this.state["audioStage"+(i+1)]).filter(x=>x!=="none"):this.state.stages.filter(x=>x.codec!=="none").map(x=>x.codec);
+      const label=stages.map(x=>audio?CA.names[x]:names[x]).join(" → ");
+      this.q("[data-batch-source]").textContent=(audio?"Audio · first "+this.state.batchAudioMs+" ms at "+this.state.audioRate.toLocaleString("en-GB")+" Hz":"Image · current frame, "+this.state.batchResolution+" px longest edge")+(label?" · "+label:" · select at least one real codec");
+      this.action("batch-start").disabled=busy||!!this.live||this.loading||!stages.length;
+      this.action("batch-pause").hidden=!run;this.action("batch-pause").textContent=run?.paused?"Resume":"Pause";this.action("batch-pause").disabled=!!run?.cancelled;
+      this.action("batch-cancel").hidden=!run;this.action("batch-cancel").disabled=!!run?.cancelled;
+      for(const name of ["batch-stream","batch-source","batch-zip","batch-animation"])this.action(name).disabled=busy||!done?.completed||(name==="batch-animation"&&(done.medium!=="image"||done.snapshots.filter(x=>x.frame).length<2));
+    }
+    batchSummary(progress){
+      const {completed,target,elapsedMs,paused,cancelled,error}=progress,fmt=v=>v.toLocaleString("en-GB"),sec=elapsedMs/1000,rate=sec?completed/sec:0,
+        eta=rate>0&&completed<target?(target-completed)/rate:null,formatTime=t=>t<60?Math.ceil(t)+" s":t<3600?(t/60).toFixed(1)+" min":t<86400?(t/3600).toFixed(1)+" h":(t/86400).toFixed(1)+" days";
+      this.q("[data-batch-progress]").value=completed/target;this.q("[data-progress]").value=completed/target;
+      const status=error?"Stopped: "+error:cancelled?"Cancelled":completed===target?"Complete":paused?"Paused":"Encoding";
+      this.q("[data-batch-status]").textContent=status+" · "+fmt(completed)+" / "+fmt(target)+" genuine passes";
+      this.q("[data-batch-rate]").textContent=elapsedMs>0?formatTime(sec)+" active time · "+rate.toFixed(rate>=10?0:2)+" passes/s"+(eta!==null&&completed>2?" · estimated "+formatTime(eta)+" remaining":""):"";
+      this.exportStatus("Long run · "+fmt(completed)+" / "+fmt(target));
+    }
+    drawBatchCheckpoint(medium,initial,output,info){
+      const canvas=this.q("[data-batch-preview]");if(medium==="image"){this.writeFrame(canvas,output);}
+      else {const r={original:initial,processed:output,aligned:output,residual:CA.residual(initial,output)};this.writeFrame(canvas,V.render("difference-wave",r,this.state,0,320,192,this.pixel,false));}
+      this.list(this.q("[data-batch-metrics]"),{"Completed passes":info.index.toLocaleString("en-GB"),"Codec":medium==="audio"?CA.names[info.codec]:names[info.codec],"Encoded stream":bytesLabel(info.length),"RMS error":info.error.toFixed(medium==="audio"?5:2),"Retained checkpoints":info.retained});
+    }
+    async startBatch(){
+      if(this.exporting||this.live||this.loading)return;
+      const source=this.source,medium=source.kind==="audio"?"audio":"image",settings=this.routeSettings(clone(this.state),medium),
+        stages=medium==="audio"?Array.from({length:settings.audioStages},(_,i)=>settings["audioStage"+(i+1)]).filter(x=>x!=="none"):settings.stages.filter(x=>x.codec!=="none");
+      if(!stages.length){this.q("[data-batch-status]").textContent="Choose at least one actual codec.";return;}
+      const token=this.beginExport();if(!token)return;token.paused=false;this.batchRun=token;this.batchResult=null;this.syncBatch();
+      this.q("[data-batch-log]").replaceChildren();this.q("[data-batch-metrics]").replaceChildren();this.q("[data-batch-progress]").value=0;this.q("[data-batch-status]").textContent="Preparing source…";this.q("[data-batch-rate]").textContent="";
+      let initial=null,checkpoints=[];
+      try{
+        await this.waitForPreview();abort(token);
+        if(medium==="image")initial=await this.frameAt(source,{...settings,resolution:settings.batchResolution},this.phase);
+        else{
+          const a=this.currentAudio(source,settings),length=Math.min(a.channels[0].length,Math.max(1,Math.round(a.rate*settings.batchAudioMs/1000))),clip={rate:a.rate,channels:a.channels.map(ch=>ch.slice(0,length))},channels=settings.audioChannels==="mono"?1:settings.audioChannels==="stereo"?2:clip.channels.length;
+          initial=CA.grid(clip,settings.audioRate,channels,settings.audioResample);
+        }
+        if(token.cancelled)throw Error("Cancelled");
+        const iterate=async(previous,index,total)=>{
+          const phase=total>1?index/(total-1):0,s=C.effective(settings,phase),last=index===0?initial:previous;
+          let input,codec,bytes,output,warning="";
+          if(medium==="image"){
+            input=s.genMode==="independent"?initial:s.genMode==="feedback"?C.blend(initial,last,s.feedback/100):last;
+            const configured=s.stages.filter(x=>x.codec!=="none"),stage=configured[index%configured.length];codec=stage.codec;
+            if(s.batchEffects)input=C.artefact(C.bitplaneImage(C.colourProcess(input,s),s),s,phase,index,last);
+            const clean=await this.encode(input,codec,stage.quality);bytes=clean;
+            if(s.batchEffects&&s.corruption){const [start,end]=C.mutationBounds(clean,codec);bytes=C.mutate(clean,s.corruption,s.seed+index,start,end);}
+            try{output=await this.decode(bytes,codec);if(output.width!==initial.width||output.height!==initial.height)throw Error("Decoded dimensions changed");}
+            catch(e){if(bytes===clean)throw e;warning="Mutated stream rejected; clean decode retained";output=await this.decode(clean,codec);if(output.width!==initial.width||output.height!==initial.height)throw Error("Decoded dimensions changed");}
+          }else{
+            input=s.audioGenMode==="independent"?initial:s.audioGenMode==="feedback"?{rate:initial.rate,channels:initial.channels.map((ch,c)=>Float32Array.from(ch,(v,i)=>v*(1-s.audioFeedback/100)+last.channels[c][i]*(s.audioFeedback/100)))}:last;
+            codec=stages[index%stages.length];if(s.batchEffects){
+              input=C.processAudio(input,{...s,audioRate:initial.rate,audioChannels:"original"});input=CA.rateMod(input,s);input=CA.spectral(input,s);input=CA.bitplane(input,s);input=CA.midSide(input,s);input=CA.dynamics(input,s);input=CA.packets(input,s,index).audio;
+            }
+            bytes=CA.encode(input,codec);output=CA.decode(bytes,codec,input);
+            if(!output||output.channels.length!==initial.channels.length||output.channels[0].length!==initial.channels[0].length||output.rate!==initial.rate)throw Error("Decoded audio changed sample grid");
+          }
+          return {output,bytes,codec,warning};
+        };
+        const result=await Batch.run({target:settings.batchCount,initial,iterate,token,now:()=>this.env.performance.now(),yieldStep:ms=>delay(this.env,ms),
+          onProgress:p=>this.batchSummary(p),
+          onCheckpoint:p=>{
+            const last=p.last,error=medium==="image"?Math.sqrt(C.metrics(initial,p.output).mse):CA.metrics(initial,p.output).err,record={index:p.completed,codec:last.codec,length:last.bytes.length,bytes:last.bytes,frame:medium==="image"?p.output:null,error,warning:last.warning};
+            Batch.keepSnapshot(checkpoints,record);const retained=checkpoints.filter(x=>x.bytes).length;
+            this.q("[data-batch-log]").replaceChildren(...checkpoints.map(x=>this.create("li",x.index.toLocaleString("en-GB")+" · "+(medium==="audio"?CA.names[x.codec]:names[x.codec])+" · "+bytesLabel(x.length)+" · error "+x.error.toFixed(medium==="audio"?5:2)+(x.evicted?" · metadata only":"")+(x.warning?" · "+x.warning:""))));
+            this.drawBatchCheckpoint(medium,initial,p.output,{...record,retained});
+          }});
+        if(result.completed>0)this.batchResult={medium,name:source.name,settings,initial,output:result.output,stream:result.last,completed:result.completed,target:result.target,elapsedMs:result.elapsedMs,cancelled:result.cancelled,error:result.error,snapshots:checkpoints};
+        this.batchSummary(result);
+      }catch(e){this.q("[data-batch-status]").textContent=token.cancelled?"Cancelled before first pass":"Long run stopped: "+e.message;}
+      finally{this.batchRun=null;this.endExport(token);this.syncBatch();}
+    }
+    batchFileName(record,medium){
+      const ext=medium==="audio"?(record.codec==="dpcm"?"dpcm":"wav"):imageExt(record.codec);
+      return "generation-"+String(record.index).padStart(7,"0")+"-"+record.codec+"."+ext;
+    }
+    downloadBatchStream(){
+      const r=this.batchResult,z=r?.stream;if(!z)return;const codec=z.codec,type=r.medium==="audio"?(codec==="dpcm"?"application/octet-stream":"audio/wav"):C.nativeMimes[codec]||C.portableMimes[codec];
+      this.download(new Blob([z.bytes],{type}),r.medium==="audio"?(codec==="dpcm"?"dpcm":"wav"):imageExt(codec),"compression-generation-"+r.completed);
+    }
+    useBatchSource(){
+      const r=this.batchResult;if(!r)return;const name=r.name+" · "+r.completed.toLocaleString("en-GB")+" encoding passes",
+        info={Type:"Long-run decoded output",Encodings:r.completed};
+      if(r.medium==="audio")this.setSource({kind:"audio",name,audio:r.output,info,note:"The latest decoded excerpt, used as a new source."});
+      else this.setSource({kind:"raster",name,frame:r.output,width:r.output.width,height:r.output.height,info,note:"The latest decoded frame, used as a new source."});
+    }
+    exportBatchZip(){
+      const r=this.batchResult;if(!r)return;
+      try{const writer=new X.ZipWriter(),report={format:"heketrocera-compression-batch",version:1,source:r.name,medium:r.medium,target:r.target,completed:r.completed,elapsedMs:r.elapsedMs,cancelled:r.cancelled,error:r.error,settings:C.validateSettings(r.settings),geometry:r.medium==="image"?{width:r.output.width,height:r.output.height}:{rate:r.output.rate,channels:r.output.channels.length,samples:r.output.channels[0].length},checkpoints:r.snapshots.map(x=>({index:x.index,codec:x.codec,bytes:x.length,rmsError:x.error,file:x.bytes?this.batchFileName(x,r.medium):null,warning:x.warning}))};
+        for(const x of r.snapshots)if(x.bytes)writer.add(this.batchFileName(x,r.medium),x.bytes);
+        writer.add("report.json",new TextEncoder().encode(JSON.stringify(report,null,2)));this.download(writer.finish(),"zip","compression-long-run");this.exportStatus("Long-run checkpoint ZIP ready.");
+      }catch(e){this.exportStatus("Checkpoint export failed: "+e.message);}
+    }
+    async exportBatchAnimation(){
+      const r=this.batchResult;if(!r||r.medium!=="image")return;
+      const frames=r.snapshots.filter(x=>x.frame);if(frames.length<2)return;const token=this.beginExport();if(!token)return;
+      try{const w=r.output.width,h=r.output.height,writer=new X.ApngWriter(w,h,frames.length,2);for(let i=0;i<frames.length;i++){abort(token);await writer.add(frames[i].frame.data);this.q("[data-progress]").value=(i+1)/frames.length;await delay(this.env);}abort(token);this.download(writer.finish(),"apng","compression-generation-checkpoints");this.exportStatus("Checkpoint animation ready · "+frames.length+" sampled generations.");}
+      catch(e){this.exportStatus(token.cancelled?"Cancelled.":"Checkpoint animation unavailable: "+e.message);}finally{this.endExport(token);}
     }
     async exportVisualiserStill(){
       const medium=this.source.kind==="audio"?"audio":"image",r=medium==="audio"?this.audioDetail:this.result;if(!r)return;

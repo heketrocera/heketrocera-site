@@ -142,12 +142,16 @@ test('instrument UI starts paused, processes portable stages, changes to audio a
   ws.state.stages=[{codec:'qoi',quality:100}];ws.state.resolution=160;ws.sync(true);
   await ws.processPreview();assert.ok(ws.result,ws.q('[data-process-status]').textContent);assert.match(q('[data-process-status]').textContent,/QOI/);
   assert.equal(q('[data-original]').lastFrame.width,160);assert.equal(q('[data-processed]').lastFrame.width,160);
+  ws.state.batchCount=5;ws.state.batchResolution=16;ws.state.stages=[{codec:'none',quality:100},{codec:'qoi',quality:100}];await ws.startBatch();
+  assert.equal(ws.batchResult.completed,5);assert.equal(ws.batchResult.output.width,16);assert.deepEqual(ws.batchResult.snapshots.map(x=>x.index),[1,2,5]);assert.equal(ws.batchResult.stream.codec,'qoi');
+  assert.match(q('[data-batch-status]').textContent,/Complete · 5 \/ 5 genuine passes/);assert.equal(ws.batchRun,null);
   ws.state.pattern='tone';ws.usePattern();await ws.processPreview();assert.ok(ws.audioResult);assert.equal(q('[data-panel="audio"]').hidden,false);assert.equal(q('[data-panel="colour"]').hidden,true);
   assert.ok(ws.audioDetail.spectra.processed);assert.ok(q('[data-compression-visualiser]').lastFrame);assert.equal(q('[data-panel="audio-generations"]').hidden,false);
   ws.state.audioLoop=true;ws.listen("processed");assert.equal(playback.created,1);assert.equal(playback.starts.length,1);assert.ok(ws.loopPlayback.node.loop);
   ws.loopPlayback.ctx.currentTime=.5;ws.state.audioBits=3;ws.renderSoon();await ws.processPreview();
   assert.equal(playback.starts.length,2);assert.ok(playback.starts[1][1]>.49);assert.ok(playback.stops.length>=1);
   ws.audioStop();assert.equal(playback.closed,1);assert.equal(ws.loopPlayback,null);
+  ws.state.batchCount=3;ws.state.batchAudioMs=20;ws.state.audioStage1='ima';await ws.startBatch();assert.equal(ws.batchResult.completed,3);assert.equal(ws.batchResult.medium,'audio');assert.equal(ws.batchResult.output.channels[0].length,Math.round(ws.state.audioRate*.02));assert.equal(ws.batchResult.stream.codec,'ima');
   ws.state.pattern="synth";ws.usePattern();await ws.processPreview();assert.ok(ws.source.patch);assert.equal(q('[data-patch-fields]').hidden,false);
   ws.rememberLayout();assert.ok(values.has('heketrocera.compression-workspace.layout.v1'));
   consent.set({...consent.get(),compressionWorkspace:false});assert.ok(!values.has('heketrocera.compression-workspace.layout.v1'));

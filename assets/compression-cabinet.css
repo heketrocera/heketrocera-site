@@ -44,3 +44,6 @@
 .compression-cabinet [data-progress] { display:block;margin:.5rem 0; }
 .compression-cabinet [data-route-status],.compression-cabinet [data-visualiser-label],.compression-cabinet [data-temporal-status] { color:var(--it-gold);font-size:.85rem; }
 .compression-cabinet [data-panel="routing"] .it-pair { align-items:start; }
+.cc-batch [data-batch-progress] { width:100%;accent-color:var(--it-gold);height:.8rem; }
+.cc-batch [data-batch-preview] { max-height:24rem;object-fit:contain;image-rendering:pixelated; }
+.cc-batch [data-batch-rate]:empty { display:none; }
