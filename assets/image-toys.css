@@ -82,6 +82,7 @@ body.image-toys-page { max-width: 100rem; }
 .it-layer-details { border-top:1px solid #5e4a2e; padding-top:.45rem; }
 .it-layer-details summary { cursor:pointer; color:var(--it-gold); font:300 .83rem/1.3 "Copperplate Light",Georgia,serif; }
 .it-layer-details[open] summary { margin-bottom:.65rem; }
+.it-source-parameters { margin-top:.65rem; padding-top:.65rem; border-top:1px solid #5e4a2e; }
 .it-text-route { align-items:end; }
 
 /* No Fill is part of the background picker; transparent text previews show
@@ -147,16 +148,21 @@ body.image-toys-page { max-width: 100rem; }
 .it-target-picker-grid { display:grid; grid-template-columns:minmax(9rem,1fr) minmax(0,2fr); min-height:15rem; }
 .it-target-categories,.it-target-options { display:flex; flex-direction:column; gap:.4rem; overflow-y:auto; max-height:min(62dvh,31rem); padding:.75rem; align-items:stretch; }
 .it-target-categories { background:#110d09; border-right:1px solid #6a5536; }
+/* Scrolling columns must retain each row's intrinsic height. Otherwise
+    flex shrink compresses a two-line category to its one-line button minimum,
+    leaving the source subtitle outside the border. */
+.it-target-categories > *, .it-target-options > * { flex-shrink:0; }
 .it-target-category-label,.it-target-section-label { margin:.5rem 0 .15rem; font:300 .78rem/1.4 "Copperplate Light",Georgia,serif; color:#bcaa86; }
 .it-target-category-label:first-child,.it-target-section-label:first-child { margin-top:0; }
-.image-toys .it-target-category { display:flex; flex-direction:column; align-items:flex-start; gap:.2rem; text-align:left; }
-.it-target-category small,.it-target-option small { color:var(--it-muted); font-size:.72rem; overflow-wrap:anywhere; }
+.image-toys .it-target-category,.image-toys .it-target-option { display:grid; grid-template-columns:minmax(0,1fr); grid-auto-rows:max-content; align-content:start; align-items:start; gap:.25rem; height:auto; min-width:0; text-align:left; white-space:normal; overflow-wrap:anywhere; }
+.it-target-category > span,.it-target-option > span { min-width:0; line-height:1.3; }
+.it-target-category small,.it-target-option small { display:block; min-width:0; color:var(--it-muted); font-size:.8rem; line-height:1.35; overflow-wrap:anywhere; }
 .it-target-options h3 { margin:0 0 .2rem; font-size:1.25rem; color:var(--it-gold); }
 .it-target-options-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.4rem; }
-.image-toys .it-target-option { display:flex; flex-direction:column; align-items:flex-start; gap:.25rem; text-align:left; min-height:3rem; overflow-wrap:anywhere; }
+.image-toys .it-target-option { min-height:3rem; }
 @container(max-width:28rem) {
   .it-target-picker-grid { grid-template-columns:minmax(0,1fr); }
-  .it-target-categories { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); max-height:13rem; border-right:0; border-bottom:1px solid #6a5536; }
+  .it-target-categories { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); grid-auto-rows:max-content; align-content:start; max-height:13rem; border-right:0; border-bottom:1px solid #6a5536; }
   .it-target-category-label { grid-column:1/-1; }
   .it-target-options { max-height:45dvh; }
   .it-target-dialog-head { flex-wrap:wrap; gap:.4rem; }

@@ -226,6 +226,12 @@
         this.q('[data-upload-wrap="'+id+'"]').hidden=source!=="image";
         this.q('[data-transparent-wrap="'+id+'"]').hidden=!["text","image"].includes(source);
         for(const key of ["frequency","distortion","angle","cycles"])this.q('[data-key="'+id+"."+key+'"]').disabled=!!this.exporting||["text","image","solid"].includes(source);
+        const keys=new Set(E.sourceParameterDefs(source).map(def=>def[0]));
+        card.querySelector("[data-source-parameters]").hidden=keys.size===0;
+        for(const [key] of E.SOURCE_PARAMETER_DEFS){
+          const label=card.querySelector('[data-source-param="'+key+'"]'),control=this.q('[data-key="'+id+"."+key+'"]');
+          label.hidden=!keys.has(key);control.disabled=!!this.exporting||!keys.has(key)||i<0;
+        }
       }
       this.q("[data-layer-count]").textContent=order.length+" / 4 channels";
       const add=this.q('[data-action="add-layer"]');add.disabled=!!this.exporting||order.length>=E.CHANNEL_IDS.length;

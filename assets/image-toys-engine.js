@@ -24,9 +24,32 @@
     ["frequency","Spatial frequency",1,24,""],["distortion","Distortion",0,100,"%"],
     ["angle","Angle",0,360,"°"],["cycles","Cycles per loop",0,8,""],["opacity","Opacity",0,100,"%"]
   ];
+  // Definition order also determines the source-specific modulation menu.
+  // [key, label, min, max, unit, step, default, applicable sources]
+  const SOURCE_PARAMETER_DEFS=[
+    ["triangleDepth","Recursion depth",0,7,"",1,5,["sierpinski"]],
+    ["carpetDepth","Recursion depth",0,6,"",1,4,["carpet"]],
+    ["iterations","Iterations",4,64,"",1,24,["mandelbrot","julia"]],
+    ["power","Fractal power",2,5,"",1,2,["mandelbrot","julia"]],
+    ["mandelX","Centre X",-2,1,"",.01,-.65,["mandelbrot"]],
+    ["mandelY","Centre Y",-1.5,1.5,"",.01,0,["mandelbrot"]],
+    ["juliaReal","Julia real (c)",-1.5,1.5,"",.001,-.745,["julia"]],
+    ["juliaImag","Julia imaginary (c)",-1.5,1.5,"",.001,.14,["julia"]],
+    ["noiseOctaves","Noise octaves",1,6,"",1,3,["noise"]],
+    ["hexRings","Hexagon rings",1,12,"",1,5,["hexagonal"]],
+    ["tileWidth","Arc thickness",1,20,"%",.5,4.5,["truchet"]],
+    ["tileSeed","Pattern seed",0,99,"",1,0,["truchet"]]
+  ];
+  const SOURCE_PARAMETERS=Object.fromEntries(SOURCE_PARAMETER_DEFS.map(def=>[def[0],def]));
+  const sourceParameterDefs=source=>SOURCE_PARAMETER_DEFS.filter(def=>def[7].includes(source));
+  function sourceParameter(s,key){
+    const [,,lo,hi,,step,initial]=SOURCE_PARAMETERS[key];
+    const raw=Number.isFinite(s[key])?clamp(s[key],lo,hi):initial;
+    return step===1?Math.round(raw):raw;
+  }
   const COLOUR_COMPONENTS=[["hue","Hue",0,360,"°"],["saturation","Saturation",0,100,"%"],["lightness","Lightness",0,100,"%"]];
   const CHANNEL_TARGETS=Object.fromEntries(CHANNEL_IDS.flatMap(id=>[
-    ...CHANNEL_CONTROL_DEFS.map(([key,label,min,max])=>[id+"."+key,[id.toUpperCase()+" · "+label,min,max]]),
+    ...[...CHANNEL_CONTROL_DEFS,...SOURCE_PARAMETER_DEFS].map(([key,label,min,max])=>[id+"."+key,[id.toUpperCase()+" · "+label,min,max]]),
     ...["low","high"].flatMap(colour=>COLOUR_COMPONENTS.map(([key,label,min,max])=>
       [id+"."+colour+"."+key,[id.toUpperCase()+" · "+(colour==="low"?"Shadow":"Highlight")+" "+label.toLowerCase(),min,max]]))
   ]));
@@ -43,6 +66,8 @@
     const source=state[id].source,procedural=!["text","image","solid"].includes(source);
     const section=(label,defs,prefix)=>({label,targets:defs.map(([key,label,min,max,unit])=>({key:prefix+key,label,min,max,unit}))});
     const sections=[section("Source controls",CHANNEL_CONTROL_DEFS.filter(([key])=>key==="opacity"||procedural),id+".")];
+    const specific=sourceParameterDefs(source);
+    if(specific.length)sections.push(section("Source parameters",specific,id+"."));
     if(procedural||source==="image")sections.push(section(source==="image"?"Shadow / background colour":"Shadow colour",COLOUR_COMPONENTS,id+".low."));
     if(procedural||source==="solid")sections.push(section("Highlight colour",COLOUR_COMPONENTS,id+".high."));
     return sections;
@@ -81,7 +106,7 @@
     if(!targets[state.xy.targetY])state.xy.targetY=fallback(state.xy.targetY,"opacity");
   }
   function channelDefaults(id){
-    const common={visible:true,transparent:false,frequency:8,distortion:34,angle:18,cycles:1,opacity:100,blendMode:"normal",low:"#100D14",high:"#FAE5A4"};
+    const common={...Object.fromEntries(SOURCE_PARAMETER_DEFS.map(def=>[def[0],def[6]])),visible:true,transparent:false,frequency:8,distortion:34,angle:18,cycles:1,opacity:100,blendMode:"normal",low:"#100D14",high:"#FAE5A4"};
     const source={
       a:{source:"interference",opacity:65,blendMode:"difference"},
       b:{source:"noise",frequency:6,distortion:42,angle:0,low:"#0C1220",high:"#ACA0D0"},
@@ -196,7 +221,10 @@
       const [,path,component]=match;
       if(!swatches.has(path))swatches.set(path,hexToHsl(get(s,path)));
       swatches.get(path)[component]=value;
-    }else set(s,key,/^[abcd]\.cycles$/.test(key)?Math.round(value):value);
+    }else {
+      const channel=/^[abcd]\.([a-zA-Z]+)$/.exec(key),parameter=channel&&SOURCE_PARAMETERS[channel[1]];
+      set(s,key,channel?.[1]==="cycles"||parameter?.[5]===1?Math.round(value):value);
+    }
   }
   function hexToHsl(hex){
     const [r,g,b]=colour(hex).map(v=>v/255),hi=Math.max(r,g,b),lo=Math.min(r,g,b),d=hi-lo,l=(hi+lo)/2;
@@ -238,10 +266,10 @@
   // Recursive geometry is evaluated directly in each source's coordinate
   // space. Animation offsets are periodic, so export needs no random seed.
   const fract=v=>v-Math.floor(v);
-  function sierpinski(u,v){
+  function sierpinski(u,v,levels){
     let a=1-v,b=u-a*.5,c=v-b;
     if(Math.min(a,b,c)<0)return 0;
-    for(let depth=0;depth<5;depth++){
+    for(let depth=0;depth<levels;depth++){
       if(a>=.5){a=2*a-1;b*=2;c*=2;}
       else if(b>=.5){a*=2;b=2*b-1;c*=2;}
       else if(c>=.5){a*=2;b*=2;c=2*c-1;}
@@ -249,39 +277,52 @@
     }
     return 1;
   }
-  function carpet(u,v){
-    for(let depth=0;depth<4;depth++){
+  function carpet(u,v,levels){
+    for(let depth=0;depth<levels;depth++){
       u*=3;v*=3;
       if(Math.floor(u)===1&&Math.floor(v)===1)return 0;
       u=fract(u);v=fract(v);
     }
     return 1;
   }
-  function escapeFractal(zx,zy,cx,cy){
-    const limit=24;let i=0,r2=zx*zx+zy*zy;
-    while(i<limit&&r2<=4){
-      const next=zx*zx-zy*zy+cx;zy=2*zx*zy+cy;zx=next;r2=zx*zx+zy*zy;i++;
+  // C is the actual complex-plane coefficient; changing the integer power
+  // changes the topology, not just the zoom or the coordinate distortion.
+  function escapeFractal(zx,zy,cx,cy,limit,power,invLogPower,bailout=4){
+    let i=0,r2=zx*zx+zy*zy;
+    while(i<limit&&r2<=bailout){
+      let re=zx*zx-zy*zy,im=2*zx*zy;
+      for(let n=2;n<power;n++){const next=re*zx-im*zy;im=re*zy+im*zx;re=next;}
+      zx=re+cx;zy=im+cy;r2=zx*zx+zy*zy;i++;
     }
-    if(i===limit&&r2<=4)return 1;
-    const smooth=i+1-Math.log2(Math.log2(Math.sqrt(Math.max(4,r2))));
+    if(i===limit&&r2<=bailout)return 1;
+    const smooth=i+1-Math.log2(Math.log2(Math.sqrt(Math.max(4,r2))))*invLogPower;
     return clamp(Math.sqrt(Math.max(0,smooth)/limit));
   }
-  function hexLattice(x,y){
+  function hexLattice(x,y,rings){
     const h=Math.sqrt(3),ax=fract(x)-.5,ay=(fract(y/h)-.5)*h,bx=fract(x-.5)-.5,by=(fract(y/h-.5)-.5)*h;
     const near=ax*ax+ay*ay<bx*bx+by*by,u=near?ax:bx,v=near?ay:by,
       radius=Math.max(Math.abs(u),Math.abs(u)*.5+Math.abs(v)*.8660254);
     // Nested concentric hexagons rather than a rectangular grid.
-    return .5+.5*Math.cos(radius*TAU*5);
+    return .5+.5*Math.cos(radius*TAU*rings);
   }
-  function truchet(x,y){
+  function truchet(x,y,width,seed){
     const ix=Math.floor(x),iy=Math.floor(y),u=fract(x),v=fract(y);
-    const flip=hash(ix,iy)<.5,px=flip?1-u:u;
+    const flip=hash(ix+seed*7919,iy-seed*3571)<.5,px=flip?1-u:u;
     const r=Math.min(Math.abs(Math.hypot(px,v)-.5),Math.abs(Math.hypot(1-px,1-v)-.5));
-    return 1-clamp((r-.045)*22);
+    return 1-clamp((r-width/100)*22);
   }
+  const NOISE_BANDS=[[1,0,0,.64],[2.1,19,0,.25],[4.3,0,13,.11],[8.7,37,0,.05],[17.5,0,31,.025],[35.1,73,0,.0125]];
   function procedural(out,w,h,s,phase){
     const theta=s.angle*Math.PI/180,co=Math.cos(theta),si=Math.sin(theta),t=mod(phase)*TAU*s.cycles,
-      ct=Math.cos(t),st=Math.sin(t),f=s.frequency,dist=s.distortion/100,low=colour(s.low),high=colour(s.high),aspect=w/h;
+      ct=Math.cos(t),st=Math.sin(t),f=s.frequency,dist=s.distortion/100,low=colour(s.low),high=colour(s.high),aspect=w/h,
+      // Resolve and clamp controls once per frame, not once per pixel.
+      triangleDepth=sourceParameter(s,"triangleDepth"),carpetDepth=sourceParameter(s,"carpetDepth"),
+      limit=sourceParameter(s,"iterations"),power=sourceParameter(s,"power"),invLogPower=1/Math.log2(power),
+      animate=s.cycles!==0,shiftX=animate?ct*.12:0,shiftY=animate?st*.12:0,
+      mandelX=sourceParameter(s,"mandelX")+shiftX,mandelY=sourceParameter(s,"mandelY")+shiftY,
+      juliaReal=sourceParameter(s,"juliaReal")+shiftX,juliaImag=sourceParameter(s,"juliaImag")+shiftY,juliaBailout=Math.max(4,juliaReal*juliaReal+juliaImag*juliaImag),
+      octaves=sourceParameter(s,"noiseOctaves"),noiseWeight=NOISE_BANDS.slice(0,octaves).reduce((sum,b)=>sum+b[3],0),
+      rings=sourceParameter(s,"hexRings"),tileWidth=sourceParameter(s,"tileWidth"),tileSeed=sourceParameter(s,"tileSeed");
     for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i+=4){
       const u=(x/w-.5)*aspect,v=y/h-.5,px=(u*co-v*si)*f,py=(u*si+v*co)*f;
       const a=px+Math.sin(py*1.7+t)*dist*1.7,b=py+Math.sin(px*1.5-t)*dist*1.7;
@@ -291,23 +332,27 @@
         case "spiral":k=.5+.5*Math.sin(Math.hypot(a,b)*TAU+Math.atan2(b,a)*3+t);break;
         case "grid":k=(.5+.5*Math.cos(a*TAU+t))*(.5+.5*Math.cos(b*TAU-t));break;
         case "checker":k=(Math.floor(a+ct*.5)+Math.floor(b+st*.5))&1;break;
-        case "noise":{const nx=a+ct*1.7,ny=b+st*1.7;k=.64*noise(nx,ny)+.25*noise(nx*2.1+19,ny*2.1)+.11*noise(nx*4.3,ny*4.3+13);break;}
+        case "noise":{
+          const nx=a+ct*1.7,ny=b+st*1.7;k=0;
+          for(let o=0;o<octaves;o++){const [scale,ox,oy,weight]=NOISE_BANDS[o];k+=weight*noise(nx*scale+ox,ny*scale+oy);}
+          k/=noiseWeight;break;
+        }
         case "grain":k=hash(Math.floor(a*17+ct*11),Math.floor(b*17+st*11));break;
         case "stripes":k=.5+.5*Math.sin(a*TAU+t);break;
-        case "sierpinski":k=sierpinski(fract(a*.26+ct*.14),fract(b*.26+st*.14));break;
-        case "carpet":k=carpet(fract(a*.24+ct*.14),fract(b*.24+st*.14));break;
+        case "sierpinski":k=sierpinski(fract(a*.26+ct*.14),fract(b*.26+st*.14),triangleDepth);break;
+        case "carpet":k=carpet(fract(a*.24+ct*.14),fract(b*.24+st*.14),carpetDepth);break;
         case "mandelbrot":{
-          const zoom=.65+f/6,x0=px/f*3.1/zoom-.65+ct*.12+Math.sin(b*.6+t)*dist*.12,
-            y0=py/f*3.1/zoom+st*.12+Math.sin(a*.6-t)*dist*.12;
-          k=escapeFractal(0,0,x0,y0);break;
+          const zoom=.65+f/6,x0=px/f*3.1/zoom+mandelX+Math.sin(b*.6+t)*dist*.12,
+            y0=py/f*3.1/zoom+mandelY+Math.sin(a*.6-t)*dist*.12;
+          k=escapeFractal(0,0,x0,y0,limit,power,invLogPower);break;
         }
         case "julia":{
           const zoom=.7+f/10,zx=px/f*3.25/zoom+Math.sin(b*.6+t)*dist*.16,
             zy=py/f*3.25/zoom+Math.sin(a*.6-t)*dist*.16;
-          k=escapeFractal(zx,zy,-.745+ct*.12,.14+st*.12);break;
+          k=escapeFractal(zx,zy,juliaReal,juliaImag,limit,power,invLogPower,juliaBailout);break;
         }
-        case "hexagonal":k=hexLattice(a+ct*.25,b+st*.25);break;
-        case "truchet":k=truchet(a*.7+ct*.25,b*.7+st*.25);break;
+        case "hexagonal":k=hexLattice(a+ct*.25,b+st*.25,rings);break;
+        case "truchet":k=truchet(a*.7+ct*.25,b*.7+st*.25,tileWidth,tileSeed);break;
         case "solid":k=1;break;
         case "interference":default:k=.5+.25*(Math.sin(a*TAU+t)+Math.sin(b*TAU-t));break;
       }
@@ -748,5 +793,5 @@
     }
     finish(){if(!this.frames)throw Error("No GIF frames");return new Blob([...this.parts,Uint8Array.of(0x3b)],{type:"image/gif"});}
   }
-  return {defaults,WORDS,FONTS,CHANNEL_IDS,BLEND_MODES,ARP_PATTERNS,arpPlan,visualArp,xyPosition,TARGETS,channelDefaults,activeTargets,targetGroups,repairTargets,hexToHsl,hslToHex,addLayer,removeLayer,randomOther,randomColour,contrastRatio,randomContrastPair,get,set,parameters,wave,procedural,paintText,composite,effect,Renderer,TimeHistory,MAX_DELAY_SECONDS,GifWriter,clamp,mod,path};
+  return {defaults,WORDS,FONTS,CHANNEL_IDS,BLEND_MODES,SOURCE_PARAMETER_DEFS,sourceParameterDefs,ARP_PATTERNS,arpPlan,visualArp,xyPosition,TARGETS,channelDefaults,activeTargets,targetGroups,repairTargets,hexToHsl,hslToHex,addLayer,removeLayer,randomOther,randomColour,contrastRatio,randomContrastPair,get,set,parameters,wave,procedural,paintText,composite,effect,Renderer,TimeHistory,MAX_DELAY_SECONDS,GifWriter,clamp,mod,path};
 });

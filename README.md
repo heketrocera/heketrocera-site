@@ -63,6 +63,12 @@ starts paused; exported animations can also contain flashing imagery.
   Julia set, hexagonal lattice and Truchet tiles. Spatial frequency sets
   repetition density or fractal zoom; distortion warps the geometry,
   and angle, colours and loop cycles behave like the other sources.
+  Additional controls appear for the selected source: Sierpiński recursion
+  depth; Mandelbrot and Julia iterations and integer power; Mandelbrot
+  centre coordinates; Julia complex coefficient; noise octaves; hexagonal
+  ring count; and Truchet arc thickness and pattern seed. These parameters
+  are modulation targets in both the dual waveform and XY modulators.
+  Each channel retains its own values when switching source types.
   Imported images and text
   can optionally have transparent backgrounds for compositing; the final
   output is flattened onto black before the effects rack.

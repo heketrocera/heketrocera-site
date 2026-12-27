@@ -107,6 +107,48 @@ test('all four sources can select geometrical patterns; their controls modify th
   for(let i=0;i<samples.length;i++)for(let j=i+1;j<samples.length;j++)assert.notDeepEqual(samples[i],samples[j],sources[i]+' vs '+sources[j]);
 });
 
+test('source-specific parameters are rendered on all four channels with the engine defaults and steps',()=>{
+  const html=fs.readFileSync(require.resolve('../image-toys/index.html'),'utf8'),s=E.defaults();
+  for(const id of E.CHANNEL_IDS){
+    for(const [key,label,min,max,unit,step,value] of E.SOURCE_PARAMETER_DEFS){
+      const input=html.match(new RegExp('<input type="range" data-key="'+id+'\\.'+key+'"[^>]*>'))[0];
+      for(const [attr,v] of Object.entries({min,max,step,value,'data-unit':unit}))assert.ok(input.includes(attr+'="'+v+'"'),id+'.'+key+' '+attr);
+      assert.equal(s[id][key],value);
+    }
+  }
+});
+test('every source-specific parameter visibly changes its own geometry, preserves periodicity and does not affect unrelated sources',()=>{
+  const s=E.defaults(),w=96,h=64,frame=(source,overrides={},phase=.125)=>E.procedural(pixels(w,h),w,h,{...s.a,source,frequency:4,distortion:0,angle:0,cycles:1,...overrides},phase);
+  for(const [key,label,min,max,unit,step,value,sources] of E.SOURCE_PARAMETER_DEFS){
+    for(const source of sources){
+      const a=frame(source,{[key]:min}),b=frame(source,{[key]:max});
+      assert.notDeepEqual(a,b,source+'.'+key);
+      assert.deepEqual(frame(source,{[key]:max},1.125),b,source+' loop');
+      assert.ok(b.every((n,i)=>i%4!==3||n===255));
+      s.a.source=source;assert.ok(E.activeTargets(s)['a.'+key]);
+    }
+    assert.deepEqual(frame('grid',{[key]:min}),frame('grid',{[key]:max}),key+' grid');
+    s.a.source='grid';assert.equal(E.activeTargets(s)['a.'+key],undefined);
+  }
+  for(const [source,key] of [['sierpinski','triangleDepth'],['carpet','carpetDepth']]){
+    const covered=depth=>frame(source,{[key]:depth}).filter((v,i)=>i%4===0&&v>150).length;
+    assert.ok(covered(0)>covered(2)&&covered(2)>covered(4),source+' recursively removes geometry');
+  }
+});
+
+test('fractal parameters are independent XY and waveform targets, with integer rounding and safe route repair',()=>{
+  const s=E.defaults();s.a.source='julia';const before={...s.a};
+  const groups=E.targetGroups(s),group=groups.find(g=>g.id==='channel-a'),specific=group.sections.find(s=>s.label==='Source parameters');
+  assert.deepEqual(specific.targets.map(t=>t.key),['a.iterations','a.power','a.juliaReal','a.juliaImag']);
+  Object.assign(s.xy,{enabled:true,held:true,targetX:'a.juliaReal',targetY:'a.juliaImag',x:.25,y:.75});
+  Object.assign(s.mod,{enabled:true,target:'a.power',shapeA:'square',mix:0,depth:100});
+  let p=E.parameters(s,.125);assert.equal(p.a.juliaReal,-.75);assert.equal(p.a.juliaImag,.75);assert.equal(p.a.power,4);
+  s.xy.targetX='a.iterations';s.xy.x=.123;assert.equal(E.parameters(s,.125).a.iterations,11);
+  assert.deepEqual(s.a,before);assert.deepEqual(E.parameters(s,.125),E.parameters(s,1.125));
+  s.a.source='carpet';E.repairTargets(s);assert.equal(s.xy.targetX,'a.opacity');assert.equal(s.xy.targetY,'a.opacity');assert.equal(s.mod.target,'a.opacity');
+  assert.ok(E.activeTargets(s)['a.carpetDepth']);assert.ok(!E.activeTargets(s)['a.triangleDepth']);
+});
+
 test('the photosensitivity warning precedes the preview, and playback starts paused',()=>{
   const html=fs.readFileSync(require.resolve('../image-toys/index.html'),'utf8');
   const js=fs.readFileSync(require.resolve('../assets/image-toys.js'),'utf8');
@@ -570,7 +612,7 @@ test('layer controls are shown in compositing order, and routing options follow 
     const sub=new Map(),card={dataset:{layer:id},hidden:false,querySelector(s){if(!sub.has(s))sub.set(s,element());return sub.get(s);}};
     cards.set(id,card);stack.children.push(card);
     for(const attr of ['data-layer-position','data-upload-wrap','data-transparent-wrap'])fields['['+attr+'="'+id+'"]']=element();
-    for(const key of ['frequency','distortion','angle','cycles'])fields['[data-key="'+id+'.'+key+'"]']=element();
+    for(const key of ['frequency','distortion','angle','cycles',...E.SOURCE_PARAMETER_DEFS.map(def=>def[0])])fields['[data-key="'+id+'.'+key+'"]']=element();
   }
   fields['[data-layer-count]']=element();fields['[data-action="add-layer"]']=element();fields['[data-text-route]']=select;
   const ws=Object.assign(Object.create(UI.Workspace.prototype),{state,layerStack:stack,layerCards:cards,exporting:null,q:s=>fields[s],all:s=>targetButtons,doc:{createElement:option}});
@@ -582,7 +624,19 @@ test('layer controls are shown in compositing order, and routing options follow 
   assert.equal(select.value,'b');assert.deepEqual(select.children.map(o=>o.value),['d','c','a','b']);
   assert.ok(E.targetGroups(state).some(g=>g.id==='channel-d'));
   state.mod.target='d.angle';sync();assert.match(targetButtons[0].label.textContent,/D · Angle/);
-  state.d.source='text';sync();assert.equal(fields['[data-transparent-wrap="d"]'].hidden,false);
+  state.d.source='julia';sync();
+  const d=cards.get('d'),field=(key)=>fields['[data-key="d.'+key+'"]'];
+  assert.equal(d.querySelector('[data-source-param="juliaReal"]').hidden,false);
+  assert.equal(d.querySelector('[data-source-param="mandelX"]').hidden,true);
+  assert.equal(field('juliaReal').disabled,false);assert.equal(field('mandelX').disabled,true);
+  state.d.juliaReal=-.4;state.d.source='sierpinski';sync();
+  assert.equal(d.querySelector('[data-source-param="triangleDepth"]').hidden,false);
+  assert.equal(d.querySelector('[data-source-param="juliaReal"]').hidden,true);assert.equal(field('juliaReal').disabled,true);
+  state.d.source='julia';sync();assert.equal(state.d.juliaReal,-.4);
+  ws.exporting={};sync();assert.equal(field('juliaReal').disabled,true);ws.exporting=null;sync();
+  assert.equal(field('juliaReal').disabled,false);
+  state.d.source='text';sync();assert.equal(d.querySelector('[data-source-parameters]').hidden,true);
+  assert.equal(fields['[data-transparent-wrap="d"]'].hidden,false);
   assert.equal(state.mod.target,'d.opacity');assert.match(targetButtons[0].label.textContent,/D · Opacity/);
   E.removeLayer(state,'b');sync();assert.equal(select.value,'d');assert.equal(cards.get('b').hidden,true);assert.equal(fields['[data-action="add-layer"]'].disabled,false);
   assert.ok(!E.targetGroups(state).some(g=>g.id==='channel-b'));
@@ -639,6 +693,14 @@ test('shadow and highlight HSL modulation combines axes and oscillator while pre
   assert.notDeepEqual(original,modulated);
 });
 
+test('picker rows preserve the natural height of both title and subtitle, even in a scrollable category list',()=>{
+  const css=fs.readFileSync(require.resolve('../assets/image-toys.css'),'utf8');
+  assert.match(css,/\.it-target-categories > \*, \.it-target-options > \* \{[^}]*flex-shrink:0/);
+  assert.match(css,/\.image-toys \.it-target-category,\.image-toys \.it-target-option \{[^}]*grid-auto-rows:max-content[^}]*height:auto[^}]*white-space:normal/);
+  assert.match(css,/\.it-target-category small,\.it-target-option small \{[^}]*display:block[^}]*line-height:1.35[^}]*overflow-wrap:anywhere/);
+  assert.match(css,/@container\(max-width:28rem\)[\s\S]*?\.it-target-categories \{[^}]*grid-auto-rows:max-content[^}]*align-content:start/);
+});
+
 test('shared pop-out picker opens at current channel, browses categories, picks independently and restores focus',()=>{
   let focused=null;
   function element(tag='div'){
@@ -665,7 +727,10 @@ test('shared pop-out picker opens at current channel, browses categories, picks 
   const optionIds=()=>descendants(fields['[data-target-options]']).filter(e=>e.dataset.action==='target-select').map(e=>e.dataset.target);
   ws.selectTargetGroup('channel-b');assert.ok(optionIds().includes('b.high.hue'));assert.ok(optionIds().every(key=>key.startsWith('b.')));
   ws.targetSignature=state.layerOrder.join(',');state.b.source='text';ws.syncTargets();assert.deepEqual(optionIds(),['b.opacity']);assert.equal(dialog.open,true);
-  state.b.source='julia';ws.syncTargets();assert.ok(optionIds().includes('b.high.hue'));assert.equal(dialog.open,true);
+  state.b.source='julia';ws.syncTargets();assert.ok(optionIds().includes('b.high.hue'));assert.ok(optionIds().includes('b.juliaReal'));assert.equal(dialog.open,true);
+  const channelButton=descendants(fields['[data-target-groups]']).find(e=>e.dataset.group==='channel-b');
+  assert.equal(channelButton.children.length,2);assert.equal(channelButton.children[0].textContent,'Channel B');
+  assert.equal(channelButton.children[1].tagName,'small');assert.equal(channelButton.children[1].textContent,'Julia set');
   ws.pickTarget('b.high.hue');assert.equal(state.xy.targetX,'b.high.hue');assert.equal(state.xy.targetY,'a.distortion');assert.equal(state.mod.target,'a.distortion');
   assert.equal(dialog.open,false);assert.equal(focused,buttons[1]);assert.match(buttons[1].label.textContent,/B · Highlight hue/);
   ws.openTargetPicker('mod.target',buttons[0]);ws.selectTargetGroup('time');assert.deepEqual(optionIds(),['effects.time.delay','effects.time.decay']);

@@ -215,6 +215,56 @@
                   <label class="it-colour">Shadow<input type="color" data-key="a.low" value="#100D14"></label>
                   <label class="it-colour">Highlight<input type="color" data-key="a.high" value="#FAE5A4"></label>
                 </div>
+                <div class="it-pair it-source-parameters" data-source-parameters hidden>
+                  <label class="it-slider" data-source-param="triangleDepth" hidden>
+                    <span>Recursion depth <output data-value="a.triangleDepth">5</output></span>
+                    <input type="range" data-key="a.triangleDepth" min="0" max="7" step="1" value="5" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="carpetDepth" hidden>
+                    <span>Recursion depth <output data-value="a.carpetDepth">4</output></span>
+                    <input type="range" data-key="a.carpetDepth" min="0" max="6" step="1" value="4" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="iterations" hidden>
+                    <span>Iterations <output data-value="a.iterations">24</output></span>
+                    <input type="range" data-key="a.iterations" min="4" max="64" step="1" value="24" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="power" hidden>
+                    <span>Fractal power <output data-value="a.power">2</output></span>
+                    <input type="range" data-key="a.power" min="2" max="5" step="1" value="2" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="mandelX" hidden>
+                    <span>Centre X <output data-value="a.mandelX">-0.65</output></span>
+                    <input type="range" data-key="a.mandelX" min="-2" max="1" step="0.01" value="-0.65" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="mandelY" hidden>
+                    <span>Centre Y <output data-value="a.mandelY">0</output></span>
+                    <input type="range" data-key="a.mandelY" min="-1.5" max="1.5" step="0.01" value="0" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="juliaReal" hidden>
+                    <span>Julia real (c) <output data-value="a.juliaReal">-0.745</output></span>
+                    <input type="range" data-key="a.juliaReal" min="-1.5" max="1.5" step="0.001" value="-0.745" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="juliaImag" hidden>
+                    <span>Julia imaginary (c) <output data-value="a.juliaImag">0.14</output></span>
+                    <input type="range" data-key="a.juliaImag" min="-1.5" max="1.5" step="0.001" value="0.14" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="noiseOctaves" hidden>
+                    <span>Noise octaves <output data-value="a.noiseOctaves">3</output></span>
+                    <input type="range" data-key="a.noiseOctaves" min="1" max="6" step="1" value="3" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="hexRings" hidden>
+                    <span>Hexagon rings <output data-value="a.hexRings">5</output></span>
+                    <input type="range" data-key="a.hexRings" min="1" max="12" step="1" value="5" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="tileWidth" hidden>
+                    <span>Arc thickness <output data-value="a.tileWidth">4.5%</output></span>
+                    <input type="range" data-key="a.tileWidth" min="1" max="20" step="0.5" value="4.5" data-unit="%" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="tileSeed" hidden>
+                    <span>Pattern seed <output data-value="a.tileSeed">0</output></span>
+                    <input type="range" data-key="a.tileSeed" min="0" max="99" step="1" value="0" data-unit="" disabled>
+                  </label>
+                </div>
               </details>
             </fieldset>
             <fieldset class="it-channel" data-layer="b">
@@ -298,6 +348,56 @@
                   </label>
                   <label class="it-colour">Shadow<input type="color" data-key="b.low" value="#0C1220"></label>
                   <label class="it-colour">Highlight<input type="color" data-key="b.high" value="#ACA0D0"></label>
+                </div>
+                <div class="it-pair it-source-parameters" data-source-parameters>
+                  <label class="it-slider" data-source-param="triangleDepth" hidden>
+                    <span>Recursion depth <output data-value="b.triangleDepth">5</output></span>
+                    <input type="range" data-key="b.triangleDepth" min="0" max="7" step="1" value="5" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="carpetDepth" hidden>
+                    <span>Recursion depth <output data-value="b.carpetDepth">4</output></span>
+                    <input type="range" data-key="b.carpetDepth" min="0" max="6" step="1" value="4" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="iterations" hidden>
+                    <span>Iterations <output data-value="b.iterations">24</output></span>
+                    <input type="range" data-key="b.iterations" min="4" max="64" step="1" value="24" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="power" hidden>
+                    <span>Fractal power <output data-value="b.power">2</output></span>
+                    <input type="range" data-key="b.power" min="2" max="5" step="1" value="2" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="mandelX" hidden>
+                    <span>Centre X <output data-value="b.mandelX">-0.65</output></span>
+                    <input type="range" data-key="b.mandelX" min="-2" max="1" step="0.01" value="-0.65" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="mandelY" hidden>
+                    <span>Centre Y <output data-value="b.mandelY">0</output></span>
+                    <input type="range" data-key="b.mandelY" min="-1.5" max="1.5" step="0.01" value="0" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="juliaReal" hidden>
+                    <span>Julia real (c) <output data-value="b.juliaReal">-0.745</output></span>
+                    <input type="range" data-key="b.juliaReal" min="-1.5" max="1.5" step="0.001" value="-0.745" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="juliaImag" hidden>
+                    <span>Julia imaginary (c) <output data-value="b.juliaImag">0.14</output></span>
+                    <input type="range" data-key="b.juliaImag" min="-1.5" max="1.5" step="0.001" value="0.14" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="noiseOctaves">
+                    <span>Noise octaves <output data-value="b.noiseOctaves">3</output></span>
+                    <input type="range" data-key="b.noiseOctaves" min="1" max="6" step="1" value="3" data-unit="">
+                  </label>
+                  <label class="it-slider" data-source-param="hexRings" hidden>
+                    <span>Hexagon rings <output data-value="b.hexRings">5</output></span>
+                    <input type="range" data-key="b.hexRings" min="1" max="12" step="1" value="5" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="tileWidth" hidden>
+                    <span>Arc thickness <output data-value="b.tileWidth">4.5%</output></span>
+                    <input type="range" data-key="b.tileWidth" min="1" max="20" step="0.5" value="4.5" data-unit="%" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="tileSeed" hidden>
+                    <span>Pattern seed <output data-value="b.tileSeed">0</output></span>
+                    <input type="range" data-key="b.tileSeed" min="0" max="99" step="1" value="0" data-unit="" disabled>
+                  </label>
                 </div>
               </details>
             </fieldset>
@@ -383,6 +483,56 @@
                   <label class="it-colour">Shadow<input type="color" data-key="c.low" value="#10291B"></label>
                   <label class="it-colour">Highlight<input type="color" data-key="c.high" value="#E7C15F"></label>
                 </div>
+                <div class="it-pair it-source-parameters" data-source-parameters hidden>
+                  <label class="it-slider" data-source-param="triangleDepth" hidden>
+                    <span>Recursion depth <output data-value="c.triangleDepth">5</output></span>
+                    <input type="range" data-key="c.triangleDepth" min="0" max="7" step="1" value="5" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="carpetDepth" hidden>
+                    <span>Recursion depth <output data-value="c.carpetDepth">4</output></span>
+                    <input type="range" data-key="c.carpetDepth" min="0" max="6" step="1" value="4" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="iterations" hidden>
+                    <span>Iterations <output data-value="c.iterations">24</output></span>
+                    <input type="range" data-key="c.iterations" min="4" max="64" step="1" value="24" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="power" hidden>
+                    <span>Fractal power <output data-value="c.power">2</output></span>
+                    <input type="range" data-key="c.power" min="2" max="5" step="1" value="2" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="mandelX" hidden>
+                    <span>Centre X <output data-value="c.mandelX">-0.65</output></span>
+                    <input type="range" data-key="c.mandelX" min="-2" max="1" step="0.01" value="-0.65" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="mandelY" hidden>
+                    <span>Centre Y <output data-value="c.mandelY">0</output></span>
+                    <input type="range" data-key="c.mandelY" min="-1.5" max="1.5" step="0.01" value="0" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="juliaReal" hidden>
+                    <span>Julia real (c) <output data-value="c.juliaReal">-0.745</output></span>
+                    <input type="range" data-key="c.juliaReal" min="-1.5" max="1.5" step="0.001" value="-0.745" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="juliaImag" hidden>
+                    <span>Julia imaginary (c) <output data-value="c.juliaImag">0.14</output></span>
+                    <input type="range" data-key="c.juliaImag" min="-1.5" max="1.5" step="0.001" value="0.14" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="noiseOctaves" hidden>
+                    <span>Noise octaves <output data-value="c.noiseOctaves">3</output></span>
+                    <input type="range" data-key="c.noiseOctaves" min="1" max="6" step="1" value="3" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="hexRings" hidden>
+                    <span>Hexagon rings <output data-value="c.hexRings">5</output></span>
+                    <input type="range" data-key="c.hexRings" min="1" max="12" step="1" value="5" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="tileWidth" hidden>
+                    <span>Arc thickness <output data-value="c.tileWidth">4.5%</output></span>
+                    <input type="range" data-key="c.tileWidth" min="1" max="20" step="0.5" value="4.5" data-unit="%" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="tileSeed" hidden>
+                    <span>Pattern seed <output data-value="c.tileSeed">0</output></span>
+                    <input type="range" data-key="c.tileSeed" min="0" max="99" step="1" value="0" data-unit="" disabled>
+                  </label>
+                </div>
               </details>
             </fieldset>
             <fieldset class="it-channel" data-layer="d" hidden>
@@ -466,6 +616,56 @@
                   </label>
                   <label class="it-colour">Shadow<input type="color" data-key="d.low" value="#191126"></label>
                   <label class="it-colour">Highlight<input type="color" data-key="d.high" value="#78C7D7"></label>
+                </div>
+                <div class="it-pair it-source-parameters" data-source-parameters hidden>
+                  <label class="it-slider" data-source-param="triangleDepth" hidden>
+                    <span>Recursion depth <output data-value="d.triangleDepth">5</output></span>
+                    <input type="range" data-key="d.triangleDepth" min="0" max="7" step="1" value="5" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="carpetDepth" hidden>
+                    <span>Recursion depth <output data-value="d.carpetDepth">4</output></span>
+                    <input type="range" data-key="d.carpetDepth" min="0" max="6" step="1" value="4" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="iterations" hidden>
+                    <span>Iterations <output data-value="d.iterations">24</output></span>
+                    <input type="range" data-key="d.iterations" min="4" max="64" step="1" value="24" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="power" hidden>
+                    <span>Fractal power <output data-value="d.power">2</output></span>
+                    <input type="range" data-key="d.power" min="2" max="5" step="1" value="2" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="mandelX" hidden>
+                    <span>Centre X <output data-value="d.mandelX">-0.65</output></span>
+                    <input type="range" data-key="d.mandelX" min="-2" max="1" step="0.01" value="-0.65" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="mandelY" hidden>
+                    <span>Centre Y <output data-value="d.mandelY">0</output></span>
+                    <input type="range" data-key="d.mandelY" min="-1.5" max="1.5" step="0.01" value="0" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="juliaReal" hidden>
+                    <span>Julia real (c) <output data-value="d.juliaReal">-0.745</output></span>
+                    <input type="range" data-key="d.juliaReal" min="-1.5" max="1.5" step="0.001" value="-0.745" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="juliaImag" hidden>
+                    <span>Julia imaginary (c) <output data-value="d.juliaImag">0.14</output></span>
+                    <input type="range" data-key="d.juliaImag" min="-1.5" max="1.5" step="0.001" value="0.14" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="noiseOctaves" hidden>
+                    <span>Noise octaves <output data-value="d.noiseOctaves">3</output></span>
+                    <input type="range" data-key="d.noiseOctaves" min="1" max="6" step="1" value="3" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="hexRings" hidden>
+                    <span>Hexagon rings <output data-value="d.hexRings">5</output></span>
+                    <input type="range" data-key="d.hexRings" min="1" max="12" step="1" value="5" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="tileWidth" hidden>
+                    <span>Arc thickness <output data-value="d.tileWidth">4.5%</output></span>
+                    <input type="range" data-key="d.tileWidth" min="1" max="20" step="0.5" value="4.5" data-unit="%" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="tileSeed" hidden>
+                    <span>Pattern seed <output data-value="d.tileSeed">0</output></span>
+                    <input type="range" data-key="d.tileSeed" min="0" max="99" step="1" value="0" data-unit="" disabled>
+                  </label>
                 </div>
               </details>
             </fieldset>
