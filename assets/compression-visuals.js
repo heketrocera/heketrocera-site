@@ -88,5 +88,55 @@
     }
     history.previous=out;return {frame:out,map,cols,rows,keyframe:false,loss:map.filter(v=>v!==0).length/Math.max(1,map.length)};
   }
-  return {audioViews,imageViews,labels,describe,resolveView,render,coeffs,temporal};
+  // Compact parameter diagrams, not measurements of the source. Axes are
+  // expressed in normalized units and rendered into a fixed SVG viewBox.
+  function parameterChart(kind,s,patch,audio){
+    const result={main:[],reference:[],aux:[],markers:[],caption:"",left:"",right:""},xy=(x,y)=>[12+296*clamp(x),110-100*clamp(y)],
+      line=(points)=>points.map(([x,y],i)=>(i?"L":"M")+xy(x,y).map(v=>v.toFixed(2)).join(" ")).join(" "),
+      sampled=(fn,n=160)=>Array.from({length:n+1},(_,i)=>[i/n,fn(i/n)]),
+      hz=v=>Math.round(v).toLocaleString("en-GB")+" Hz";
+    if(kind==="adsr"&&patch){
+      const e=C.patchProfile(patch,s),a=e.attack/e.step,d=e.decay/e.step,g=e.gateOff/e.step,r=e.release/e.step;
+      result.main=e.gateOff>0?[[0,e.attack>0?0:1],[a,1],[a+d,e.sustain],[g,e.sustain],[g+r,0],[1,0]]:[[0,0],[1,0]];
+      result.markers=[[g,0],[g,1]];result.left="0 ms";result.right=Math.round(e.step*1000)+" ms";
+      result.caption=(s.patchEnvelopeOverride?"Override":"Imported patch")+" · A "+Math.round(e.attack*1000)+" ms · D "+Math.round(e.decay*1000)+" ms · S "+Math.round(e.sustain*100)+"% · R "+Math.round(e.release*1000)+" ms · fitted to note step.";
+    }else if(kind==="filter"&&patch){
+      const e=C.patchProfile(patch,s),alpha=1-Math.exp(-2*Math.PI*e.cutoff/e.rate),lo=20,hi=e.rate/2,f=x=>lo*(hi/lo)**x;
+      result.main=sampled(x=>{const omega=2*Math.PI*f(x)/e.rate,p=1-alpha,den=Math.sqrt(1+p*p-2*p*Math.cos(omega));return e.filter==="highpass"?p*Math.sqrt(2-2*Math.cos(omega))/Math.max(1e-9,den):alpha/Math.max(1e-9,den);});
+      if(e.cutoff>=lo)result.markers=[[Math.log(e.cutoff/lo)/Math.log(hi/lo),0],[Math.log(e.cutoff/lo)/Math.log(hi/lo),1]];
+      result.left="20 Hz";result.right=hz(hi);result.caption="Initial "+e.filter+" · cutoff "+hz(e.cutoff)+" · logarithmic frequency, linear gain. Routed cutoff may move.";
+    }else if(kind==="quantisation"){
+      const scale=2**(s.audioBits-1),q=x=>(clamp(Math.round((2*x-1)*scale),-scale,scale-1)/scale+1)/2;
+      result.reference=[[0,0],[1,1]];result.main=[[0,q(0)]];
+      if(scale<=128){for(let k=-scale+1;k<scale;k++){const x=(1+(k-.5)/scale)/2;result.main.push([x,(1+(k-1)/scale)/2],[x,(1+k/scale)/2]);}result.main.push([1,q(1)]);}
+      else result.main=sampled(q,256);
+      result.left="−1 in";result.right="+1 in";result.caption=s.audioBits+"-bit signed PCM · "+(scale*2).toLocaleString("en-GB")+" levels · output amplitude vertically; gold = quantised, dashed = ideal. Fine steps are below display resolution.";
+    }else if(kind==="spectrum"){
+      const nyquist=s.audioRate/2,wet=s.spectralOn?s.spectralMix/100:0,low=clamp(s.spectralLow/nyquist),high=clamp(s.spectralHigh/nyquist),dry=1-wet;
+      result.reference=[[0,1],[1,1]];result.main=s.spectralLow>Math.min(nyquist,s.spectralHigh)?[[0,dry],[1,dry]]:[[0,low===0?1:dry],[low,low===0?1:dry],[low,1],[high,1],[high,high===1?1:dry],[1,high===1?1:dry]];
+      result.left="0 Hz";result.right=hz(nyquist);result.caption=(s.spectralOn?"FFT passband · "+hz(s.spectralLow)+" – "+hz(s.spectralHigh)+" · "+s.spectralMix+"% wet":"Bypassed")+" · gain vertically; excludes signal-dependent magnitude quantisation and freeze.";
+    }else if(kind==="compressor"){
+      const y=db=>clamp((db+60)/60);
+      result.reference=[[0,y(-60)],[1,y(0)]];result.main=sampled(x=>{const db=x*60-60;return y(s.dynamicsOn?Math.min(0,db+audio.compressorGain(db,s.dynamicsThreshold,s.dynamicsRatio,s.dynamicsKnee)+s.dynamicsMakeup):db);});
+      const t=(s.dynamicsThreshold+60)/60;result.markers=[[t,0],[t,1]];
+      result.left="−60 dB in";result.right="0 dB in";result.caption=(s.dynamicsOn?s.dynamicsRatio+":1 · threshold "+s.dynamicsThreshold+" dB · knee "+s.dynamicsKnee+" dB · make-up +"+s.dynamicsMakeup+" dB":"Bypassed")+" · steady-state output (−60 to 0 dB; peak clipped at 0 dB).";
+    }else if(kind==="dynamics-time"){
+      const attack=s.dynamicsAttack,release=s.dynamicsRelease,on=attack*3,total=on+release*4,depth=s.dynamicsOn?Math.max(0,-audio.compressorGain(0,s.dynamicsThreshold,s.dynamicsRatio,s.dynamicsKnee)):0,max=Math.max(1,depth);
+      result.reference=[[0,1],[0,1-depth/max],[on/total,1-depth/max],[on/total,1],[1,1]];
+      result.main=sampled(x=>{const t=x*total;return 1-(t<on?depth*(1-Math.exp(-t/attack)):depth*(1-Math.exp(-on/attack))*Math.exp(-(t-on)/release))/max;});
+      result.left="0 ms";result.right=Math.round(total)+" ms";result.caption="Gain reduction vertically, from 0 dB (top) to target (bottom), for a 0 dBFS test pulse · attack "+attack+" ms · release "+release+" ms · "+depth.toFixed(1)+" dB target. "+(s.dynamicsOn?"":"Bypassed.");
+    }else if(kind==="chroma"){
+      // Show the spatial support of each chroma sample; 8×4 full-resolution pixels.
+      const cells=(sx,sy,base)=>{let p="";for(let y=0;y<4;y+=sy)for(let x=0;x<8;x+=sx){const a=xy(x/8,base-y/10),b=xy(Math.min(8,x+sx)/8,base-Math.min(4,y+sy)/10);p+="M"+(a[0]+1)+" "+(a[1]+1)+"H"+(b[0]-1)+"V"+(b[1]-1)+"H"+(a[0]+1)+"Z ";}return p;};
+      result.main=cells(s.c1x,s.c1y,1);result.aux=cells(s.c2x,s.c2y,.5);result.left="8 × 4 luma pixels";result.right="Ch. 2 / Ch. 3";
+      result.caption="Gold: channel 2 ("+(32/(s.c1x*s.c1y))+" samples). Cyan: channel 3 ("+(32/(s.c2x*s.c2y))+" samples). Each rectangle averages its covered pixel block.";
+    }else if(kind==="colour-quant"){
+      const step=Math.max(s.lumaQuant>1?s.lumaQuant:0,s.bits<8?255/(2**s.bits-1):0),q=x=>step?Math.round(x*255/step)*step/255:x,span=["ycocg","yuv"].includes(s.space)?510:255,cstep=Math.max(s.chromaQuant>1?s.chromaQuant:0,s.bits<8?span/(2**s.bits-1):0),origin=s.space==="rgb"||span===510?0:128,
+        cq=x=>{const value=x*span-(span===510?255:0);return cstep?(Math.round((value-origin)/cstep)*cstep+origin+(span===510?255:0))/span:x;};
+      result.reference=[[0,0],[1,1]];result.main=sampled(q,256);result.aux=sampled(cq,256);result.left="Min input";result.right="Max input";result.caption="Gold: first-channel quantisation; cyan: colour-difference channels. "+s.bits+" bit · steps "+s.lumaQuant+" / "+s.chromaQuant+". Nominal output range; decoded RGB can differ.";
+    }
+    for(const k of ["main","reference","aux","markers"])if(Array.isArray(result[k]))result[k]=line(result[k]);
+    return result;
+  }
+  return {audioViews,imageViews,labels,describe,resolveView,render,coeffs,temporal,parameterChart};
 });

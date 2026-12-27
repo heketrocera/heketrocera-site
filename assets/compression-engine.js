@@ -185,25 +185,25 @@
     effect:"none",strength:55,effectMix:100,progressive:40,seed:1,corruption:0,generations:1,genMode:"cumulative",feedback:65,stages:[{codec:"jpeg",quality:60},{codec:"webp",quality:45}],
     mod:false,target:"quality1",shapeA:"sine",shapeB:"triangle",cyclesA:1,cyclesB:2,modMix:0,modLow:5,modHigh:95,modMode:"envelope",points:[{x:0,y:.15},{x:.33,y:.85},{x:.66,y:.35},{x:1,y:.15}],
     duration:4,fps:8,loop:"linked",output:"png",outputQuality:90,animFormat:"gif",videoCodec:"vp8",videoBitrate:1000,compare:"side",split:50,scope:"waveform",audioRate:22050,audioBits:8,audioChannels:"original",audioResample:"hold",audioCodec:"wav",audioBitrate:96,
-    patchWave:"original",patchTranspose:0,patchCutoff:100,patchLevel:100,patchFm:100,patchSpeed:100,audioBitMode:"off",audioBitIndex:7,imageBitMode:"off",imageBitIndex:3,imageBitChannel:"luma",audioStages:1,audioStage1:"pcm16",audioStage2:"mulaw",audioStage3:"ima",audioStage4:"alaw",audioGenerations:1,audioGenMode:"cumulative",audioFeedback:65,audioLoop:false,residualGain:2,
+    patchWave:"original",patchTranspose:0,patchCutoff:100,patchLevel:100,patchFm:100,patchSpeed:100,patchEnvelopeOverride:false,patchAttack:40,patchDecay:150,patchSustain:65,patchRelease:120,audioBitMode:"off",audioBitIndex:7,imageBitMode:"off",imageBitIndex:3,imageBitChannel:"luma",audioStages:1,audioStage1:"pcm16",audioStage2:"mulaw",audioStage3:"ima",audioStage4:"alaw",audioGenerations:1,audioGenMode:"cumulative",audioFeedback:65,audioLoop:false,residualGain:2,
     spectralOn:false,spectralBits:8,spectralLow:0,spectralHigh:24000,spectralFreeze:0,freezePoint:25,spectralMix:100,
     packetOn:false,packetLoss:20,packetMs:40,packetConceal:"repeat",bufferShift:0,midSideOn:false,midBits:12,sideBits:6,
     dynamicsOn:false,dynamicsThreshold:-18,dynamicsRatio:4,dynamicsKnee:6,dynamicsAttack:10,dynamicsRelease:120,dynamicsMakeup:0,
     visualiser:"auto",visualBit:3,visualChannel:"luma",visualiserFormat:"apng",visualiserPalette:"gold",
     temporalOn:false,temporalMode:"predict",keyframeInterval:12,keyframeLoss:0,temporalStrength:45,temporalBlock:16,motionX:12,motionY:0,frameDrop:0,frameDuplicate:0,
-    batchCount:1000,batchResolution:64,batchAudioMs:250,batchEffects:false,route1Source:"off",route1Target:"strength",route1Depth:100,route2Source:"off",route2Target:"audioBits",route2Depth:100});
-  const targetDefs={quality1:[0,100],quality2:[0,100],quality3:[0,100],quality4:[0,100],generations:[1,8],bits:[1,8],lumaQuant:[1,64],chromaQuant:[1,64],c1x:[1,4],c1y:[1,4],c2x:[1,4],c2y:[1,4],strength:[0,100],effectMix:[0,100],progressive:[0,100],corruption:[0,100],feedback:[0,100],audioBits:[2,16],audioBitIndex:[0,15],imageBitIndex:[0,7],audioRate:[1000,48000],audioGenerations:[1,8],spectralBits:[2,16],spectralLow:[0,12000],spectralHigh:[500,24000],spectralFreeze:[0,100],spectralMix:[0,100],packetLoss:[0,100],bufferShift:[0,100],midBits:[2,16],sideBits:[2,16],temporalStrength:[0,100],frameDrop:[0,100],motionX:[-64,64],motionY:[-64,64],keyframeLoss:[0,100]};
+    batchCount:1000,batchResolution:64,batchAudioMs:250,batchEffects:false,batchImageCodec:"chain",batchAudioCodec:"chain",batchQuality:60,route1Source:"off",route1Target:"strength",route1Depth:100,route2Source:"off",route2Target:"audioBits",route2Depth:100});
+  const targetDefs={batchQuality:[0,100],quality1:[0,100],quality2:[0,100],quality3:[0,100],quality4:[0,100],generations:[1,8],bits:[1,8],lumaQuant:[1,64],chromaQuant:[1,64],c1x:[1,4],c1y:[1,4],c2x:[1,4],c2y:[1,4],strength:[0,100],effectMix:[0,100],progressive:[0,100],corruption:[0,100],feedback:[0,100],audioBits:[2,16],audioBitIndex:[0,15],imageBitIndex:[0,7],audioRate:[1000,48000],audioGenerations:[1,8],spectralBits:[2,16],spectralLow:[0,12000],spectralHigh:[500,24000],spectralFreeze:[0,100],spectralMix:[0,100],packetLoss:[0,100],bufferShift:[0,100],midBits:[2,16],sideBits:[2,16],temporalStrength:[0,100],frameDrop:[0,100],motionX:[-64,64],motionY:[-64,64],keyframeLoss:[0,100]};
   const choices={pattern:patterns,resolution:[160,320,480,640],space:spaces,decodeSpace:["same",...spaces],range:["full","limited"],decodeRange:["same","full","limited"],c1x:[1,2,4],c1y:[1,2,4],c2x:[1,2,4],c2y:[1,2,4],effect:effects,genMode:["independent","cumulative","feedback"],target:Object.keys(targetDefs),shapeA:shapes,shapeB:shapes,modMode:["envelope","graph","steps"],loop:["linked","pingpong","continuous"],fps:[4,8,12,15,24],duration:[1,2,3,4,6,8],output:Object.keys(imageFormats),animFormat:["gif","apng","animated-webp","png-sequence","webm","mp4"],videoCodec:["vp8","vp9","avc"],compare:["side","split","difference"],scope:["waveform","vectorscope","parade","gamut"],audioRate:[4000,8000,11025,22050,44100,48000],audioChannels:["original","mono","stereo"],audioResample:["hold","linear","average"],audioCodec:["wav","opus-webm","opus-ogg","aac-mp4"]};
   const audioStageChoices=["none","pcm8","pcm16","pcm24","mulaw","alaw","ima","dpcm"];
   const measurementSources=["off","audioError","audioSpectralLoss","audioRatio","audioPacketLoss","imageError","imageRatio","imageBytes","imagePacketLoss"];
   const measurementTargets=["strength","bits","lumaQuant","chromaQuant","c1x","c1y","c2x","c2y","generations","temporalStrength","frameDrop","audioBits","audioGenerations","spectralBits","spectralFreeze","spectralMix","packetLoss","bufferShift","midBits","sideBits"];
-  Object.assign(choices,{batchResolution:[16,32,64,128,160,320,480,640],audioBitMode:["off","keep","remove"],imageBitMode:["off","keep","remove"],imageBitChannel:["luma","red","green","blue","alpha"],patchWave:["original","sine","square","triangle","sawtooth","fm","noise","pink-noise"],audioStage1:audioStageChoices,audioStage2:audioStageChoices,audioStage3:audioStageChoices,audioStage4:audioStageChoices,
+  Object.assign(choices,{batchImageCodec:["chain",...Object.keys(imageFormats),"ycocg-png"],batchAudioCodec:["chain",...audioStageChoices.filter(x=>x!=="none")],batchResolution:[16,32,64,128,160,320,480,640],audioBitMode:["off","keep","remove"],imageBitMode:["off","keep","remove"],imageBitChannel:["luma","red","green","blue","alpha"],patchWave:["original","sine","square","triangle","sawtooth","fm","noise","pink-noise"],audioStage1:audioStageChoices,audioStage2:audioStageChoices,audioStage3:audioStageChoices,audioStage4:audioStageChoices,
     audioGenMode:["independent","cumulative","feedback"],packetConceal:["mute","repeat","interpolate"],
     visualiser:["auto","spectrogram","spectrum","difference-wave","audio-bits","packet-map","audio-generations","dct","image-bits","bytes","temporal-map","image-generations"],
     visualChannel:["luma","red","green","blue","alpha"],visualiserFormat:["apng","gif"],visualiserPalette:["gold","thermal","mono","cyan"],
     temporalMode:["predict","freeze","displace"],temporalBlock:[8,16,32,64],route1Source:measurementSources,route2Source:measurementSources,route1Target:measurementTargets,route2Target:measurementTargets});
   choices.audioCodec.push("mulaw","alaw","ima");
-  const ranges={bits:[1,8],lumaQuant:[1,64],chromaQuant:[1,64],strength:[0,100],effectMix:[0,100],progressive:[0,100],seed:[0,99999],corruption:[0,100],generations:[1,8],feedback:[0,100],cyclesA:[1,8],cyclesB:[1,8],modMix:[0,100],modLow:[0,100],modHigh:[0,100],outputQuality:[0,100],videoBitrate:[100,5000],split:[0,100],audioBits:[2,16],audioBitrate:[16,256],batchCount:[1,1000000],batchAudioMs:[20,8000],audioBitIndex:[0,15],imageBitIndex:[0,7],patchTranspose:[-24,24],patchCutoff:[0,200],patchLevel:[0,200],patchFm:[0,200],patchSpeed:[25,200],audioStages:[1,4],audioGenerations:[1,8],audioFeedback:[0,100],residualGain:[1,8],
+  const ranges={bits:[1,8],lumaQuant:[1,64],chromaQuant:[1,64],strength:[0,100],effectMix:[0,100],progressive:[0,100],seed:[0,99999],corruption:[0,100],generations:[1,8],feedback:[0,100],cyclesA:[1,8],cyclesB:[1,8],modMix:[0,100],modLow:[0,100],modHigh:[0,100],outputQuality:[0,100],videoBitrate:[100,5000],split:[0,100],audioBits:[2,16],audioBitrate:[16,256],batchCount:[1,1000000],batchQuality:[0,100],patchAttack:[0,1000],patchDecay:[0,1500],patchSustain:[0,100],patchRelease:[0,2000],batchAudioMs:[20,8000],audioBitIndex:[0,15],imageBitIndex:[0,7],patchTranspose:[-24,24],patchCutoff:[0,200],patchLevel:[0,200],patchFm:[0,200],patchSpeed:[25,200],audioStages:[1,4],audioGenerations:[1,8],audioFeedback:[0,100],residualGain:[1,8],
     spectralBits:[2,16],spectralLow:[0,12000],spectralHigh:[500,24000],spectralFreeze:[0,100],freezePoint:[0,100],spectralMix:[0,100],
     packetLoss:[0,100],packetMs:[5,250],bufferShift:[0,100],midBits:[2,16],sideBits:[2,16],dynamicsThreshold:[-60,0],dynamicsRatio:[1,20],dynamicsKnee:[0,24],dynamicsAttack:[1,200],dynamicsRelease:[10,1000],dynamicsMakeup:[0,12],
     visualBit:[0,7],keyframeInterval:[1,48],keyframeLoss:[0,100],temporalStrength:[0,100],motionX:[-64,64],motionY:[-64,64],frameDrop:[0,100],frameDuplicate:[0,100],route1Depth:[-100,100],route2Depth:[-100,100]};
@@ -211,7 +211,7 @@
     const s=defaults();for(const [k,v] of Object.entries(input||{})){
       if(Object.hasOwn(choices,k)&&choices[k].includes(v))s[k]=v;
       else if(Object.hasOwn(ranges,k)&&Number.isFinite(v))s[k]=Math.round(clamp(v,...ranges[k]));
-      else if(["mod","audioLoop","spectralOn","packetOn","midSideOn","dynamicsOn","temporalOn","batchEffects"].includes(k)&&typeof v==="boolean")s[k]=v;
+      else if(["mod","audioLoop","spectralOn","packetOn","midSideOn","dynamicsOn","temporalOn","batchEffects","patchEnvelopeOverride"].includes(k)&&typeof v==="boolean")s[k]=v;
     }
     if(Array.isArray(input?.stages)){const stage=input.stages.slice(0,4).filter(x=>x&&formats.includes(x.codec)).map(x=>({codec:x.codec,quality:Number.isFinite(x.quality)?Math.round(clamp(x.quality,0,100)):60}));if(stage.length)s.stages=stage;}
     if(Array.isArray(input?.points)){const pts=input.points.slice(0,24).filter(p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y)).map(p=>({x:clamp(p.x),y:clamp(p.y),...(p.handle&&Number.isFinite(p.handle.x)&&Number.isFinite(p.handle.y)?{handle:{x:clamp(p.handle.x,-1,1),y:clamp(p.handle.y,-1,1)}}:{})}));if(pts.length)s.points=pts;}
@@ -400,13 +400,55 @@
     for(let i=0;i<n;i++)for(let c=0;c<fmt.channels;c++){const p=data.at+i*fmt.align+c*stride,x=stride===1?(bytes[p]-128)/128:stride===2?v.getInt16(p,true)/32768:stride===3?((bytes[p]|bytes[p+1]<<8|bytes[p+2]<<16)<<8>>8)/8388608:v.getInt32(p,true)/2147483648;out[c][i]=x;}
     return {rate:fmt.rate,channels:out,sourceBits:fmt.bits,duration:data.len/(fmt.align*fmt.rate)};
   }
+  function batchStages(s,medium){
+    if(medium==="audio")return s.batchAudioCodec&&s.batchAudioCodec!=="chain"?[s.batchAudioCodec]:Array.from({length:s.audioStages},(_,i)=>s["audioStage"+(i+1)]).filter(x=>x!=="none");
+    return s.batchImageCodec&&s.batchImageCodec!=="chain"?[{codec:s.batchImageCodec,quality:s.batchQuality}]:s.stages.filter(x=>x.codec!=="none");
+  }
+  // Two opaque RGB pixels hold each RGBA pixel's exact reversible YCoCg
+  // components, including both signed chroma high bits and original alpha.
+  // The encoded container is ordinary PNG, not a FLIF bitstream.
+  function packYCoCg(input){
+    const result=frame(input.width*2,input.height);
+    for(let i=0,j=0;i<input.data.length;i+=4,j+=8){
+      const [y,co,cg]=forward(input.data[i],input.data[i+1],input.data[i+2],"ycocg"),a=co+255,b=cg+255;
+      result.data.set([y,a&255,b&255,255,input.data[i+3],(a>>8)|((b>>8)<<1),0,255],j);
+    }return result;
+  }
+  function unpackYCoCg(input){
+    if(input.width%2)throw Error("Invalid packed YCoCg width.");
+    const result=frame(input.width/2,input.height);
+    for(let i=0,j=0;i<result.data.length;i+=4,j+=8){
+      const d=input.data,h=d[j+5];if(h>3||d[j+6]!==0||d[j+3]!==255||d[j+7]!==255)throw Error("Invalid packed YCoCg data.");
+      const rgb=inverse(d[j],d[j+1]+256*(h&1)-255,d[j+2]+256*(h>>1)-255,"ycocg");
+      if(rgb.some(v=>v<0||v>255))throw Error("Invalid packed YCoCg colour.");
+      result.data.set([...rgb,d[j+4]],i);
+    }return result;
+  }
+  // A note is retriggered at each rendered step. Fit the ADSR into that
+  // step, preserving the attack/decay ratio and leaving room for release.
+  function patchProfile(projectData={},overrides={},rate=44100){
+    const signal=projectData.format==="heketrocera-signal-toys",v=projectData.values||{},c=projectData.controls||{},pad=projectData.pad||{},read=(k,d)=>c["data-pad-"+k]??d;
+    const bpm=(signal?v.bpm:Number(read("arp-bpm",120)))*(overrides.patchSpeed??100)/100,arp=signal?v.arp:!!read("arp",false),division=signal?Number(v.division):Number(read("arp-division",8)),step=60/bpm*(arp?4/division:.25),gate=clamp((signal?v.gate:Number(read("arp-gate",72)))/100);
+    const requested=overrides.patchEnvelopeOverride?[overrides.patchAttack/1000,overrides.patchDecay/1000,overrides.patchSustain/100,overrides.patchRelease/1000]:[signal?v.attack:Number(read("attack",.04)),signal?v.decay:Number(read("decay",.18)),signal?v.sustain:Number(read("sustain",65))/100,signal?v.release:Number(read("release",.3))];
+    const [a,d,s,r]=requested,release=arp&&gate===0?0:Math.min(r,step*.8),gateOff=Math.min(arp?step*gate:step,step-release),scale=a+d>gateOff?gateOff/(a+d):1,attack=a*scale,decay=d*scale;
+    const pos=pad.surfaceMode==="graph"?(Pad.pathPosition(pad.pathPoints||[],0,read("path-motion","trace"))||pad.position):pad.position;
+    const cut=signal?Signal.routed(projectData,Signal.signals(projectData,0)).cutoff:pos?.y??.6,cutoff=Math.min(rate*.45,Pad.cutoff(cut)*(overrides.patchCutoff??100)/100);
+    return {step,attack,decay,sustain:clamp(s),release,gateOff,requested,cutoff,rate,filter:signal?v.filter:read("filter","lowpass")};
+  }
+  function patchEnvelopeValue(e,t){
+    if(t<0||t>=e.step||e.gateOff<=0)return 0;
+    if(t<e.attack)return t/e.attack;
+    if(t<e.attack+e.decay)return 1-(1-e.sustain)*(t-e.attack)/e.decay;
+    if(t<e.gateOff)return e.sustain;
+    return e.release>0?e.sustain*clamp(1-(t-e.gateOff)/e.release):0;
+  }
   function renderPatch(projectData,duration=4,rate=44100,overrides={}){
     // Original synthesis from imported patch settings; no recorded notes,
     // mic/loop samples or feedback measurements were stored in the JSON.
     const signal=projectData.format==="heketrocera-signal-toys",v=signal?projectData.values:null,c=projectData.controls||{},pad=projectData.pad||{},read=(k,d)=>c["data-pad-"+k]??d,n=Math.round(clamp(duration,.25,8)*rate),out=new Float32Array(n);
     const bpm=(signal?v.bpm:Number(read("arp-bpm",120)))*(overrides.patchSpeed??100)/100,division=signal?Number(v.division):Number(read("arp-division",8)),arp=signal?v.arp:!!read("arp",false),step=60/bpm*(arp?4/division:.25),waveform=overrides.patchWave&&overrides.patchWave!=="original"?overrides.patchWave:signal?v.wave:read("wave","sine"),volume=signal?v.volume:Number(read("volume",25))/100,
       key=Pad.manualKey(signal?v.key:read("manual-key","0:minor")),gate=(signal?v.gate:Number(read("arp-gate",72)))/100,ratio=signal?v.fmRatio:Number(read("fm-ratio",2)),fm=(signal?v.fmIndex:Number(read("fm-index",2)))*(overrides.patchFm??100)/100;
-    let index=-1,frequency=440,cut=.6,phase=0,lp=0,pink=0,sustain=signal?v.sustain:Number(read("sustain",70))/100;
+    const envelope=patchProfile(projectData,overrides,rate);let index=-1,frequency=440,cut=.6,phase=0,lp=0,pink=0;
     for(let i=0;i<n;i++){const t=i/rate,newIndex=Math.floor(t/step);
       if(index!==newIndex){index=newIndex;const beat=t*bpm/60;
         if(signal){const effective=Signal.routed(projectData,Signal.signals(projectData,beat));frequency=Signal.noteFor(effective,index).frequency;cut=effective.cutoff;}
@@ -414,10 +456,9 @@
       }
       phase=mod(phase+Math.min(rate*.45,frequency*2**((overrides.patchTranspose??0)/12))/rate);const p=phase,noise=hash(i,91)/0xffffffff*2-1;
       let value=waveform==="square"?(p<.5?1:-1):waveform==="triangle"?1-4*Math.abs(p-.5):waveform==="sawtooth"?2*p-1:waveform==="noise"?noise:waveform==="pink-noise"?(pink=.985*pink+.015*noise)*5:waveform==="fm"?Math.sin(TAU*p+Math.sin(TAU*p*ratio)*fm):Math.sin(TAU*p);
-      const time=mod(t,step),on=arp?step*gate:step,attack=Math.min(on*.3,signal?v.attack:Number(read("attack",.02))),release=Math.min(.02,on*.3,signal?v.release:Number(read("release",.15))),
-        env=Math.max(0,Math.min(1,time/Math.max(.001,attack),(on-time)/Math.max(.001,release))),alpha=1-Math.exp(-TAU*Math.min(rate*.45,Pad.cutoff(cut)*(overrides.patchCutoff??100)/100)/rate);
-      lp+=alpha*(value-lp);out[i]=clamp((signal?v.filter:read("filter","lowpass"))==="highpass"?value-lp:lp,-1,1)*Math.min(.35,volume*(overrides.patchLevel??100)/100)*env*(.5+.5*sustain)*Math.min(1,i/128,(n-i)/128);
+      const env=patchEnvelopeValue(envelope,mod(t,step)),alpha=1-Math.exp(-TAU*Math.min(rate*.45,Pad.cutoff(cut)*(overrides.patchCutoff??100)/100)/rate);
+      lp+=alpha*(value-lp);out[i]=clamp((signal?v.filter:read("filter","lowpass"))==="highpass"?value-lp:lp,-1,1)*Math.min(.35,volume*(overrides.patchLevel??100)/100)*env*Math.min(1,i/128,(n-i)/128);
     }return {rate,channels:[out]};
   }
-  return {MAX_PIXELS,MAX_FILE,MAX_AUDIO,MAX_FRAME_PIXELS,imageFormats,nativeMimes,portableMimes,patterns,spaces,spaceLabels,rangeLabels,formats,effects,choices,ranges,targetDefs,measurementSources,measurementTargets,routeSettings,identify,size,frame,pattern,forward,inverse,planes,subsample,colourProcess,bitplaneImage,blend,difference,metrics,artefact,mutate,mutationBounds,defaults,validateSettings,project,readRecipe,wave,modulation,effective,animationPlan,animationPhase,generationInput,encodeQoi,decodeQoi,encodePnm,decodePnm,encodeTga,decodeTga,encodePcx,decodePcx,encodeRgbe,decodeRgbe,encodePortable,decodePortable,tone,processAudio,wav,readWav,renderPatch,clamp,mod};
+  return {MAX_PIXELS,MAX_FILE,MAX_AUDIO,MAX_FRAME_PIXELS,imageFormats,nativeMimes,portableMimes,patterns,spaces,spaceLabels,rangeLabels,formats,effects,choices,ranges,targetDefs,measurementSources,measurementTargets,routeSettings,identify,size,frame,pattern,forward,inverse,planes,subsample,colourProcess,bitplaneImage,blend,difference,metrics,artefact,mutate,mutationBounds,defaults,validateSettings,project,readRecipe,wave,modulation,effective,animationPlan,animationPhase,generationInput,encodeQoi,decodeQoi,encodePnm,decodePnm,encodeTga,decodeTga,encodePcx,decodePcx,encodeRgbe,decodeRgbe,encodePortable,decodePortable,tone,processAudio,wav,readWav,batchStages,packYCoCg,unpackYCoCg,patchProfile,patchEnvelopeValue,renderPatch,clamp,mod};
 });

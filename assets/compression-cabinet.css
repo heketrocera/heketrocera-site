@@ -47,3 +47,17 @@
 .cc-batch [data-batch-progress] { width:100%;accent-color:var(--it-gold);height:.8rem; }
 .cc-batch [data-batch-preview] { max-height:24rem;object-fit:contain;image-rendering:pixelated; }
 .cc-batch [data-batch-rate]:empty { display:none; }
+
+.cc-parameter-chart { margin:.65rem 0; min-width:0; display:grid; gap:.25rem; }
+.cc-parameter-chart figcaption { color:var(--it-gold); font-size:.85rem; }
+.cc-parameter-chart svg { display:block; width:100%; height:auto; background:#090705; border:1px solid #6b583c; border-radius:.25rem; }
+.cc-parameter-chart svg path { fill:none; stroke-width:1.5; vector-effect:non-scaling-stroke; stroke-linejoin:round; }
+.cc-parameter-chart .cc-param-grid { stroke:#493c2c; stroke-width:.65; }
+.cc-parameter-chart [data-param-line="main"] { stroke:#f4d997; }
+.cc-parameter-chart [data-param-line="aux"] { stroke:#83b2c5; }
+.cc-parameter-chart [data-param-line="reference"] { stroke:#a99b81; stroke-dasharray:4 3; stroke-width:1; }
+.cc-parameter-chart [data-param-line="markers"] { stroke:#bd805e; stroke-dasharray:2 3; stroke-width:1; }
+.cc-parameter-chart[data-param-chart="chroma"] [data-param-line="main"] { fill:#f4d99730; }
+.cc-parameter-chart[data-param-chart="chroma"] [data-param-line="aux"] { fill:#83b2c530; }
+.cc-parameter-axes { display:flex; justify-content:space-between; gap:.5rem; color:var(--it-muted); font-size:.72rem; }
+.cc-parameter-chart output { display:block; margin:0; font-size:.78rem; }

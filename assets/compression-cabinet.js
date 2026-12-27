@@ -7,11 +7,11 @@
   "use strict";
   const delay=(env,ms=0)=>new Promise(resolve=>env.setTimeout(resolve,ms)),clamp=C.clamp,clone=s=>JSON.parse(JSON.stringify(s)),SVG="http://www.w3.org/2000/svg";
   const bytesLabel=n=>n>=1024*1024?(n/1024/1024).toFixed(2)+" MiB":n>=1024?(n/1024).toFixed(1)+" KiB":n+" B";
-  const names={none:"No encoding",...C.imageFormats};
+  const names={none:"No encoding",...C.imageFormats,"ycocg-png":"YCoCg-R packed PNG"};
   const audioNames={wav:"PCM WAV",mulaw:"G.711 μ-law WAV",alaw:"G.711 A-law WAV",ima:"IMA ADPCM WAV","opus-webm":"Opus / WebM","opus-ogg":"Opus / Ogg","aac-mp4":"AAC / MP4"};
   const patternNames={bars:"Colour bars",gradient:"Colour gradient",chroma:"Chroma resolution",zone:"Zone plate",noise:"Seeded noise",alpha:"Transparency ramp",tone:"440 Hz test tone",sweep:"Frequency sweep",synth:"Synth patch"};
   const mimeCandidates={vp8:["video/webm;codecs=vp8"],vp9:["video/webm;codecs=vp9"],avc:["video/mp4;codecs=avc1.42001f"],"opus-webm":["audio/webm;codecs=opus"],"opus-ogg":["audio/ogg;codecs=opus"],"aac-mp4":["audio/mp4;codecs=mp4a.40.2"]};
-  const imageExt=codec=>codec==="jpeg"?"jpg":codec==="rgbe"?"hdr":codec;
+  const imageExt=codec=>codec==="jpeg"?"jpg":codec==="rgbe"?"hdr":codec==="ycocg-png"?"png":codec;
   const mediaExtension=codec=>({"opus-webm":"webm","opus-ogg":"ogg","aac-mp4":"m4a"})[codec]||codec;
   const isVisual=source=>source?.kind!=="audio";
   const fits=(w,h,edge)=>{const scale=edge/Math.max(w,h);return [Math.max(1,Math.round(w*scale)),Math.max(1,Math.round(h*scale))];};
@@ -76,6 +76,7 @@
       finally{this.env.URL.revokeObjectURL(url);}
     }
     async encode(frame,format,quality){
+      if(format==="ycocg-png")return this.encode(C.packYCoCg(frame),"png",100);
       const portable=C.encodePortable(frame,format);if(portable)return portable;
       if(format==="gif"){const gif=new I.GifWriter(frame.width,frame.height,10,true,50);gif.add(frame.data,10);return new Uint8Array(await gif.finish().arrayBuffer());}
       const mime=C.nativeMimes[format];if(!mime)throw Error("Encoder unavailable for "+format);
@@ -84,6 +85,7 @@
       return new Uint8Array(await blob.arrayBuffer());
     }
     async decode(bytes,format){
+      if(format==="ycocg-png")return C.unpackYCoCg(await this.decode(bytes,"png"));
       const portable=C.decodePortable(bytes,format);if(portable)return portable;
       const mime=C.nativeMimes[format];if(!mime)throw Error("Decoder unavailable for "+format);
       const image=await this.decodeImage(new Blob([bytes],{type:mime}));
@@ -345,7 +347,16 @@
       vv.value=allowed.includes(s.visualiser)?s.visualiser:"auto";this.q('[data-key="visualBit"]').disabled=busy||audio;this.q('[data-key="visualChannel"]').disabled=busy||audio;
       const modeTarget=this.q('[data-key="target"]');for(const option of Array.from(modeTarget.options)){const aa=/^(audio|spectral|packet|buffer|midBits|sideBits)/.test(option.value);option.disabled=aa!==audio;}
       this.drawRoutes();this.syncBatch();
+      for(const key of ["patchAttack","patchDecay","patchSustain","patchRelease"])this.q('[data-key="'+key+'"]').disabled=busy||!patch||!s.patchEnvelopeOverride;
+      if(redrawGraph)this.drawParameters();
       this.q("[data-original-pane]").hidden=!audio&&s.compare!=="side";this.q("[data-monitors]").dataset.compare=audio?"side":s.compare;this.visibility();
+    }
+    drawParameters(){
+      for(const figure of this.all("[data-param-chart]")){
+        const chart=V.parameterChart(figure.dataset.paramChart,this.state,this.source.patch,CA);
+        for(const key of ["main","reference","aux","markers"])figure.querySelector('[data-param-line="'+key+'"]').setAttribute("d",chart[key]);
+        for(const key of ["left","right","caption"])figure.querySelector('[data-param-label="'+key+'"]').textContent=chart[key];
+      }
     }
     renderStages(){
       this.stageList.replaceChildren(...this.state.stages.map((stage,i)=>{
@@ -633,7 +644,10 @@
     syncBatch(){
       const audio=this.source.kind==="audio",run=this.batchRun,busy=!!this.exporting,done=this.batchResult;
       this.q("[data-batch-image]").hidden=audio;this.q("[data-batch-audio]").hidden=!audio;
-      const stages=audio?Array.from({length:this.state.audioStages},(_,i)=>this.state["audioStage"+(i+1)]).filter(x=>x!=="none"):this.state.stages.filter(x=>x.codec!=="none").map(x=>x.codec);
+      const stages=C.batchStages(this.state,audio?"audio":"image").map(x=>audio?x:x.codec);
+      this.q("[data-batch-image-codec]").hidden=audio;this.q("[data-batch-audio-codec]").hidden=!audio;
+      this.q("[data-batch-quality]").hidden=audio||!["jpeg","webp"].includes(this.state.batchImageCodec);
+      this.q("[data-batch-codec-note]").textContent=audio?(this.state.batchAudioCodec==="chain"?"Uses audio codec chain.":"Direct local codec; bit depth is determined by the selected codec."):this.state.batchImageCodec==="ycocg-png"?"FLIF-inspired experiment: reversible YCoCg packed into opaque RGB PNG pixels. Downloaded stream contains packed data, not a normal image or FLIF. Use latest decode as source to restore the raster.":this.state.batchImageCodec==="chain"?"Uses image codec chain and its stage quality automation.":"Direct codec, independent of the preview chain. JPEG and WebP use the quality above; animate it with the Long-run direct codec quality target.";
       const label=stages.map(x=>audio?CA.names[x]:names[x]).join(" → ");
       this.q("[data-batch-source]").textContent=(audio?"Audio · first "+this.state.batchAudioMs+" ms at "+this.state.audioRate.toLocaleString("en-GB")+" Hz":"Image · current frame, "+this.state.batchResolution+" px longest edge")+(label?" · "+label:" · select at least one real codec");
       this.action("batch-start").disabled=busy||!!this.live||this.loading||!stages.length;
@@ -658,7 +672,7 @@
     async startBatch(){
       if(this.exporting||this.live||this.loading)return;
       const source=this.source,medium=source.kind==="audio"?"audio":"image",settings=this.routeSettings(clone(this.state),medium),
-        stages=medium==="audio"?Array.from({length:settings.audioStages},(_,i)=>settings["audioStage"+(i+1)]).filter(x=>x!=="none"):settings.stages.filter(x=>x.codec!=="none");
+        stages=C.batchStages(settings,medium);
       if(!stages.length){this.q("[data-batch-status]").textContent="Choose at least one actual codec.";return;}
       const token=this.beginExport();if(!token)return;token.paused=false;this.batchRun=token;this.batchResult=null;this.syncBatch();
       this.q("[data-batch-log]").replaceChildren();this.q("[data-batch-metrics]").replaceChildren();this.q("[data-batch-progress]").value=0;this.q("[data-batch-status]").textContent="Preparing source…";this.q("[data-batch-rate]").textContent="";
@@ -676,10 +690,10 @@
           let input,codec,bytes,output,warning="";
           if(medium==="image"){
             input=s.genMode==="independent"?initial:s.genMode==="feedback"?C.blend(initial,last,s.feedback/100):last;
-            const configured=s.stages.filter(x=>x.codec!=="none"),stage=configured[index%configured.length];codec=stage.codec;
+            const configured=C.batchStages(s,medium),stage=configured[index%configured.length];codec=stage.codec;
             if(s.batchEffects)input=C.artefact(C.bitplaneImage(C.colourProcess(input,s),s),s,phase,index,last);
             const clean=await this.encode(input,codec,stage.quality);bytes=clean;
-            if(s.batchEffects&&s.corruption){const [start,end]=C.mutationBounds(clean,codec);bytes=C.mutate(clean,s.corruption,s.seed+index,start,end);}
+            if(s.batchEffects&&s.corruption){const [start,end]=C.mutationBounds(clean,codec==="ycocg-png"?"png":codec);bytes=C.mutate(clean,s.corruption,s.seed+index,start,end);}
             try{output=await this.decode(bytes,codec);if(output.width!==initial.width||output.height!==initial.height)throw Error("Decoded dimensions changed");}
             catch(e){if(bytes===clean)throw e;warning="Mutated stream rejected; clean decode retained";output=await this.decode(clean,codec);if(output.width!==initial.width||output.height!==initial.height)throw Error("Decoded dimensions changed");}
           }else{
@@ -710,8 +724,8 @@
       return "generation-"+String(record.index).padStart(7,"0")+"-"+record.codec+"."+ext;
     }
     downloadBatchStream(){
-      const r=this.batchResult,z=r?.stream;if(!z)return;const codec=z.codec,type=r.medium==="audio"?(codec==="dpcm"?"application/octet-stream":"audio/wav"):C.nativeMimes[codec]||C.portableMimes[codec];
-      this.download(new Blob([z.bytes],{type}),r.medium==="audio"?(codec==="dpcm"?"dpcm":"wav"):imageExt(codec),"compression-generation-"+r.completed);
+      const r=this.batchResult,z=r?.stream;if(!z)return;const codec=z.codec,type=r.medium==="audio"?(codec==="dpcm"?"application/octet-stream":"audio/wav"):C.nativeMimes[codec==="ycocg-png"?"png":codec]||C.portableMimes[codec];
+      this.download(new Blob([z.bytes],{type}),r.medium==="audio"?(codec==="dpcm"?"dpcm":"wav"):imageExt(codec),"compression-generation-"+r.completed+(codec==="ycocg-png"?"-ycocg-packed":""));
     }
     useBatchSource(){
       const r=this.batchResult;if(!r)return;const name=r.name+" · "+r.completed.toLocaleString("en-GB")+" encoding passes",

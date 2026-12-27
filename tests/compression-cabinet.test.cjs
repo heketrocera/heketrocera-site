@@ -145,6 +145,13 @@ test('instrument UI starts paused, processes portable stages, changes to audio a
   ws.state.batchCount=5;ws.state.batchResolution=16;ws.state.stages=[{codec:'none',quality:100},{codec:'qoi',quality:100}];await ws.startBatch();
   assert.equal(ws.batchResult.completed,5);assert.equal(ws.batchResult.output.width,16);assert.deepEqual(ws.batchResult.snapshots.map(x=>x.index),[1,2,5]);assert.equal(ws.batchResult.stream.codec,'qoi');
   assert.match(q('[data-batch-status]').textContent,/Complete · 5 \/ 5 genuine passes/);assert.equal(ws.batchRun,null);
+  ws.state.batchImageCodec='pcx';ws.state.stages=[{codec:'none',quality:100}];ws.state.batchCount=2;ws.sync(true);
+  assert.equal(ws.action('batch-start').disabled,false);assert.match(q('[data-batch-source]').textContent,/PCX/);await ws.startBatch();
+  assert.equal(ws.batchResult.completed,2);assert.equal(ws.batchResult.stream.codec,'pcx');assert.equal(ws.batchResult.stream.bytes[0],10);
+  ws.state.batchImageCodec='jpeg';ws.sync();assert.equal(q('[data-batch-quality]').hidden,false);
+  ws.state.batchImageCodec='ycocg-png';ws.sync();assert.equal(q('[data-batch-quality]').hidden,true);assert.match(q('[data-batch-codec-note]').textContent,/not a normal image or FLIF/);
+  ws.state.batchImageCodec='chain';ws.state.stages=[{codec:'qoi',quality:100}];
+  const chroma=q('[data-param-chart="chroma"]'),before=chroma.querySelector('[data-param-line="main"]').getAttribute('d');ws.state.c1x=4;ws.sync();assert.notEqual(chroma.querySelector('[data-param-line="main"]').getAttribute('d'),before);
   ws.state.pattern='tone';ws.usePattern();await ws.processPreview();assert.ok(ws.audioResult);assert.equal(q('[data-panel="audio"]').hidden,false);assert.equal(q('[data-panel="colour"]').hidden,true);
   assert.ok(ws.audioDetail.spectra.processed);assert.ok(q('[data-compression-visualiser]').lastFrame);assert.equal(q('[data-panel="audio-generations"]').hidden,false);
   ws.state.audioLoop=true;ws.listen("processed");assert.equal(playback.created,1);assert.equal(playback.starts.length,1);assert.ok(ws.loopPlayback.node.loop);
@@ -152,7 +159,13 @@ test('instrument UI starts paused, processes portable stages, changes to audio a
   assert.equal(playback.starts.length,2);assert.ok(playback.starts[1][1]>.49);assert.ok(playback.stops.length>=1);
   ws.audioStop();assert.equal(playback.closed,1);assert.equal(ws.loopPlayback,null);
   ws.state.batchCount=3;ws.state.batchAudioMs=20;ws.state.audioStage1='ima';await ws.startBatch();assert.equal(ws.batchResult.completed,3);assert.equal(ws.batchResult.medium,'audio');assert.equal(ws.batchResult.output.channels[0].length,Math.round(ws.state.audioRate*.02));assert.equal(ws.batchResult.stream.codec,'ima');
+  ws.state.batchAudioCodec='mulaw';ws.state.audioStage1='none';ws.state.batchCount=2;ws.sync();assert.equal(q('[data-batch-image-codec]').hidden,true);assert.equal(q('[data-batch-audio-codec]').hidden,false);await ws.startBatch();assert.equal(ws.batchResult.completed,2);assert.equal(ws.batchResult.stream.codec,'mulaw');
   ws.state.pattern="synth";ws.usePattern();await ws.processPreview();assert.ok(ws.source.patch);assert.equal(q('[data-patch-fields]').hidden,false);
+  const envelope=q('[data-param-chart="adsr"]'),curve=envelope.querySelector('[data-param-line="main"]'),imported=curve.getAttribute('d');assert.ok(imported);
+  assert.equal(q('[data-key="patchAttack"]').disabled,true);
+  ws.state.patchEnvelopeOverride=true;ws.state.patchAttack=1;ws.state.patchDecay=1;ws.state.patchSustain=10;ws.sync();
+  assert.equal(q('[data-key="patchAttack"]').disabled,false);assert.notEqual(curve.getAttribute('d'),imported);assert.match(envelope.querySelector('[data-param-label="caption"]').textContent,/Override/);
+  assert.ok(q('[data-param-chart="compressor"]').querySelector('[data-param-line="main"]').getAttribute('d'));
   ws.rememberLayout();assert.ok(values.has('heketrocera.compression-workspace.layout.v1'));
   consent.set({...consent.get(),compressionWorkspace:false});assert.ok(!values.has('heketrocera.compression-workspace.layout.v1'));
 });

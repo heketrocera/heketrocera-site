@@ -467,8 +467,10 @@ not embedded; uploaded image layers may be reattached.
 The dedicated batch panel accepts **1–1,000,000 completed round-trips**.
 It is deliberately separate from the eight-generation interactive preview.
 Specify a small image working edge (down to 16 pixels) or a short audio
-excerpt (down to 20 ms), then start an explicit job. The selected codec
-chain cycles through its actual encoding stages, omitting “No codec”;
+excerpt (down to 20 ms), then start an explicit job. Select an independent
+image/audio compression type or use the corresponding preview codec chain.
+Direct JPEG/WebP has its own quality control and modulation target; direct audio uses a fixed codec
+precision. Chain mode cycles through actual encoding stages, omitting “No codec”;
 cumulative, independent and feedback modes are respected. Optional
 preprocessing reapplies the configured compression artefacts each pass.
 No pass is skipped, treated as an extrapolation, or counted merely because
@@ -488,3 +490,27 @@ are evicted. Export the latest actual stream, a ZIP with retained checkpoint
 streams and report, an image checkpoint APNG, or use the latest decoded
 output as a fresh source. The APNG samples real checkpoints rather than
 attempting a million-frame animation.
+
+
+### Compression parameter diagrams
+
+The Colour laboratory displays the actual subsampling block geometry and
+nominal quantisation transfers. Audio laboratory shows signed PCM quantisation.
+Patch controls include an editable ADSR override and initial one-pole filter
+response. Imported envelope settings remain the default; attack and decay are
+fitted proportionally and release is bounded to the retrigger interval of
+the approximate offline synthesiser. The envelope plot uses the same
+calculation as the audio render. Audio effects display the FFT passband,
+steady-state compressor characteristic and an illustrative compressor gain
+response to a test pulse. These parameter diagrams are not signal measurements;
+the existing compression visualisers display measured source/output data.
+
+The Long-run encoder offers direct JPEG, PNG, WebP, GIF, QOI, TGA, PCX,
+Netpbm and RGBE, plus a reversible YCoCg-R packing experiment. The latter
+stores every component and alpha in two opaque RGB pixels per source pixel,
+round-trips them through a standard PNG encoder and reverses the transform.
+The raw downloaded stream is packed PNG, not FLIF or a normal-viewable
+raster; **Use latest decode as source** restores the image. FLIF, FLAC,
+Opus and AAC long-run codecs are explicitly unavailable, rather than
+simulated or counted as genuine encodings. PCM, G.711, IMA ADPCM and the
+laboratory DPCM scheme are supported locally for audio round-trips.
