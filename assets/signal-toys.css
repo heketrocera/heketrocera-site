@@ -1,0 +1,39 @@
+/* Signal Toys shares the recessed Heketrocera instrument surfaces. */
+.st-grid { gap:1rem; }
+.st-preview { grid-column:span 7; }
+.st-pad-panel { grid-column:span 5; }
+.st-routing { grid-column:1/-1; }
+.st-monitor { aspect-ratio:auto; position:relative; display:block; }
+.st-monitor canvas { width:100%; height:auto; }
+.st-scanline { position:absolute; left:0; right:0; height:1px; background:#ffd563; box-shadow:0 0 3px #ffd563; pointer-events:none; opacity:.65; }
+.st-scope { border:1px solid #6b583c; background:#090705; border-radius:.25rem; }
+.st-scope canvas { width:100%; height:3.4rem; display:block; }
+.st-meters { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.65rem; color:var(--it-muted); font:300 .8rem/1.25 "Copperplate Light",Georgia,serif; }
+.st-meters meter { display:block; width:100%; height:.8rem; margin-top:.25rem; accent-color:#d6ad60; }
+.st-pad { aspect-ratio:1.45; background:#090705; border:1px solid #7c633e; border-radius:.3rem; overflow:hidden; touch-action:none; user-select:none; cursor:crosshair; }
+.st-pad svg { width:100%; height:100%; display:block; }
+.st-pad [data-point] { cursor:move; }
+.st-adsr,.st-wave { display:block; width:100%; height:4.6rem; background:#090705; border:1px solid #6b583c; border-radius:.25rem; }
+.st-steps { display:grid; grid-template-columns:repeat(8,minmax(0,1fr)); gap:.25rem; }
+.st-steps span { background:#100e0b; border:1px solid #655033; text-align:center; font-size:.85rem; padding:.15rem; border-radius:.2rem; color:#bfac89; }
+.st-steps span.active { background:#7c521e; color:#fff1ba; border-color:#ffd563; }
+.st-routes { display:grid; gap:.5rem; }
+.st-route { display:grid; grid-template-columns:minmax(7rem,1fr) minmax(9rem,1.35fr) repeat(3,minmax(3rem,.42fr)) auto auto; gap:.55rem; align-items:end; padding:.7rem; border:1px solid #655033; border-radius:.3rem; background:#100e0b88; }
+.st-route [type=number] { width:100%; }
+.st-route output { min-width:2ch; }
+.st-route .it-check { align-self:center; }
+.st-route button { padding:.35rem .6rem; }
+.st-project-status:empty { display:none; }
+.st-project-status { margin:0 0 .9rem; }
+.st-grid[data-layout-mode="free"] .st-routing { grid-column:auto; }
+.st-grid[data-layout-mode="free"] .st-route { grid-template-columns:repeat(6,minmax(0,1fr)); }
+.st-grid[data-layout-mode="free"] .st-route label:nth-child(-n+2) { grid-column:span 3; }
+.st-grid[data-layout-mode="free"] .st-route label:nth-child(n+3) { grid-column:span 2; }
+@container (max-width:660px) { .st-route { grid-template-columns:repeat(6,minmax(0,1fr)); } .st-route label:nth-child(-n+2) { grid-column:span 3; } .st-route label:nth-child(n+3) { grid-column:span 2; } }
+@media(max-width:65rem) { .st-preview,.st-pad-panel { grid-column:span 6; } }
+@media(max-width:55rem) { .st-grid>.it-panel { grid-column:1/-1; } }
+@media(max-width:31rem) { .st-route { grid-template-columns:repeat(2,minmax(0,1fr)); } .st-route label:nth-child(n) { grid-column:auto; } .st-meters { grid-template-columns:1fr; } }
+
+.st-mod { grid-column:1/-1; }
+.st-mod .it-panel-body { grid-template-columns:repeat(2,minmax(0,1fr)); }
+@container(max-width:650px) { .st-mod .it-panel-body { grid-template-columns:1fr; } }

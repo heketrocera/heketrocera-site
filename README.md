@@ -43,6 +43,16 @@ Open this folder in VS Code and launch Live Server from the root `index.html`. Y
   downbeat. Its click is routed to playback, not the WAV recorder; headphones
   prevent microphone pickup.
 
+- Save JSON and Open JSON in the workspace toolbar store versioned
+  project settings locally: Stridulator sound, envelopes, FM, arpeggiator,
+  graph points and Bézier handles, effects, metronome, recording grid,
+  loop settings and visualiser display preferences. Open a project while
+  the pad, live monitor and listening instruments are off. Opening never
+  starts audio or requests microphone/tab access, and does not import
+  device IDs or recording permission. Saved bitcrusher activation is
+  queued until the pad is explicitly enabled. Recorded audio is not part
+  of the JSON; download WAV separately. Any existing take remains intact.
+
 Run the audio tests with `node --test tests/kaoss-pad.test.cjs tests/audio-*.test.cjs`.
 
 ## Image Toys
@@ -240,3 +250,42 @@ and privacy terms, and audit third-party cookie behaviour on the deployed
 site (both before and after consent). The production host or CDN could
 add storage or tracking not present in this code. Update the notice if
 additional purposes or providers are introduced.
+
+## Signal Toys
+
+Open `/signal-toys/` to combine the original Audio and Image Toys engines in
+one audiovisual instrument. The workspace starts paused and silent with a
+photosensitivity warning; Play starts animation and Enable sound separately
+activates the local synthesiser. No capture permissions or external assets
+are required.
+
+- A shared XY pad or closed Bézier graph drives any of its assigned routes.
+  Click to add points, drag to move, Alt-drag or Alt-arrow to shape the curve.
+  Points remain editable during playback. Trace and stepped motion share the
+  tempo-based loop phase.
+- The audio engine has oscillator, white/pink noise and FM sources, key and
+  octave, ADSR/pitch envelope, filter, delay, chorus and flanger. The arp
+  uses the common clock, with up to 16 steps and four octaves.
+- Image A is above optional B, with opacity and blend controls. The source
+  selection includes procedural waves, geometric fractals, typography and
+  a locally imported still. A has source-specific fractal controls. RGB
+  separation and pixelation reuse the Image Toys effect engine.
+- The dual envelopes have beat-relative rates and an adjustable A/B blend.
+  Route shared X/Y, envelopes, beat and arp signals, synth level/frequency
+  bands/generated pitch, or sampled image brightness/hue/contrast to sound
+  or image parameters. Each route has output range (reverse for inversion),
+  depth and an enable switch. Routes are processed top-to-bottom. Image
+  analysis uses the previous completed frame and a moving scanline; the
+  guide is outside the captured canvas. Measurements are smoothed and
+  routed values are bounded; no pixel streams feed speakers directly.
+- Use Play and Enable sound together to record a live audiovisual WebM
+  where the browser supports canvas capture and WebM MediaRecorder.
+  Recordings are limited to 120 seconds (or 64 MiB) and can be downloaded
+  after Stop recording. PNG captures the current canvas. Recording stops
+  on pause, audio disable, hidden tab or project reopening.
+- Save/Open JSON stores the generator parameters, modulation routes and
+  editable graph, not uploaded images, generated media or playback state.
+  Opening a project stops audio and motion; reselect any imported image.
+  Layouts are session-only, with the existing arrange/free-drag geometry.
+
+Run the combined regression suite with `node --test tests/*.test.cjs`.

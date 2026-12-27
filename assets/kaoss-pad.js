@@ -653,7 +653,7 @@
       this.crusherToggle=get("crusher-toggle");
       this.crusherBits=get("crusher-bits");this.crusherRate=get("crusher-rate");this.crusherMix=get("crusher-mix");
       this.crusherBitsValue=get("crusher-bits-value");this.crusherRateValue=get("crusher-rate-value");this.crusherMixValue=get("crusher-mix-value");
-      this.crusherStatus=get("crusher-status");this.crusherEnabled=false;this.crusherPending=false;this.crusherError="";
+      this.crusherStatus=get("crusher-status");this.crusherEnabled=false;this.projectCrusherRequested=false;this.crusherPending=false;this.crusherError="";
       this.crusherToggle?.addEventListener("click",()=>this.toggleCrusher());
       for(const control of [this.crusherBits,this.crusherRate,this.crusherMix])control?.addEventListener("input",()=>this.updateCrusher());
       this.manualKeySelect=get("manual-key");this.manualKey=manualKey(this.manualKeySelect?.value);
@@ -1127,14 +1127,15 @@
       this.crusherRateValue.textContent="÷"+s.reduction+(hz?" · "+(hz/s.reduction/1000).toFixed(2)+" kHz":"");
       this.crusherMixValue.textContent=Math.round(s.mix*100)+"%";
       this.crusherToggle.disabled=!ready||this.crusherPending;
-      this.crusherToggle.setAttribute("aria-pressed",String(this.crusherEnabled));
-      this.crusherToggle.textContent=this.crusherPending?"Loading…":this.crusherEnabled?"Bypass":"Enable crusher";
+      this.crusherToggle.setAttribute("aria-pressed",String(this.crusherEnabled||this.projectCrusherRequested));
+      this.crusherToggle.textContent=this.crusherPending?"Loading…":this.crusherEnabled?"Bypass":this.projectCrusherRequested?"Crusher queued":"Enable crusher";
       this.root.dataset.crusherActive=String(this.crusherEnabled&&ready);
-      this.crusherStatus.textContent=this.crusherError||(!ready?"Enable the Stridulator first.":this.crusherPending?"Preparing processor…":this.crusherEnabled?(this["loop-fx"].checked?"Crushing pad and processed loop output.":"Crushing pad output only."):"Bypassed");
+      this.crusherStatus.textContent=this.crusherError||(!ready?(this.projectCrusherRequested?"Saved crusher will load when the Stridulator is enabled.":"Enable the Stridulator first."):this.crusherPending?"Preparing processor…":this.crusherEnabled?(this["loop-fx"].checked?"Crushing pad and processed loop output.":"Crushing pad output only."):"Bypassed");
       if(this.graph&&!this.crusherPending)this.graph.setCrusher(this.crusherEnabled&&ready,s);
     }
     async toggleCrusher(){
       if(!this.active||!this.graph||this.stopping||this.crusherPending)return;
+      this.projectCrusherRequested=false;
       if(this.crusherEnabled){this.crusherEnabled=false;this.updateCrusher();return;}
       const graph=this.graph,token=this.generation;
       this.crusherPending=true;this.crusherError="";this.updateCrusher();
@@ -1225,6 +1226,7 @@
         this.scope?.showPad?.({context:this.context,analyser:this.graph.analyser});
       }catch(e){if(token===this.generation){this.audio.muted=true;this.status.textContent="Audio could not start. Press Enable sound to retry.";}}
       this.updateUI();
+      if(token===this.generation&&this.active&&this.projectCrusherRequested)await this.toggleCrusher();
     }
     async changeOutput(id){
       if(!this.graph||!this.audio.setSinkId)return;

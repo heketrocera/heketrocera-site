@@ -645,16 +645,18 @@
       this.level=root.querySelector("[data-spectrum-level]");
       this.holding=false;
       this.range.addEventListener("change",()=>this.render());
-      this.hold.addEventListener("click",()=>{
-        this.holding=!this.holding;
-        this.hold.setAttribute("aria-pressed",String(this.holding));
-        this.hold.textContent=this.holding?"Peak hold on":"Peak hold off";
-        this.clear.disabled=!this.holding;
-        this.held.fill(-Infinity);this.render();
-      });
+      this.hold.addEventListener("click",()=>this.setPeakHold(!this.holding));
       this.clear.addEventListener("click",()=>{this.held.fill(-Infinity);this.render();});
       this.clear.disabled=true;
       this.reset();this.initialize();
+    }
+
+    setPeakHold(holding) {
+      this.holding=Boolean(holding);
+      this.hold.setAttribute("aria-pressed",String(this.holding));
+      this.hold.textContent=this.holding?"Peak hold on":"Peak hold off";
+      this.clear.disabled=!this.holding;
+      this.held.fill(-Infinity);this.render();
     }
 
     reset() {
@@ -971,7 +973,8 @@
       for(const visualiser of outputVisualisers)if(visualiser.externalSources.pad?.analyser===analyser)visualiser.setExternalSource("pad",null);
     }
   };
-  if (padRoot && window.AudioToysPad) new window.AudioToysPad.Pad(padRoot, input, window, monitor, padSignals);
+  const pad = padRoot && window.AudioToysPad ? new window.AudioToysPad.Pad(padRoot, input, window, monitor, padSignals) : null;
+  if(pad&&window.AudioToysProject)new window.AudioToysProject.ProjectController({root:document,env:window,pad,input,monitor,key,scope,spectrum});
   window.addEventListener("pagehide", () => {
     for(const visualiser of outputVisualisers)if(visualiser.externalName)visualiser.stop();
     input.dispose();

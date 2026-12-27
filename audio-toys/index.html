@@ -11,6 +11,7 @@
   <script src="../assets/audio-toys-analysis.js" defer></script>
   <script src="../assets/audio-monitor.js" defer></script>
   <script src="../assets/kaoss-pad.js" defer></script>
+  <script src="../assets/audio-toys-project.js" defer></script>
   <script src="../assets/audio-toys.js" defer></script>
   <script src="../assets/audio-workspace.js" defer></script>
   <link rel="icon" type="image/png" href="../assets/images/HeketroceraFavicon.png">
@@ -32,6 +33,7 @@
         <li><a href="../musical-tele-visions/">Musical Tele-Visions</a></li>
         <li><a href="./" aria-current="page">Audio Toys</a></li>
         <li><a href="../image-toys/">Image Toys</a></li>
+        <li><a href="../signal-toys/">Signal Toys</a></li>
         <li><a href="../zines/">Zines</a></li>
         <li><a href="../ccsources/">Media Resources</a></li>
       </ul>
@@ -77,6 +79,12 @@
         <button type="button" data-workspace-arrange aria-pressed="false">Arrange windows</button>
         <button type="button" data-workspace-free aria-pressed="false">Free drag</button>
         <button type="button" data-workspace-reset>Reset layout</button>
+        <div class="audio-project-tools" role="group" aria-label="Project settings">
+          <button type="button" data-audio-project-save>Save JSON</button>
+          <button type="button" data-audio-project-open>Open JSON</button>
+          <input type="file" accept=".json,application/json" data-audio-project-file hidden>
+        </div>
+        <p data-audio-project-status class="workspace-status" role="status">Projects save settings only; download WAV recordings separately.</p>
         <p data-workspace-help hidden>Drag a window by its grip into any dock, or choose a dock and use the arrow buttons.</p>
         <p data-workspace-status role="status" class="workspace-status"></p>
       </div>

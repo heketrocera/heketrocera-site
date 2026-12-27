@@ -408,6 +408,7 @@
 .workspace-toolbar button:focus-visible,.module-layout-tools button:focus-visible,.module-layout-tools select:focus-visible{outline:2px solid var(--instrument-amber);outline-offset:2px}
 .workspace-toolbar p{font:.85rem/1.35 var(--instrument-copy);margin:0;flex:1 1 16rem}
 .workspace-toolbar p[hidden],.workspace-toolbar p:empty,.module-layout-tools[hidden],.scope-history-info[hidden]{display:none}
+.audio-project-tools{display:flex;gap:.45rem;flex-wrap:wrap;align-items:center;margin-left:auto}
 .workspace-toolbar .workspace-status{color:#ffe3a0;flex-basis:100%;font-size:.8rem}
 .module-titlebar{display:flex;align-items:end;justify-content:space-between;flex-wrap:wrap;gap:.35rem .6rem;margin:0 0 .45rem;min-width:0}
 .module-titlebar h2{margin:0;min-width:0;font-size:clamp(1.4rem,2.1vw,2rem)}
