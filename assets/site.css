@@ -108,6 +108,7 @@ a:focus-visible {
   width: calc(100vw - 2 * var(--site-gutter));
   margin-inline: calc((100% - 100vw) / 2 + var(--site-gutter));
   container-type: inline-size;
+  position: relative;
 }
 
 .site-nav ul {
@@ -129,19 +130,34 @@ a:focus-visible {
   max-width: 100%;
 }
 
-.site-nav li + li {
-  gap: clamp(.35rem, .8vw, .85rem);
+.site-nav-separators {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
 }
 
-.site-nav li + li::before {
-  content: "";
-  flex: none;
+.site-nav-dot {
+  position: absolute;
   width: .3rem;
   height: .3rem;
   border-radius: 50%;
   background: currentColor;
+  transform: translate(-50%, -50%);
 }
 
+/* The explicit preference only pauses decorative motion. The Toys and
+   television retain their own user-triggered playback controls. */
+.site-motion-control { display: flex; justify-content: center; margin: .3rem 0 0; }
+.site-motion-control [hidden] { display: none; }
+.site-motion-control button {
+  background: transparent; border: 1px solid #6b5837; color: var(--gold);
+  border-radius: .2rem; padding: .2rem .65rem; font: 300 .8rem/1.5 "Copperplate Light", Copperplate, Georgia, serif;
+  min-height: 2rem; cursor: pointer;
+}
+.site-motion-control button:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+html[data-motion-paused="true"] :is(.story-word,.adventure-choice-lights,.adventure-choice-flicker-lights,.cookie-moth-art) {
+  animation: none !important;
+}
 /* On generous screens distribute links across the entire available width.
    Even spacing still centres a row if fonts or zoom force wrapping. */
 @media (min-width: 82rem) {
@@ -181,6 +197,7 @@ a:focus-visible {
 }
 
 .site-nav a[aria-current="page"],
+.site-nav a[aria-current="location"],
 .site-nav a:hover,
 .site-footer a:hover {
   color: var(--hover-gold);
@@ -266,9 +283,6 @@ video {
     font-size: clamp(1.05rem, 2.2vw, 1.25rem);
   }
 
-  .site-nav li + li {
-    gap: .65rem;
-  }
 }
 
 @media (max-width: 36rem) {
@@ -384,4 +398,8 @@ button,
   .site-nav .songs-nav-mobile {
     display: inline-flex;
   }
+}
+
+html:not([data-motion-paused="false"]) :is(.adventure-choice-lights,.adventure-choice-flicker-lights) {
+  animation: none !important;
 }

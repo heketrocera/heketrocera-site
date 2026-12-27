@@ -38,7 +38,7 @@ test('audio project controls cover every editable synthesis/tempo/effect setting
     assert.ok(!P.ATTRIBUTES.includes(name));
   assert.match(html,/data-audio-project-save/);assert.match(html,/data-audio-project-open/);assert.match(html,/audio-toys-project\.js/);
 });
-test('Audio Toys JSON round-trips all controls and the curved graph, retains current WAV, and restores with no audio or permission',()=>{
+test('Acoustic Cabinet JSON round-trips all controls and the curved graph, retains current WAV, and restores with no audio or permission',()=>{
   const h=harness(),{pad,key,spectrum,input}=h;
   h.el('wave').value='fm';h.el('fm-index').value='7.3';h.el('manual-key').value='4:minor';h.el('arp').checked=true;h.el('arp-octaves').value='8';
   h.el('grid-bpm').value='130';h.el('loop-reverse').checked=true;h.el('loop-rate').value='1.27';h.el('metronome').checked=true;
@@ -61,8 +61,8 @@ test('project reading validates untrusted settings, caps graph length, ignores i
   const p=P.readProject(data,h.root);assert.equal(p.controls['data-pad-volume'],60);assert.equal(p.controls['data-pad-arp-bpm'],40);assert.equal(p.controls['data-pad-wave'],'sine');assert.equal(p.controls['data-pad-fm-ratio'],3.25);
   assert.equal(p.controls['data-pad-consent'],undefined);assert.equal(p.controls['data-audio-output'],undefined);assert.equal(p.controls['data-pad-metronome'],false);
   assert.equal(p.pad.surfaceMode,'pad');assert.deepEqual(p.pad.position,{x:1,y:0});assert.equal(p.pad.pathPoints.length,32);assert.deepEqual(p.pad.pathPoints[0],{x:1,y:0,handle:{x:1,y:-1}});assert.equal(p.pad.crusherEnabled,false);assert.equal(p.pad.held,undefined);
-  assert.throws(()=>P.readProject({...data,format:'heketrocera-image-toys'},h.root),/supported Audio Toys/);
-  assert.throws(()=>P.readProject({...data,version:99},h.root),/supported Audio Toys/);
+  assert.throws(()=>P.readProject({...data,format:'heketrocera-image-toys'},h.root),/supported Acoustic Cabinet/);
+  assert.throws(()=>P.readProject({...data,version:99},h.root),/supported Acoustic Cabinet/);
 });
 test('opening refuses active audio, ongoing recording and pending capture without changing any settings',()=>{
   const h=harness(),doc=P.projectData(h.root,h.pad);doc.controls['data-pad-wave']='fm';

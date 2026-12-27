@@ -44,7 +44,7 @@
           if (this.canAnimate) this.prepareMedia(video);
         });
         if (videos.length === 2) videos[0].addEventListener("timeupdate", () => {
-          if (spread === this.spreads[this.index] && !this.turning && this.motion && this.visible) {
+          if (spread === this.spreads[this.index] && !this.turning && this.motion && !this.globallyPaused() && this.visible) {
             const [left, right] = videos;
             if (!right.seeking && right.readyState >= 2 &&
                 Number.isFinite(left.currentTime) &&
@@ -80,15 +80,18 @@
       this.status.textContent = message || "";
     }
 
+    globallyPaused() { return this.env.HeketroceraMotion?.paused()===true; }
+
     updateControls() {
       this.previous.disabled = this.index === 0;
       this.next.disabled = this.index === this.spreads.length - 1;
       this.label.textContent = this.spreads[this.index].dataset.label || "Portfolio spread";
       this.count.textContent = (this.index + 1) + " / " + this.spreads.length;
-      const motionLabel = this.motion ? "Pause motion" : "Play motion";
+      const motionLabel = this.globallyPaused() ? "Motion paused for this tab" : this.motion ? "Pause motion" : "Play motion";
+      this.motionButton.disabled = this.globallyPaused();
       this.motionButton.setAttribute("aria-label", motionLabel);
       this.motionButton.setAttribute("title", motionLabel);
-      this.motionButton.setAttribute("aria-pressed", String(this.motion));
+      this.motionButton.setAttribute("aria-pressed", String(this.motion&&!this.globallyPaused()));
     }
 
     // Keep a real poster on top until the active video has presented a frame.
@@ -208,9 +211,10 @@
           new Promise(resolve => { timer = this.env.setTimeout(() => resolve(false), 650); })
         ]);
         this.env.clearTimeout(timer);
-        if (!ready || this.preference.matches || this.document.hidden) return;
+        if (!ready || this.preference.matches || this.document.hidden || this.globallyPaused()) return;
       }
 
+      if(this.globallyPaused() || this.document.hidden) return;
       this.transition = overlay;
       this.stage.append(overlay);
       this.spreads[from].hidden = true;
@@ -222,9 +226,11 @@
           if (event && event.target !== animated) return;
           this.env.clearTimeout(timer);
           animated.removeEventListener("animationend", finish);
+          this.finishTurnMotion=null;
           resolve();
         };
         animated.addEventListener("animationend", finish);
+        this.finishTurnMotion=()=>finish();
         timer = this.env.setTimeout(finish, 1050);
         overlay.classList.add("is-turning");
       });
@@ -263,7 +269,7 @@
       if (this.initialised && next === previous) return;
       this.stage.dataset.turn = next === previous ? "" : next > previous ? "forward" : "backward";
       ++this.playGeneration;
-      const animate = this.initialised && this.canAnimate && !this.preference.matches &&
+      const animate = this.initialised && this.canAnimate && !this.preference.matches && !this.globallyPaused() &&
         Math.abs(next - previous) === 1 && this.visible && !this.document.hidden;
       this.initialised = true;
       if (!animate) {
@@ -291,7 +297,7 @@
     refreshPlayback(force = false) {
       const generation = ++this.playGeneration;
       const videos = this.videos();
-      if (this.turning || !this.motion || (!this.visible && !force) || this.document.hidden) {
+      if (this.turning || !this.motion || this.globallyPaused() || (!this.visible && !force) || this.document.hidden) {
         videos.forEach(video => video.pause());
         return;
       }
@@ -316,12 +322,18 @@
     }
 
     toggleMotion() {
+      if(this.globallyPaused())return;
       this.motion = !this.motion;
       this.updateControls();
       this.refreshPlayback(true);
     }
 
     bind() {
+      this.env.HeketroceraMotion?.subscribe(paused=>{
+        if(paused)this.finishTurnMotion?.();
+        this.updateControls();
+        this.refreshPlayback();
+      });
       this.previous.addEventListener("click", () => this.show(this.index - 1));
       this.next.addEventListener("click", () => this.show(this.index + 1));
       this.motionButton.addEventListener("click", () => this.toggleMotion());

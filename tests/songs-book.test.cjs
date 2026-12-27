@@ -1,7 +1,7 @@
 const test=require("node:test"), assert=require("node:assert/strict");
 const {SongsBook}=require("../assets/songs-book.js");
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
-function harness({reduced=false, blocked=false}={}){
+function harness({reduced=false, blocked=false, globalMotion=null}={}){
   const element=(dataset={})=>({dataset,hidden:false,disabled:false,events:{},attrs:{},textContent:"",
     addEventListener(n,f){this.events[n]=f;},setAttribute(n,v){this.attrs[n]=v;}});
   function video(){
@@ -18,7 +18,7 @@ function harness({reduced=false, blocked=false}={}){
   const fields=Object.fromEntries(["stage","controls","turners","prev","next","label","count","motion","fullscreen","status"].map(n=>["[data-book-"+n+"]",element()]));
   const root={...element(),querySelector:s=>fields[s],querySelectorAll:()=>spreads,classList:{add(){}}};
   const document={...element(),hidden:false};
-  const env={...element(),document,matchMedia:()=>({...element(),matches:reduced})};
+  const env={...element(),document,HeketroceraMotion:globalMotion,matchMedia:()=>({...element(),matches:reduced})};
   let observing;
   env.IntersectionObserver=class{
     constructor(callback){observing=callback;}
@@ -221,4 +221,17 @@ test("reopening both halves of a spread covers stale frames and seeks to zero", 
     assert.equal(media.ready,false);
     assert.equal(media.wrapper.dataset.ready,"false");
   }
+});
+test("site-wide motion pause overrides autoplay and page turns without changing the book's local choice",async()=>{
+  const globalMotion=require("../assets/site-motion.js").createPreference();
+  const h=harness({globalMotion});h.visible(true);await flush();
+  assert.equal(h.spreads[0].videos[0].playing,true);
+  globalMotion.set(true);
+  assert.equal(h.spreads[0].videos[0].playing,false);
+  assert.equal(h.fields["[data-book-motion]"].disabled,true);
+  h.fields["[data-book-motion]"].events.click();assert.equal(h.book.motion,true);
+  h.book.show(1);assert.equal(h.spreads[1].videos[0].playing,false);
+  globalMotion.set(false);await flush();
+  assert.equal(h.spreads[1].videos[0].playing,true);
+  assert.equal(h.fields["[data-book-motion]"].disabled,false);
 });

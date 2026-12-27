@@ -1,4 +1,4 @@
-/* Audio Toys: explicit local project files, never capture or start audio. */
+/* Acoustic Cabinet: explicit local project files, never capture or start audio. */
 (function(root,factory){
   const common=typeof module==="object"&&module.exports,api=factory(common?require("./kaoss-pad.js"):root.AudioToysPad);
   if(common)module.exports=api;else root.AudioToysProject=api;
@@ -69,7 +69,7 @@
   }
   function readProject(data,root){
     if(!data||data.format!==FORMAT||data.version!==VERSION||!data.controls||typeof data.controls!=="object"||Array.isArray(data.controls))
-      throw Error("Not a supported Audio Toys project");
+      throw Error("Not a supported Acoustic Cabinet project");
     const controls=Object.fromEntries(fields(root).map(field=>[field.attribute,validValue(field,Object.hasOwn(data.controls,field.attribute)?data.controls[field.attribute]:undefined)]));
     return {format:FORMAT,version:VERSION,controls,pad:{
       surfaceMode:data.pad?.surfaceMode==="graph"?"graph":"pad",position:point(data.pad?.position),

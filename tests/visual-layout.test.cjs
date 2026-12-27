@@ -21,10 +21,10 @@ test('About moth fills its own text-height column without cropping', () => {
   assert.match(css, /\.home-about-moth\s*\{[^}]*height: 100%;[^}]*object-fit: contain/);
 });
 
-test('navigation spans the masthead and wraps without shrinking links', () => {
+test('navigation spans the viewport and centres wrapped links', () => {
   const css = read('assets/site.css');
-  assert.match(css, /\.site-nav\s*\{[^}]*width: 100%/);
-  assert.match(css, /\.site-nav ul\s*\{[^}]*justify-content: space-between/);
-  assert.match(css, /\.site-nav li\s*\{[^}]*flex: 1 0 auto/);
+  assert.match(css, /\.site-nav\s*\{[^}]*width: calc\(100vw/);
+  assert.match(css, /\.site-nav ul\s*\{[^}]*justify-content: center/);
+  assert.match(css, /\.site-nav li\s*\{[^}]*flex: 0 0 auto/);
   assert.match(css, /\.site-nav ul,\s*\.social-links\s*\{[^}]*flex-wrap: wrap/);
 });

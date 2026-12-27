@@ -1,4 +1,4 @@
-/* Signal Toys: shared clock, validated project settings and bounded cross-modulation.
+/* Synaesthetic Cabinet: shared clock, validated project settings and bounded cross-modulation.
    Both directions use measurements from the previous visual frame; no raw pixel
    values ever enter an audio-rate signal path. */
 (function(root,factory){
@@ -34,7 +34,7 @@
   }
   const finite=(v,fallback=0)=>typeof v==="number"&&Number.isFinite(v)?v:fallback;
   function validate(input){
-    if(!input||input.format!=="heketrocera-signal-toys"||input.version!==1||!input.values||typeof input.values!=="object"||Array.isArray(input.values))throw Error("Not a supported Signal Toys project.");
+    if(!input||input.format!=="heketrocera-signal-toys"||input.version!==1||!input.values||typeof input.values!=="object"||Array.isArray(input.values))throw Error("Not a supported Synaesthetic Cabinet project.");
     const base=defaults(),values=Object.fromEntries(Object.keys(schema).map(k=>[k,field(k,input.values[k])]));
     const points=Array.isArray(input.points)?input.points.slice(0,32).filter(p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y)).map(p=>({x:clamp(p.x),y:clamp(p.y),...(p.handle&&Number.isFinite(p.handle.x)&&Number.isFinite(p.handle.y)?{handle:{x:clamp(p.handle.x,-1,1),y:clamp(p.handle.y,-1,1)}}:{})})):base.points;
     const routes=Array.isArray(input.routes)?input.routes.slice(0,16).filter(r=>r&&Object.hasOwn(SOURCE_LABELS,r.source)&&Object.hasOwn(TARGET_LABELS,r.target)).map(r=>({source:r.source,target:r.target,lo:clamp(finite(r.lo)),hi:clamp(finite(r.hi,1)),depth:clamp(finite(r.depth,1)),enabled:r.enabled!==false})):base.routes;

@@ -137,8 +137,8 @@
           <p>Choose which optional features you allow:</p>
           <label><input type="checkbox" data-cookie-category-choice="youtube"> YouTube television embeds</label>
           <label><input type="checkbox" data-cookie-category-choice="adobe"> Adobe CV and zine embeds</label>
-          <label><input type="checkbox" data-cookie-category-choice="workspace"> Remember Audio Toys layout</label>
-          <label><input type="checkbox" data-cookie-category-choice="imageWorkspace"> Remember Image Toys layout</label>
+          <label><input type="checkbox" data-cookie-category-choice="workspace"> Remember Acoustic Cabinet layout</label>
+          <label><input type="checkbox" data-cookie-category-choice="imageWorkspace"> Remember Optical Cabinet layout</label>
           <label><input type="checkbox" data-cookie-category-choice="googleFonts"> Google Fonts typeface requests</label>
           <button type="button" data-cookie-save>Save preferences</button>
         </div>

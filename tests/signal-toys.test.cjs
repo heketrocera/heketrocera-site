@@ -6,7 +6,7 @@ test('controls, route definitions, navigation and local scripts have valid targe
   assert.equal(new Set(fields).size,fields.length);assert.deepEqual(fields.sort(),Object.keys(E.schema).sort());
   for(const key of Object.keys(E.TARGET_LABELS))assert.ok(key==='hue'||Number.isFinite(E.schema[key].min));
   for(const m of html.matchAll(/(?:src|href)="\.\.\/assets\/([^"]+)"/g))if(!/images\//.test(m[1]))assert.ok(fs.existsSync(require('node:path').join(__dirname,'../assets',m[1])),m[1]);
-  for(const path of ['../index.html','../audio-toys/index.html','../image-toys/index.html','../privacy-policy/index.html'])assert.match(fs.readFileSync(require.resolve(path),'utf8'),/signal-toys\/">Signal Toys/);
+  for(const path of ['../index.html','../audio-toys/index.html','../image-toys/index.html','../privacy-policy/index.html'])assert.match(fs.readFileSync(require.resolve(path),'utf8'),/signal-toys\/">Synaesthetic Cabinet/);
   assert.match(html,/Photosensitivity warning/);assert.match(html,/Playback starts paused and sound disabled/);
 });
 test('valid project round-trips all parameters, graph handles and routes without live or file state',()=>{
@@ -132,7 +132,7 @@ test('arp cursor follows the musical pattern, preserves the base XY anchor and r
   }
   assert.ok(E.arpDisplay({...v,direction:'down'},base,E.timing(v,0),true).x>E.arpDisplay({...v,direction:'down'},base,E.timing(v,1),true).x);
 });
-test('Signal Toys displays the arpeggio cursor and numbered anchors while the silent preview plays',()=>{
+test('Synaesthetic Cabinet displays the arpeggio cursor and numbered anchors while the silent preview plays',()=>{
   const h=harness(),ring=h.q('[data-arp-anchor]'),dot=h.q('[data-cursor]'),step=h.q('[data-pad-arp-step]');
   const attr=(el,key)=>Number(el.getAttribute(key));
   assert.equal(ring.getAttribute('visibility'),'hidden');
@@ -145,7 +145,7 @@ test('Signal Toys displays the arpeggio cursor and numbered anchors while the si
   assert.equal(points.length,4);assert.equal(labels.length,4);assert.equal(points[0].getAttribute('r'),'2.4');assert.equal(points[0].getAttribute('class'),'path-point');
   assert.equal(labels[0].textContent,1);assert.equal(labels[0].getAttribute('x'),points[0].getAttribute('cx'));assert.equal(labels[0].getAttribute('y'),points[0].getAttribute('cy'));
 });
-test('all three graph editors share the Audio Toys anchor stylesheet and numbered-circle classes',()=>{
+test('all three graph editors share the Acoustic Cabinet anchor stylesheet and numbered-circle classes',()=>{
   for(const name of ['audio-toys','image-toys','signal-toys']){
     const page=fs.readFileSync(require.resolve('../'+name+'/index.html'),'utf8');
     assert.match(page,/href="\.\.\/assets\/toy-graph\.css"/);assert.match(page,/<svg[^>]*class="[^"]*toy-graph[^"]*"/);

@@ -22,3 +22,15 @@ test('every existing page that uses the site navigation loads the shared stylesh
   }
   visit(root);
 });
+
+test('separator geometry places dots halfway in the real gap, omitting wrapped rows and hidden links',()=>{
+  const {positions}=require('../assets/site-navigation.js');
+  const r=(left,right,top=10,bottom=50)=>({left,right,top,bottom,width:right-left,height:bottom-top});
+  const input=[r(10,80),r(120,210),r(300,390),r(0,0,0,0),r(50,140,60,100),r(180,270,60,100)];
+  assert.deepEqual(positions(input),[{x:100,y:30},{x:255,y:30},{x:160,y:80}]);
+  assert.deepEqual(positions([r(90,190,10,50),r(10,200,60,100)]),[]);
+  assert.deepEqual(positions([r(10,80),r(120,210)],{left:5,top:8}),[{x:95,y:22}]);
+  assert.deepEqual(positions([r(10,100),r(100,200)]),[]);
+  assert.doesNotMatch(css,/\.site-nav li \+ li::before/);
+  assert.match(css,/\.site-nav-dot\s*\{[^}]*transform: translate\(-50%, -50%\)/);
+});

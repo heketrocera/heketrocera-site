@@ -95,7 +95,7 @@ test('project import ignores unknown fields, clamps ranges, validates inputs and
   assert.equal(state.output.quality,10);assert.equal(state.text.font,s.text.font);assert.equal(state.xy.points.length,32);assert.deepEqual(state.xy.points[0],{x:0,y:1,handle:{x:1,y:-1}});
   assert.deepEqual(state.layerOrder,['d']);assert.equal(state.order.length,8);assert.equal(state.order[0],'rgb');assert.ok(E.activeTargets(state)[state.mod.target]);
   assert.equal(state.resolution,s.resolution);assert.equal(state.unknown,undefined);
-  assert.throws(()=>X.readProject({...data,version:99},pageRules()),/supported Image Toys project/);
+  assert.throws(()=>X.readProject({...data,version:99},pageRules()),/supported Optical Cabinet project/);
 });
 test('every requested export and project control is present without MP4',()=>{
   for(const action of ['png','jpeg','webp','gif','webm','animated-webp','apng','png-sequence','save-project','load-project'])assert.ok(html.includes('data-action="'+action+'"'));

@@ -14,7 +14,7 @@ Open this folder in VS Code and launch Live Server from the root `index.html`. Y
 - `/leahs-cv/`, `/audio-toys/`, `/zines/` and `/ccsources/` keep their current paths.
 - `/image-toys/` is the new visual synthesis and animation workstation.
 
-## Audio Toys · Stridulator
+## Acoustic Cabinet · Stridulator
 
 - The waveform selector includes unpitched white and pink noise and a frequency
   modulation (FM) source. FM uses a sine carrier, a selectable modulator shape,
@@ -55,10 +55,10 @@ Open this folder in VS Code and launch Live Server from the root `index.html`. Y
 
 Run the audio tests with `node --test tests/kaoss-pad.test.cjs tests/audio-*.test.cjs`.
 
-## Image Toys
+## Optical Cabinet
 
 The first visual workstation runs locally in the browser, without a build
-step or an uploaded input. Open `/image-toys/` from the homepage or Audio Toys.
+step or an uploaded input. Open `/image-toys/` from the homepage or Acoustic Cabinet.
 The workspace warns about flashing, flicker and high-contrast patterns, and
 starts paused; exported animations can also contain flashing imagery.
 
@@ -154,10 +154,10 @@ starts paused; exported animations can also contain flashing imagery.
   rendered frames.
 - Arrange windows to reorder panels using the grips or arrow buttons.
   Free drag (desktop widths of at least 1024 px) uses the same position and
-  resize geometry as Audio Toys. Move by the grip, resize with ↔, or use
+  resize geometry as Acoustic Cabinet. Move by the grip, resize with ↔, or use
   the arrow keys; click a window to raise it. Switch back to the normal
   grid without losing either arrangement. Both layouts stay in memory for
-  the page session, or across visits when the optional Image Toys layout
+  the page session, or across visits when the optional Optical Cabinet layout
   preference is enabled. Narrow screens fall back to the grid. The default
   opens with playback paused, regardless of motion preferences.
 - PNG, JPEG and WebP export the displayed frame. JPEG composites any
@@ -229,12 +229,12 @@ redirects or server configuration are installed by this change.
 
 A shared floating phosphermoth notice appears until a visitor makes a
 choice. Essential consent storage lasts up to 90 days. YouTube embeds,
-Adobe InDesign embeds, saving the Audio Toys arrangement, saving the Image
-Toys arrangement, and Google Fonts requests are separate optional choices
+Adobe InDesign embeds, saving the Acoustic Cabinet arrangement, saving the Optical
+Cabinet arrangement, and Google Fonts requests are separate optional choices
 and remain off until accepted. Older choices preserve their original expiry;
 new categories default to off. Revoking a layout preference removes that
 layout’s storage. Revoking Google Fonts restores the local typeface. Declining does not block
-ordinary local content or the Audio Toys themselves. A visitor can change
+ordinary local content or the Cabinets themselves. A visitor can change
 or withdraw choices through the footer or the privacy page.
 
 `assets/cookie-consent.js` must run before `assets/audio-workspace.js`.
@@ -251,9 +251,9 @@ site (both before and after consent). The production host or CDN could
 add storage or tracking not present in this code. Update the notice if
 additional purposes or providers are introduced.
 
-## Signal Toys
+## Synaesthetic Cabinet
 
-Open `/signal-toys/` to combine the original Audio and Image Toys engines in
+Open `/signal-toys/` to combine the original Acoustic and Optical Cabinet engines in
 one audiovisual instrument. The workspace starts paused and silent with a
 photosensitivity warning; Play starts animation and Enable sound separately
 activates the local synthesiser. No capture permissions or external assets
@@ -262,8 +262,8 @@ are required.
 - A shared XY pad or closed Bézier graph drives any of its assigned routes.
   Click to add points, drag to move, Alt-drag or Alt-arrow to shape the curve.
   Points remain editable during playback. Trace and stepped motion share the
-  tempo-based loop phase. All three toy graphs share the numbered Audio Toys
-  anchors and curve-handle styling. During playback, Signal Toys displays a
+  tempo-based loop phase. All three Cabinet graphs share the numbered Acoustic Cabinet
+  anchors and curve-handle styling. During playback, Synaesthetic Cabinet displays a
   dashed ring for the shared XY control and a moving relative-pitch cursor
   for the current arp step, returning to the ring on rests. This is a display
   only: the underlying XY routes are unchanged.
@@ -273,7 +273,7 @@ are required.
 - Image A is above optional B, with opacity and blend controls. The source
   selection includes procedural waves, geometric fractals, typography and
   a locally imported still. A has source-specific fractal controls. RGB
-  separation and pixelation reuse the Image Toys effect engine.
+  separation and pixelation reuse the Optical Cabinet effect engine.
 - The dual envelopes have beat-relative rates and an adjustable A/B blend.
   Route shared X/Y, envelopes, beat and arp signals, synth level/frequency
   bands/generated pitch, or sampled image brightness/hue/contrast to sound
@@ -293,3 +293,35 @@ are required.
   Layouts are session-only, with the existing arrange/free-drag geometry.
 
 Run the combined regression suite with `node --test tests/*.test.cjs`.
+
+## Site maintenance and deployment checks
+
+All ordinary pages use the same nine navigation destinations (the Songs link
+has separate desktop and mobile targets). The navigation fills the viewport
+inside the site gutters. `site-navigation.js` measures the actual rectangles
+of neighbouring visible links and draws decorative separators at their
+midpoints, without placing a separator at a row break. With JavaScript
+disabled, navigation remains usable without the decorative dots.
+
+The Pause motion button remembers the user's explicit choice in the current
+tab session. It pauses the local decorative video loops, portfolio motion
+and decorative CSS animations without changing the user's individual Cabinet
+or television playback controls. The original system reduced-motion
+preference remains respected. The session preference is documented in the
+privacy policy and is removed when the user resumes motion.
+
+Ordinary pages have unique descriptions, canonical URLs on
+`https://heketrocera.co.uk/`, and social metadata using the existing moth
+logo. The sitemap contains ordinary public routes only; the error and
+maintenance pages keep their noindex metadata. When the migration is
+deployed, check the live URLs, external embeds and social previews.
+
+The GitHub Actions workflow runs JavaScript syntax checks and the full
+Node regression suite on pushes and pull requests. No package installation
+or build is needed.
+
+
+The three creative workstations are presented as the Acoustic Cabinet,
+Optical Cabinet and Synaesthetic Cabinet. Existing public route paths
+(`/audio-toys/`, `/image-toys/`, `/signal-toys/`), internal module names,
+storage keys and versioned JSON formats are retained for compatibility.

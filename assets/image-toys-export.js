@@ -1,4 +1,4 @@
-/* Local binary encoders and versioned project interchange for Image Toys. */
+/* Local binary encoders and versioned project interchange for Optical Cabinet. */
 (function(root,factory){
   const common=typeof module==="object"&&module.exports,api=factory(common?require("./image-toys-engine.js"):root.ImageToysEngine);
   if(common)module.exports=api;else root.ImageToysExport=api;
@@ -125,7 +125,7 @@
     }).filter(Boolean);
   }
   function readProject(data,rules){
-    if(!data||data.format!==FORMAT||data.version!==VERSION||!data.state||typeof data.state!=="object"||Array.isArray(data.state))throw Error("Not a supported Image Toys project");
+    if(!data||data.format!==FORMAT||data.version!==VERSION||!data.state||typeof data.state!=="object"||Array.isArray(data.state))throw Error("Not a supported Optical Cabinet project");
     const input=data.state,s=E.defaults(),get=key=>E.get(input,key),number=(v,fallback,lo,hi)=>Number.isFinite(v)?E.clamp(v,lo,hi):fallback,validOrder=(list,known)=>Array.isArray(list)?Array.from(new Set(list.filter(v=>known.includes(v)))):[];
     for(const rule of rules){
       const {key,type}=rule,base=E.get(s,key),v=get(key);let value=base;
