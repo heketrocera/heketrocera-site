@@ -1,17 +1,17 @@
 /* Browser controller for the Compression Cabinet. Uploaded media is never
    sent to a codec service; native encoders and our portable codecs run locally. */
 (function(root,factory){
-  const common=typeof module==="object"&&module.exports,api=factory(common?require("./compression-engine.js"):root.CompressionEngine,common?require("./image-toys-engine.js"):root.ImageToysEngine,common?require("./image-toys-export.js"):root.ImageToysExport,common?require("./signal-toys-engine.js"):root.SignalToysEngine,common?require("./audio-toys-project.js"):root.AudioToysProject,common?require("./image-workspace.js"):root.ImageToysWorkspace);
+  const common=typeof module==="object"&&module.exports,api=factory(common?require("./compression-engine.js"):root.CompressionEngine,common?require("./image-toys-engine.js"):root.ImageToysEngine,common?require("./image-toys-export.js"):root.ImageToysExport,common?require("./signal-toys-engine.js"):root.SignalToysEngine,common?require("./audio-toys-project.js"):root.AudioToysProject,common?require("./image-workspace.js"):root.ImageToysWorkspace,common?require("./compression-audio.js"):root.CompressionAudio,common?require("./compression-visuals.js"):root.CompressionVisuals);
   if(common)module.exports=api;else if(root.document.querySelector("[data-compression-cabinet]"))new api.Workspace(root.document.querySelector("[data-compression-cabinet]"),root);
-})(typeof window==="object"?window:globalThis,function(C,I,X,S,A,W){
+})(typeof window==="object"?window:globalThis,function(C,I,X,S,A,W,CA,V){
   "use strict";
   const delay=(env,ms=0)=>new Promise(resolve=>env.setTimeout(resolve,ms)),clamp=C.clamp,clone=s=>JSON.parse(JSON.stringify(s)),SVG="http://www.w3.org/2000/svg";
   const bytesLabel=n=>n>=1024*1024?(n/1024/1024).toFixed(2)+" MiB":n>=1024?(n/1024).toFixed(1)+" KiB":n+" B";
   const names={none:"No encoding",...C.imageFormats};
-  const audioNames={wav:"PCM WAV","opus-webm":"Opus / WebM","opus-ogg":"Opus / Ogg","aac-mp4":"AAC / MP4"};
-  const patternNames={bars:"Colour bars",gradient:"Colour gradient",chroma:"Chroma resolution",zone:"Zone plate",noise:"Seeded noise",alpha:"Transparency ramp",tone:"440 Hz test tone",sweep:"Frequency sweep"};
+  const audioNames={wav:"PCM WAV",mulaw:"G.711 μ-law WAV",alaw:"G.711 A-law WAV",ima:"IMA ADPCM WAV","opus-webm":"Opus / WebM","opus-ogg":"Opus / Ogg","aac-mp4":"AAC / MP4"};
+  const patternNames={bars:"Colour bars",gradient:"Colour gradient",chroma:"Chroma resolution",zone:"Zone plate",noise:"Seeded noise",alpha:"Transparency ramp",tone:"440 Hz test tone",sweep:"Frequency sweep",synth:"Synth patch"};
   const mimeCandidates={vp8:["video/webm;codecs=vp8"],vp9:["video/webm;codecs=vp9"],avc:["video/mp4;codecs=avc1.42001f"],"opus-webm":["audio/webm;codecs=opus"],"opus-ogg":["audio/ogg;codecs=opus"],"aac-mp4":["audio/mp4;codecs=mp4a.40.2"]};
-  const imageExt=codec=>codec==="jpeg"?"jpg":codec;
+  const imageExt=codec=>codec==="jpeg"?"jpg":codec==="rgbe"?"hdr":codec;
   const mediaExtension=codec=>({"opus-webm":"webm","opus-ogg":"ogg","aac-mp4":"m4a"})[codec]||codec;
   const isVisual=source=>source?.kind!=="audio";
   const fits=(w,h,edge)=>{const scale=edge/Math.max(w,h);return [Math.max(1,Math.round(w*scale)),Math.max(1,Math.round(h*scale))];};
@@ -19,12 +19,12 @@
   function abort(token){if(token?.cancelled)throw cancelError();}
   // This pipeline is used by both the preview and export. Every encoded
   // stage, even a lossless stage, is decoded before the next generation.
-  async function processGenerations(original,settings,phase,codec,token={},prior=null,progress=()=>{}){
-    const s=C.effective(settings,phase),log=[];let previous=null,stream=null;
+  async function processGenerations(original,settings,phase,codec,token={},prior=null,progress=()=>{},history={},frameIndex=0){
+    const s=C.effective(settings,phase),temporal=V.temporal(original,s,history,frameIndex),log=[];let previous=null,stream=null;
     for(let i=0;i<s.generations;i++){
       abort(token);
-      const stage=s.stages[i%s.stages.length],input=C.generationInput(original,previous,s.genMode,s.feedback);
-      let processed=C.artefact(C.colourProcess(input,s),s,phase,i,prior),bytes=null,warning="";
+      const stage=s.stages[i%s.stages.length],input=C.generationInput(temporal.frame,previous,s.genMode,s.feedback);
+      let processed=C.artefact(C.bitplaneImage(C.colourProcess(input,s),s),s,phase,i,prior),bytes=null,warning="";
       if(stage.codec!=="none"){
         const valid=await codec.encode(processed,stage.codec,stage.quality);abort(token);
         bytes=valid;
@@ -35,29 +35,29 @@
           warning="Mutated stream rejected · showing clean decode";
           processed=await codec.decode(valid,stage.codec);if(processed.width!==original.width||processed.height!==original.height)throw Error("Decoded dimensions changed");
         }
-        stream={bytes,codec:stage.codec,warning};
+        stream={bytes,clean:valid,codec:stage.codec,warning};
       }
       previous=processed;
-      log.push({index:i+1,codec:stage.codec,quality:stage.quality,bytes:bytes?.length??null,warning});
+      log.push({index:i+1,codec:stage.codec,quality:stage.quality,bytes:bytes?.length??null,warning,err:Math.sqrt(C.metrics(original,processed).mse)});
       progress(i+1,s.generations);
     }
-    return {original,processed:previous,stream,log,effective:s};
+    return {original,processed:previous,stream,log,effective:s,temporal};
   }
   class Workspace{
     constructor(root,env){
       this.root=root;this.env=env;this.doc=root.ownerDocument;this.q=s=>root.querySelector(s);this.all=s=>Array.from(root.querySelectorAll(s));this.action=s=>this.q('[data-action="'+s+'"]');
-      this.state=C.defaults();this.source={kind:"pattern",pattern:"bars",name:"Colour bars",width:16,height:9,info:{Type:"Generated image"}};this.projectSource=null;this.phase=0;this.playing=false;this.last=env.performance.now();this.lastRender=-Infinity;this.dirty=true;this.revision=0;this.rendering=false;this.loading=false;this.loadEpoch=0;this.exporting=null;this.live=null;this.take=null;this.pixel={x:.5,y:.5};
+      this.state=C.defaults();this.measurements={};this.mediumTargets={audio:"audioBits",image:"quality1"};this.temporalHistory={};this.temporalIndex=0;this.audioDetail=null;this.loopPlayback=null;this.monitorMode=null;this.audioWorker=null;this.audioDirtyAt=0;this.lastAudioVisual=-Infinity;this.source={kind:"pattern",pattern:"bars",name:"Colour bars",width:16,height:9,info:{Type:"Generated image"}};this.projectSource=null;this.phase=0;this.playing=false;this.last=env.performance.now();this.lastRender=-Infinity;this.dirty=true;this.revision=0;this.rendering=false;this.loading=false;this.loadEpoch=0;this.exporting=null;this.live=null;this.take=null;this.pixel={x:.5,y:.5};
       this.rawCanvas=this.doc.createElement("canvas");this.encodeCanvas=this.doc.createElement("canvas");this.decodeCanvas=this.doc.createElement("canvas");this.captureCanvas=this.doc.createElement("canvas");this.originalCanvas=this.q("[data-original]");this.processedCanvas=this.q("[data-processed]");
       this.stageList=this.q("[data-stage-list]");this.grid=this.q("[data-panels]");this.panels=Array.from(this.grid.children);this.panelIds=this.panels.map(p=>p.dataset.panel);this.arranging=false;
       this.stageList.addEventListener("input",e=>this.stageInput(e));
       root.addEventListener("input",e=>this.input(e));root.addEventListener("click",e=>this.click(e));
       this.q("[data-source-file]").addEventListener("change",e=>{const file=e.target.files?.[0];e.target.value="";if(file)this.loadFile(file);});
       this.q("[data-attach-file]").addEventListener("change",e=>{const file=e.target.files?.[0];e.target.value="";if(file)this.attach(file);});
-      this.originalCanvas.addEventListener("pointerdown",e=>{if(!this.result?.original)return;const rect=this.originalCanvas.getBoundingClientRect();this.pixel={x:clamp((e.clientX-rect.left)/rect.width),y:clamp((e.clientY-rect.top)/rect.height)};this.drawPixel();});
-      this.processedCanvas.addEventListener("pointerdown",e=>{if(this.state.compare!=="side"&&this.result?.original){const rect=this.processedCanvas.getBoundingClientRect();this.pixel={x:clamp((e.clientX-rect.left)/rect.width),y:clamp((e.clientY-rect.top)/rect.height)};this.drawPixel();}});
+      this.originalCanvas.addEventListener("pointerdown",e=>{if(!this.result?.original)return;const rect=this.originalCanvas.getBoundingClientRect();this.pixel={x:clamp((e.clientX-rect.left)/rect.width),y:clamp((e.clientY-rect.top)/rect.height)};this.drawPixel();this.drawVisualiser();});
+      this.processedCanvas.addEventListener("pointerdown",e=>{if(this.state.compare!=="side"&&this.result?.original){const rect=this.processedCanvas.getBoundingClientRect();this.pixel={x:clamp((e.clientX-rect.left)/rect.width),y:clamp((e.clientY-rect.top)/rect.height)};this.drawPixel();this.drawVisualiser();}});
       this.setupGraph();this.setupLayout();this.sync(true);this.inspect();this.renderSoon();
       this.env.requestAnimationFrame(t=>this.tick(t));
-      this.env.addEventListener("pagehide",()=>{if(this.layout.gesture)this.layout.finish();this.stopLive();this.audioStop();});
+      this.env.addEventListener("pagehide",()=>{if(this.layout.gesture)this.layout.finish();this.stopLive();this.audioStop();this.cancelAudioJob();});
       this.doc.addEventListener("visibilitychange",()=>{if(this.doc.hidden){this.playing=false;this.stopLive();this.audioStop();this.sync();}});
     }
     create(tag,value){const el=this.doc.createElement(tag);if(value!==undefined)el.textContent=value;return el;}
@@ -77,6 +77,7 @@
     }
     async encode(frame,format,quality){
       const portable=C.encodePortable(frame,format);if(portable)return portable;
+      if(format==="gif"){const gif=new I.GifWriter(frame.width,frame.height,10,true,50);gif.add(frame.data,10);return new Uint8Array(await gif.finish().arrayBuffer());}
       const mime=C.nativeMimes[format];if(!mime)throw Error("Encoder unavailable for "+format);
       this.writeFrame(this.encodeCanvas,frame);
       const blob=await new Promise((resolve,reject)=>this.encodeCanvas.toBlob(b=>b?.type===mime?resolve(b):reject(Error(names[format]+" encoder unavailable in this browser.")),mime,quality/100));
@@ -135,7 +136,12 @@
       if(source.kind==="image")source.image.close?.();
       if(source.renderer)for(const image of new Set(Object.values(source.renderer.uploads)))image?.close?.();
     }
-    audioStop(){const player=this.q("[data-audio-player]");player?.pause();if(this.audioURL){this.env.URL.revokeObjectURL(this.audioURL);this.audioURL=null;player.removeAttribute("src");player.load();}}
+    audioStop(){
+      this.monitorMode=null;const player=this.q("[data-audio-player]");player?.pause();if(player){player.loop=false;player.hidden=false;}
+      if(this.audioURL){this.env.URL.revokeObjectURL(this.audioURL);this.audioURL=null;player.removeAttribute("src");player.load();}
+      if(this.loopPlayback){const loop=this.loopPlayback;this.loopPlayback=null;try{loop.node?.stop();}catch{}try{loop.ctx.close()?.catch(()=>{});}catch{}}
+      if(this.q("[data-loop-status]"))this.q("[data-loop-status]").textContent="";
+    }
     setSource(source,{preserveProject=false}={}){
       const old=this.source;this.audioStop();
       if(old!==source&&old!==this.projectSource)this.disposeSource(old);
@@ -144,16 +150,20 @@
         if(this.projectSource===old&&old!==source)this.disposeSource(old);
         this.projectSource=["optical","signal"].includes(source.kind)?source:null;
       }
-      this.source=source;this.phase=0;this.playing=false;this.result=null;this.audioResult=null;this.prior=null;
+      const oldMedium=old.kind==="audio"?"audio":"image",nextMedium=source.kind==="audio"?"audio":"image",isAudioTarget=/^(audio|spectral|packet|buffer|midBits|sideBits)/.test(this.state.target);
+      if((oldMedium==="audio")===isAudioTarget)this.mediumTargets[oldMedium]=this.state.target;
+      if((nextMedium==="audio")!==isAudioTarget)this.state.target=this.mediumTargets[nextMedium];
+      this.source=source;this.phase=0;this.playing=false;this.result=null;this.audioResult=null;this.audioDetail=null;this.prior=null;this.temporalHistory={};this.temporalIndex=0;
       if(source.kind==="pattern")this.state.pattern=source.pattern;
-      this.sync(true);this.inspect();this.renderSoon();
+      this.sync(true);this.inspect();this.drawVisualiser();this.renderSoon();
     }
     usePattern(){
-      const pattern=this.state.pattern;if(pattern==="tone"||pattern==="sweep")this.setSource({kind:"audio",name:patternNames[pattern],audio:C.tone(pattern,this.state.duration),info:{Type:"Generated test tone",Format:"PCM"}});
+      const pattern=this.state.pattern;if(pattern==="synth"){const patch=S.project(S.defaults());this.setSource({kind:"audio",name:"Synth patch",patch,audio:C.renderPatch(patch,this.state.duration,44100,this.state),info:{Type:"Generated synthesiser patch",Format:"PCM"}});}
+      else if(pattern==="tone"||pattern==="sweep")this.setSource({kind:"audio",name:patternNames[pattern],audio:C.tone(pattern,this.state.duration),info:{Type:"Generated test tone",Format:"PCM"}});
       else this.setSource({kind:"pattern",pattern,name:patternNames[pattern],width:16,height:9,info:{Type:"Generated image",Format:"RGBA"}});
     }
     async patchProject(data,file){
-      if(data?.format==="heketrocera-compression-cabinet"){this.state=C.readRecipe(data);if(this.source.kind==="pattern"&&["tone","sweep"].includes(this.state.pattern))this.usePattern();else if(this.source.kind==="pattern"){this.source.pattern=this.state.pattern;this.source.name=patternNames[this.state.pattern];}this.sync(true);this.inspect();this.renderSoon();this.status("Recipe imported · existing media retained.");return null;}
+      if(data?.format==="heketrocera-compression-cabinet"){this.state=C.readRecipe(data);if(this.source.kind==="pattern"&&["tone","sweep","synth"].includes(this.state.pattern))this.usePattern();else if(this.source.kind==="pattern"){this.source.pattern=this.state.pattern;this.source.name=patternNames[this.state.pattern];}this.sync(true);this.inspect();this.renderSoon();this.status("Recipe imported · existing media retained.");return null;}
       if(data?.format==="heketrocera-image-toys"){
         const response=await this.env.fetch("../optical-cabinet/");if(!response.ok)throw Error("Optical validation schema unavailable.");
         const doc=new this.env.DOMParser().parseFromString(await response.text(),"text/html"),project=X.readProject(data,X.rulesFromControls(doc.querySelectorAll("[data-key]")));
@@ -167,13 +177,13 @@
       }
       if(data?.format==="heketrocera-audio-toys"){
         const response=await this.env.fetch("../acoustic-cabinet/");if(!response.ok)throw Error("Acoustic validation schema unavailable.");
-        const doc=new this.env.DOMParser().parseFromString(await response.text(),"text/html"),project=A.readProject(data,doc),audio=C.renderPatch(project,this.state.duration);
+        const doc=new this.env.DOMParser().parseFromString(await response.text(),"text/html"),project=A.readProject(data,doc),audio=C.renderPatch(project,this.state.duration,44100,this.state);
         return {kind:"audio",name:file.name,audio,patch:project,info:{Type:"Acoustic Cabinet project",Format:"JSON settings"},note:"Approximate synth patch render. Recorded loops, microphone input and live effects are not embedded in JSON."};
       }
       throw Error("JSON is not a supported Cabinet project or Compression recipe.");
     }
     async getImage(file,detected){
-      const portable={QOI:"qoi",PPM:"ppm",PGM:"pgm",PBM:"pbm",TGA:"tga"}[detected.format];
+      const portable={QOI:"qoi",PPM:"ppm",PGM:"pgm",PBM:"pbm",TGA:"tga",PCX:"pcx",RGBE:"rgbe"}[detected.format];
       if(portable){const f=C.decodePortable(new Uint8Array(await file.arrayBuffer()),portable),canvas=this.doc.createElement("canvas");this.writeFrame(canvas,f);return {image:canvas,width:f.width,height:f.height,portableFrame:f};}
       if(["FLIF","BPG"].includes(detected.format))throw Error(detected.format+" detected. Its genuine decoder is not bundled in this version; use the YCoCg / progressive experiment with a supported image.");
       let image;try{image=await this.decodeImage(file);}catch{throw Error(detected.format+" detected but this browser could not decode it. Try PNG, JPEG, WebP, QOI or Netpbm.");}
@@ -183,7 +193,7 @@
     }
     async getAudio(file,detected){
       const buffer=await file.arrayBuffer();
-      if(detected.format==="WAV"){const wav=C.readWav(new Uint8Array(buffer));if(wav)return wav;}
+      if(detected.format==="WAV"){const wav=C.readWav(new Uint8Array(buffer))||CA.readWav(new Uint8Array(buffer));if(wav)return wav;}
       // A metadata check avoids decoding an arbitrarily long compressed take.
       let media;try{media=await this.loadMediaElement(file,false);if(media.el.duration>C.MAX_AUDIO)throw Error("Select an audio excerpt of 30 seconds or less.");}
       finally{if(media){media.el.removeAttribute("src");media.el.load();this.env.URL.revokeObjectURL(media.url);}}
@@ -195,7 +205,7 @@
     async loadFile(file){
       if(this.exporting||this.live||this.loading)return;
       if(file.size>C.MAX_FILE){this.status("Source file exceeds 64 MiB. Use a smaller excerpt.");return;}
-      const token=++this.loadEpoch;this.loading=true;this.playing=false;this.revision++;this.sync();this.status("Inspecting local file…");let source;
+      const token=++this.loadEpoch;this.loading=true;this.playing=false;this.revision++;this.cancelAudioJob();this.sync();this.status("Inspecting local file…");let source;
       try{
         await this.waitForPreview();
         // A header is inspected before type-specific decoding. Container
@@ -206,7 +216,7 @@
           source=await this.patchProject(JSON.parse(await file.text()),file);
           if(source)source.info={...source.info,"File size":bytesLabel(file.size)};
         }else if(d.kind==="image"){
-          const decoded=await this.getImage(file,d);source={kind:decoded.portableFrame?"raster":"image",name:file.name,...decoded,frame:decoded.portableFrame,info,note:["GIF","WebP","PNG"].includes(d.format)?"Still-image import uses the browser-decoded frame; use a video source for temporal imports.":""};
+          const decoded=await this.getImage(file,d);source={kind:decoded.portableFrame?"raster":"image",name:file.name,...decoded,frame:decoded.portableFrame,info,note:d.format==="RGBE"?"Radiance shared-exponent linear RGB is decoded to the SDR working raster; high dynamic range and alpha cannot be preserved.":["GIF","WebP","PNG"].includes(d.format)?"Still-image import uses the browser-decoded frame; use a video source for temporal imports.":""};
         }else if(d.kind==="audio"){
           const audio=await this.getAudio(file,d);source={kind:"audio",name:file.name,audio,info:{...info,Type:"Audio"},note:audio.duration>C.MAX_AUDIO?"First 30 seconds retained.":"Non-PCM media is decoded at the browser's working sample rate."};
         }else if(d.kind==="video"||d.kind==="media"){
@@ -236,7 +246,7 @@
     }
     inspect(){
       const source=this.source,info={Name:source.name,...source.info};
-      if(source.kind==="audio"){const a=source.audio;Object.assign(info,{"Decoded rate":a.rate.toLocaleString("en-GB")+" Hz",Channels:a.channels.length,Duration:(a.channels[0].length/a.rate).toFixed(2)+" s",...(a.sourceBits?{"PCM bit depth":a.sourceBits}:{})});}
+      if(source.kind==="audio"){const a=source.audio;Object.assign(info,{"Decoded rate":a.rate.toLocaleString("en-GB")+" Hz",Channels:a.channels.length,Duration:(a.channels[0].length/a.rate).toFixed(2)+" s",...(a.sourceBits?{"Source bit depth":a.sourceBits}:{}),...(a.sourceCodec?{"Source codec":a.sourceCodec}:{})});}
       else{const [w,h]=this.dimensions();Object.assign(info,{Dimensions:source.kind==="pattern"?"Procedural":source.width+" × "+source.height,"Working frame":w+" × "+h});}
       this.list(this.q("[data-inspector]"),info);this.q("[data-source-note]").textContent=source.note||"";
       const project=this.projectSource,group=this.q("[data-attach-group]"),sel=this.q("[data-attach-channel]");group.hidden=!project||!isVisual(source);
@@ -268,8 +278,32 @@
       }
       if(this.layout?.active)this.layout.apply();
     }
+    routeSettings(s,medium){return C.routeSettings(s,this.measurements,medium);}
+    updateMeasurements(result,medium){
+      if(medium==="audio"){const m=result.metrics;Object.assign(this.measurements,{audioError:clamp(m.err*4),audioSpectralLoss:m.highBandLoss,audioRatio:clamp(Math.log2(Math.max(1,m.ratio))/4),audioPacketLoss:m.packetLoss});}
+      else{const m=C.metrics(result.original,result.processed),ratio=result.stream?result.original.data.length/result.stream.bytes.length:1;Object.assign(this.measurements,{imageError:clamp(Math.sqrt(m.mse)/128),imageRatio:clamp(Math.log2(Math.max(1,ratio))/6),imageBytes:clamp((result.stream?.bytes.length||0)/Math.max(1,result.original.data.length)),imagePacketLoss:result.temporal?.loss||0});}
+      this.drawRoutes();
+    }
+    drawRoutes(){
+      const medium=this.source.kind==="audio"?"audio":"image",s=this.state;
+      for(let i=1;i<=2;i++){
+        const source=s["route"+i+"Source"],target=s["route"+i+"Target"],a=/^(audio|spectral|packet|buffer|midBits|sideBits)/.test(target),v=this.measurements[source];
+        this.q('[data-route-status="'+i+'"]').textContent=source==="off"?"Off":!Number.isFinite(v)?"Waiting for a measured result":(a!==(medium==="audio")?"Paused · other medium":"Ready for next pass")+" · "+Math.round(v*100)+"%";
+      }
+      const labels={audioError:"Audio residual",audioSpectralLoss:"Audio high-band loss",audioRatio:"Audio ratio",audioPacketLoss:"Audio packet loss",imageError:"Image RMS error",imageRatio:"Image ratio",imageBytes:"Image bytes",imagePacketLoss:"Image affected blocks"};
+      this.list(this.q("[data-route-measurements]"),Object.fromEntries(Object.entries(this.measurements).map(([k,v])=>[labels[k]||k,Math.round(v*100)+"%"])));
+    }
+    drawVisualiser(phase=this.phase,animate=false){
+      const audio=this.source.kind==="audio",r=audio?this.audioDetail:this.result,mode=V.resolveView(this.state,audio?"audio":"image");
+      this.q("[data-visualiser-label]").textContent=V.labels[mode];this.q("[data-visualiser-note]").textContent=V.describe[mode];
+      this.writeFrame(this.q("[data-compression-visualiser]"),V.render(mode,r,this.state,phase,320,192,this.pixel,animate));
+    }
+    drawAudioDetails(r){
+      const m=r.metrics;this.q("[data-audio-generation-log]").replaceChildren(...r.log.map(x=>this.create("li",CA.names[x.codec]+" · "+(x.bytes===null?"unencoded":bytesLabel(x.bytes))+" · error "+x.err.toFixed(4)+(Number.isFinite(x.snr)?" · "+x.snr.toFixed(1)+" dB SNR":" · identical"))));
+      this.list(this.q("[data-audio-metrics]"),{"Working PCM":r.processed.rate.toLocaleString("en-GB")+" Hz / "+r.processed.channels.length+" ch","Reference rate":r.original.rate.toLocaleString("en-GB")+" Hz","RMS error":m.err.toFixed(5),"SNR":Number.isFinite(m.snr)?m.snr.toFixed(2)+" dB":"∞","High-band energy loss":(100*m.highBandLoss).toFixed(1)+"%","Last stream ratio":m.ratio.toFixed(2)+" : 1","Last packet loss":(100*m.packetLoss).toFixed(1)+"%"});
+    }
     sync(rebuild=false,redrawGraph=true){
-      const s=this.state,audio=this.source.kind==="audio",busy=!!this.exporting,live=!!this.live;
+      const s=this.state,audio=this.source.kind==="audio",busy=!!this.exporting,live=!!this.live;if(/^(audio|spectral|packet|buffer|midBits|sideBits)/.test(s.target)!==audio){this.mediumTargets[audio?"image":"audio"]=s.target;s.target=this.mediumTargets[audio?"audio":"image"];}
       for(const el of this.all("[data-key]")){
         const key=el.dataset.key;if(el.type==="checkbox")el.checked=!!s[key];else if(el.value!==String(s[key]))el.value=String(s[key]);
         const out=this.q('[data-value="'+key+'"]');if(out)out.textContent=s[key]+(el.dataset.unit||"");
@@ -296,9 +330,21 @@
       this.action("stop-record").hidden=!live;this.action("stop-record").disabled=!live||this.live?.stopping;
       this.action("cancel").hidden=!busy;this.action("cancel").disabled=!busy;this.q("[data-progress]").hidden=!busy&&!live;
       this.q("[data-export-note]").textContent=video?"Native "+(s.animFormat==="mp4"?"MP4 / AVC":codec.toUpperCase()+" / WebM")+" video · "+(this.mime(codec)?"available":"unavailable in this browser")+". Exports are silent; transparency is not guaranteed, and timing depends on encoding performance.":s.loop==="continuous"?"Continuous mode requires WebM or MP4.":"Linked and Ping-pong render modulated frames; the latter doubles duration.";
-      const ac=this.q('[data-key="audioCodec"]');for(const o of Array.from(ac.options))o.disabled=o.value!=="wav"&&!this.mime(o.value);
-      if(audio&&s.audioCodec!=="wav"&&!this.mime(s.audioCodec))this.action("audio-export").disabled=true;
+      const ac=this.q('[data-key="audioCodec"]');for(const o of Array.from(ac.options))o.disabled=o.value!=="wav"&&!CA.portable.includes(o.value)&&!this.mime(o.value);
+      if(audio&&s.audioCodec!=="wav"&&!CA.portable.includes(s.audioCodec)&&!this.mime(s.audioCodec))this.action("audio-export").disabled=true;
       this.q("[data-processed-label]").textContent=s.compare==="split"?"Original | processed":s.compare==="difference"?"Absolute difference × 3":"Processed";
+      const hasAudio=!!this.audioDetail&&audio,hasPreview=audio?hasAudio:!!this.result;
+      for(const a of ["listen-residual","residual-source","residual-export"])this.action(a).disabled=busy||live||!hasAudio||this.loading;
+      this.action("audio-stream").disabled=busy||!hasAudio||!this.audioDetail?.stream;
+      this.action("stop-listen").disabled=!this.monitorMode;
+      for(const a of ["visualiser-still","visualiser-animation"])this.action(a).disabled=busy||live||!hasPreview||this.loading;
+      for(let i=1;i<=4;i++)this.q('[data-key="audioStage'+i+'"]').disabled=busy||i>s.audioStages;
+      const patch=audio&&!!this.source.patch;this.q("[data-patch-fields]").hidden=!patch;this.q("[data-patch-empty]").hidden=patch;
+      const vv=this.q('[data-key="visualiser"]'),allowed=audio?V.audioViews:V.imageViews;
+      for(const option of Array.from(vv.options))option.disabled=option.value!=="auto"&&!allowed.includes(option.value);
+      vv.value=allowed.includes(s.visualiser)?s.visualiser:"auto";this.q('[data-key="visualBit"]').disabled=busy||audio;this.q('[data-key="visualChannel"]').disabled=busy||audio;
+      const modeTarget=this.q('[data-key="target"]');for(const option of Array.from(modeTarget.options)){const aa=/^(audio|spectral|packet|buffer|midBits|sideBits)/.test(option.value);option.disabled=aa!==audio;}
+      this.drawRoutes();
       this.q("[data-original-pane]").hidden=!audio&&s.compare!=="side";this.q("[data-monitors]").dataset.compare=audio?"side":s.compare;this.visibility();
     }
     renderStages(){
@@ -319,15 +365,20 @@
     }
     input(event){
       if(this.exporting)return;const el=event.target;
-      if(el.hasAttribute("data-scrub")){this.phase=Number(el.value)/1000;this.prior=null;this.source.renderer?.reset();this.renderSoon();return;}
+      if(el.hasAttribute("data-scrub")){this.phase=Number(el.value)/1000;this.prior=null;this.temporalHistory={};this.temporalIndex=0;this.source.renderer?.reset();this.renderSoon();return;}
       if(el.hasAttribute("data-chroma-preset")){const v={444:[1,1],422:[2,1],420:[2,2],411:[4,1]}[el.value];if(v){[this.state.c1x,this.state.c1y]=v;[this.state.c2x,this.state.c2y]=v;this.sync();this.renderSoon();}return;}
       const key=el.dataset.key;if(!key||!Object.hasOwn(this.state,key)||el.disabled)return;
       const old=this.state[key],v=el.type==="checkbox"?el.checked:typeof old==="number"?Number(el.value):el.value;
       this.state[key]=C.validateSettings({...this.state,[key]:v})[key];
       if(key==="animFormat"){if(this.state.animFormat==="mp4")this.state.videoCodec="avc";else if(this.state.videoCodec==="avc")this.state.videoCodec="vp8";}
-      if(key==="resolution"){this.prior=null;this.source.renderer?.reset();this.inspect();}
-      if(key==="pattern"&&this.source.kind==="pattern"&&!["tone","sweep"].includes(this.state.pattern)){this.source.pattern=this.state.pattern;this.source.name=patternNames[this.state.pattern];this.inspect();}
+      if(key==="resolution"||key==="temporalOn"){this.prior=null;this.temporalHistory={};this.temporalIndex=0;this.source.renderer?.reset();this.inspect();}
+      if(key==="pattern"&&this.source.kind==="pattern"&&!["tone","sweep","synth"].includes(this.state.pattern)){this.source.pattern=this.state.pattern;this.source.name=patternNames[this.state.pattern];this.inspect();}
       this.sync();
+      if(key==="audioLoop"){
+        const mode=this.monitorMode;if(mode){if(this.state.audioLoop)this.listen(mode);else this.audioStop();}this.sync(false,false);return;
+      }
+      if(key==="residualGain"){if(this.loopPlayback?.mode==="residual")this.refreshLoop();return;}
+      if(["visualiser","visualiserPalette","visualBit","visualChannel","visualiserFormat"].includes(key)){this.drawVisualiser();return;}
       if(["compare","split","scope"].includes(key)&&this.result)this.drawResult(this.result);
       else if(key!=="pattern"||this.source.kind==="pattern")this.renderSoon();
     }
@@ -340,7 +391,7 @@
       if(this.exporting)return;
       if(a==="pattern")this.usePattern();
       else if(a==="play"){if(this.playing&&this.live)this.stopLive();this.playing=!this.playing;this.last=this.env.performance.now();this.sync();this.renderSoon();}
-      else if(a==="restart"){this.phase=0;this.prior=null;this.source.renderer?.reset();this.renderSoon();}
+      else if(a==="restart"){this.phase=0;this.prior=null;this.temporalHistory={};this.temporalIndex=0;this.source.renderer?.reset();this.renderSoon();}
       else if(a==="render")this.renderSoon();
       else if(a==="add-stage"&&this.state.stages.length<4){this.state.stages.push({codec:"jpeg",quality:45});this.sync(true);this.renderSoon();}
       else if(a==="free"){this.arranging=true;this.layout.setArranging(true);this.layout.setPreferred(!this.layout.preferred);this.reflectLayout();}
@@ -353,9 +404,16 @@
       else if(a==="stream"&&this.result?.stream){const stream=this.result.stream;this.download(new Blob([stream.bytes],{type:C.nativeMimes[stream.codec]||C.portableMimes[stream.codec]}),imageExt(stream.codec),"compression-stream");this.exportStatus(stream.warning?"Mutated stream downloaded; it may be unreadable.":"Encoded stream downloaded.");}
       else if(a==="still-export")this.exportStill();
       else if(a==="animation-export"){if(this.state.loop==="continuous")this.startLive();else this.exportAnimation();}
-      else if(a==="patch-audio"&&this.projectSource?.kind==="signal"){const project=this.projectSource;this.setSource({kind:"audio",name:project.name+" · synth patch",audio:C.renderPatch(project.state,this.state.duration),info:{Type:"Synaesthetic synth patch",Format:"PCM"},note:"Approximate offline synth render; audio-reactive feedback and recorded performances are not embedded in the project."},{preserveProject:true});}
+      else if(a==="patch-audio"&&this.projectSource?.kind==="signal"){const project=this.projectSource;this.setSource({kind:"audio",name:project.name+" · synth patch",patch:project.state,audio:C.renderPatch(project.state,this.state.duration,44100,this.state),info:{Type:"Synaesthetic synth patch",Format:"PCM"},note:"Approximate offline synth render; audio-reactive feedback and recorded performances are not embedded in the project."},{preserveProject:true});}
       else if(a==="patch-image"&&this.projectSource)this.setSource(this.projectSource,{preserveProject:true});
-      else if(a==="listen-original"||a==="listen-processed")this.listen(a==="listen-original");
+      else if(a==="listen-original"||a==="listen-processed"||a==="listen-residual")this.listen(a.slice(7));
+      else if(a==="stop-listen"){this.audioStop();this.sync(false,false);}
+      else if(a==="residual-source"&&this.audioDetail){const audio=CA.amplify(this.audioDetail.residual,this.state.residualGain);this.setSource({kind:"audio",name:"Residual · "+this.source.name,audio,info:{Type:"Null-test residual",Format:"PCM"},note:"Sample-aligned difference, with selected residual gain applied."});}
+      else if(a==="residual-export"&&this.audioDetail){this.download(new Blob([C.wav(CA.amplify(this.audioDetail.residual,this.state.residualGain),16)],{type:"audio/wav"}),"wav","compression-residual");}
+      else if(a==="audio-stream"&&this.audioDetail?.stream){const z=this.audioDetail.stream;this.download(new Blob([z.bytes],{type:z.codec==="dpcm"?"application/octet-stream":"audio/wav"}),z.codec==="dpcm"?"dpcm":"wav","compression-audio-stream");}
+      else if(a==="visualiser-still")this.exportVisualiserStill();
+      else if(a==="visualiser-animation")this.exportVisualiser();
+      else if(a==="clear-measurements"){this.measurements={};this.drawRoutes();}
       else if(a==="audio-export")this.exportAudio();
     }
     drawGraph(){
@@ -379,27 +437,53 @@
       for(const type of ["pointerup","pointercancel","lostpointercapture"])svg.addEventListener(type,e=>{if(gesture?.id===e.pointerId)gesture=null;});
       svg.addEventListener("keydown",e=>{if(this.exporting||this.state.modMode==="envelope")return;if(e.key==="Delete"||e.key==="Backspace"){e.preventDefault();if(this.state.points.length>1)this.state.points.pop();this.drawGraph();this.renderSoon();}});
     }
-    renderSoon(){this.dirty=true;this.revision++;}
+    cancelAudioJob(){if(this.audioWorker){const job=this.audioWorker;this.audioWorker=null;job.worker.terminate();job.reject(Error("Cancelled"));}}
+    renderSoon(){this.dirty=true;this.revision++;this.audioDirtyAt=this.env.performance.now();this.cancelAudioJob();}
+    runAudio(audio,settings,token){
+      if(!this.env.Worker)return CA.process(audio,settings,token,()=>delay(this.env));
+      return new Promise((resolve,reject)=>{
+        let worker;try{worker=new this.env.Worker("../assets/compression-audio-worker.js");}catch{return CA.process(audio,settings,token,()=>delay(this.env)).then(resolve,reject);}
+        const job={worker,reject};this.audioWorker=job;
+        const finish=()=>{if(this.audioWorker===job)this.audioWorker=null;worker.terminate();};
+        worker.onmessage=e=>{finish();if(e.data?.error)reject(Error(e.data.error));else resolve(e.data.result);};
+        worker.onerror=e=>{e.preventDefault?.();finish();if(token.cancelled)reject(Error("Cancelled"));else CA.process(audio,settings,token,()=>delay(this.env)).then(resolve,reject);};
+        try{worker.postMessage({audio,settings});}catch(e){finish();CA.process(audio,settings,token,()=>delay(this.env)).then(resolve,reject);}
+      });
+    }
+    currentAudio(source,s){return source.patch?C.renderPatch(source.patch,s.duration,44100,s):source.audio;}
     async processPreview(){
-      if(this.rendering||this.exporting||this.loading)return;const revision=this.revision,source=this.source,settings=clone(this.state),phase=this.phase;this.dirty=false;this.rendering=true;
+      if(this.rendering||this.exporting||this.loading)return;
+      const revision=this.revision,source=this.source,medium=source.kind==="audio"?"audio":"image",settings=this.routeSettings(clone(this.state),medium),phase=this.phase,owner=this;
+      this.dirty=false;this.rendering=true;const token={get cancelled(){return revision!==owner.revision||source!==owner.source;}};
       try{
         if(source.kind==="audio"){
-          const audio=C.processAudio(source.audio,settings);if(revision!==this.revision||source!==this.source)return;
-          this.audioResult=audio;this.drawAudio(source.audio,audio);this.status("Audio ready · "+audio.rate.toLocaleString("en-GB")+" Hz · "+(settings.mod&&settings.target==="audioBits"?"modulated bit depth":settings.audioBits+"-bit effective resolution"));
+          const input=this.currentAudio(source,settings),detail=await this.runAudio(input,settings,token);
+          if(token.cancelled)return;
+          source.audio=input;if(source.patch)this.inspect();this.audioDetail=detail;this.audioResult=detail.processed;this.audioRevision=revision;
+          this.drawAudio(detail.original,detail.aligned);this.drawAudioDetails(detail);this.updateMeasurements(detail,"audio");this.drawVisualiser();
+          this.status("Audio ready · "+detail.processed.rate.toLocaleString("en-GB")+" Hz · "+detail.log.length+" generation"+(detail.log.length===1?"":"s"));
+          if(this.loopPlayback&&(this.loopPlayback.mode!=="original"||source.patch))this.refreshLoop();
         }else{
-          const original=await this.frameAt(source,settings,phase),result=await processGenerations(original,settings,phase,this,{},this.prior);
-          if(revision!==this.revision||source!==this.source)return;
-          this.result=result;this.prior=result.processed;this.drawResult(result);this.status("Generation "+result.log.length+" · "+(result.stream?names[result.stream.codec]+" · "+bytesLabel(result.stream.bytes.length):"Unencoded"));
+          const history={...this.temporalHistory},original=await this.frameAt(source,settings,phase),result=await processGenerations(original,settings,phase,this,token,this.prior,()=>{},history,this.temporalIndex);
+          if(token.cancelled)return;
+          this.temporalHistory=history;this.temporalIndex++;this.result=result;this.prior=result.processed;this.drawResult(result);this.updateMeasurements(result,"image");this.drawVisualiser();
+          this.q("[data-temporal-status]").textContent=!settings.temporalOn?"Disabled":result.temporal.keyframe?"Reference refreshed":Math.round(result.temporal.loss*100)+"% affected blocks";
+          this.status("Generation "+result.log.length+" · "+(result.stream?names[result.stream.codec]+" · "+bytesLabel(result.stream.bytes.length):"Unencoded"));
           if(this.live&&!this.live.stopping)this.writeFrame(this.captureCanvas,result.processed);
         }
         this.sync(false,false);
-      }catch(e){if(revision===this.revision)this.status("Processing failed: "+e.message);}
+      }catch(e){if(!token.cancelled)this.status("Processing failed: "+e.message);}
       finally{this.rendering=false;}
     }
     tick(now){
       const elapsed=Math.max(0,(now-this.last)/1000);this.last=now;
       if(this.playing&&!this.exporting&&!this.loading&&isVisual(this.source)){this.phase=C.mod(this.phase+elapsed/this.state.duration);if(now-this.lastRender>=1000/this.state.fps-2&&!this.rendering){this.dirty=true;this.lastRender=now;}}
-      if(this.dirty&&!this.rendering&&!this.exporting&&!this.loading)this.processPreview();
+      if(this.dirty&&!this.rendering&&!this.exporting&&!this.loading&&(this.source.kind!=="audio"||now-this.audioDirtyAt>=85))this.processPreview();
+      if(this.loopPlayback?.node&&now-this.lastAudioVisual>=125){
+        const l=this.loopPlayback,p=C.mod((l.offset+l.ctx.currentTime-l.started)/l.duration);
+        this.lastAudioVisual=now;this.phase=p;this.drawVisualiser(p,true);const cursor=this.q("[data-mod-cursor]");cursor.setAttribute("x1",p*100);cursor.setAttribute("x2",p*100);
+        this.q("[data-phase-label]").textContent=(p*l.duration).toFixed(2)+" s / "+l.duration.toFixed(2)+" s";
+      }
       if(this.live?.token.cancelled)this.stopLive();
       if(this.live&&!this.live.stopping){const ms=now-this.live.started;this.q("[data-progress]").value=Math.min(1,ms/120000);const sec=Math.floor(ms/1000);this.exportStatus("Recording · "+Math.floor(sec/60)+":"+String(sec%60).padStart(2,"0")+" / 2:00");}
       this.env.requestAnimationFrame(t=>this.tick(t));
@@ -464,31 +548,61 @@
         const channel=audio.channels[0],step=Math.max(1,Math.ceil(channel.length/w));for(let x=0;x<w;x++){let lo=0,hi=0;for(let i=x*step;i<Math.min(channel.length,(x+1)*step);i++){lo=Math.min(lo,channel[i]);hi=Math.max(hi,channel[i]);}ctx.moveTo(x,h/2-hi*h*.46);ctx.lineTo(x,h/2-lo*h*.46);}ctx.stroke();};
       draw(this.originalCanvas,original,"#c4b584");draw(this.processedCanvas,processed,"#f4d997");this.q("[data-original-pane]").hidden=false;this.q("[data-processed-label]").textContent="Processed";this.q("[data-monitors]").dataset.compare="side";this.q("[data-phase-label]").textContent=(processed.channels[0].length/processed.rate).toFixed(2)+" s";
     }
-    listen(original){
-      if(!this.audioResult||this.source.kind!=="audio")return;this.audioStop();const a=original?this.source.audio:this.audioResult,player=this.q("[data-audio-player]");this.audioURL=this.env.URL.createObjectURL(new Blob([C.wav(a)],{type:"audio/wav"}));player.src=this.audioURL;player.play().catch(()=>this.status("Use the audio player's Play control to listen."));
+    monitorAudio(mode){
+      if(!this.audioDetail)return null;
+      if(mode==="original")return this.source.audio;
+      if(mode==="residual")return CA.amplify(this.audioDetail.residual,this.state.residualGain);
+      return this.audioDetail.processed;
+    }
+    loopBuffer(loop,a){
+      if(!a||this.loopPlayback!==loop)return;if(a.rate<8000)a=CA.grid(a,8000,a.channels.length,"hold");const ctx=loop.ctx,now=ctx.currentTime,duration=a.channels[0].length/a.rate;
+      if(!duration)return;const buffer=ctx.createBuffer(a.channels.length,a.channels[0].length,a.rate);a.channels.forEach((ch,i)=>buffer.copyToChannel(ch,i));
+      const fade=.035,phase=loop.node?C.mod((loop.offset+now-loop.started)/loop.duration):0,offset=phase*duration,node=ctx.createBufferSource(),gain=ctx.createGain();
+      node.buffer=buffer;node.loop=true;node.connect(gain);gain.connect(ctx.destination);gain.gain.setValueAtTime(0,now);gain.gain.linearRampToValueAtTime(.8,now+fade);node.start(now,offset);
+      if(loop.node){const old=loop.node,oldGain=loop.gain;try{oldGain.gain.cancelScheduledValues(now);oldGain.gain.setValueAtTime(oldGain.gain.value,now);oldGain.gain.linearRampToValueAtTime(0,now+fade);old.stop(now+fade);old.onended=()=>{old.disconnect();oldGain.disconnect();};}catch{}}
+      Object.assign(loop,{node,gain,duration,offset,started:now});
+      this.q("[data-loop-status]").textContent="Looping "+loop.mode+" · updated with each completed render.";
+    }
+    refreshLoop(){
+      const loop=this.loopPlayback;if(!loop)return;
+      try{this.loopBuffer(loop,this.monitorAudio(loop.mode));}catch(e){this.q("[data-loop-status]").textContent="Loop update unavailable · "+e.message;}
+    }
+    listen(mode){
+      if(!this.audioDetail||this.source.kind!=="audio")return;
+      if(typeof mode==="boolean")mode=mode?"original":"processed";this.audioStop();this.monitorMode=mode;
+      const a=this.monitorAudio(mode),player=this.q("[data-audio-player]"),Audio=this.env.AudioContext||this.env.webkitAudioContext;
+      if(this.state.audioLoop&&Audio){
+        try{const ctx=new Audio(),loop={ctx,mode,node:null};this.loopPlayback=loop;
+          const ready=ctx.resume();this.loopBuffer(loop,a);player.hidden=true;
+          Promise.resolve(ready).catch(e=>{if(this.loopPlayback===loop){this.audioStop();this.status("Loop playback unavailable: "+e.message);this.sync(false,false);}});
+          this.sync(false,false);return;
+        }catch(e){this.audioStop();this.monitorMode=mode;}
+      }
+      this.audioURL=this.env.URL.createObjectURL(new Blob([C.wav(a)],{type:"audio/wav"}));player.src=this.audioURL;player.loop=this.state.audioLoop;
+      player.play().catch(()=>this.status("Use the audio player's Play control to listen."));if(this.state.audioLoop)this.q("[data-loop-status]").textContent="Native loop · live buffer replacement unavailable.";this.sync(false,false);
     }
     download(blob,ext,prefix="compression-cabinet"){
       const url=this.env.URL.createObjectURL(blob),a=this.doc.createElement("a");a.href=url;a.download=prefix+"-"+new Date().toISOString().replace(/[:.]/g,"-")+"."+ext;this.doc.body.append(a);a.click();a.remove();this.env.setTimeout(()=>this.env.URL.revokeObjectURL(url),30000);
     }
     async waitForPreview(){while(this.rendering)await delay(this.env,15);}
     beginExport(){
-      if(this.exporting||this.live)return null;this.playing=false;this.revision++;this.exporting={cancelled:false};this.q("[data-progress]").value=0;this.sync();return this.exporting;
+      if(this.exporting||this.live)return null;this.playing=false;this.revision++;this.cancelAudioJob();this.exporting={cancelled:false};this.q("[data-progress]").value=0;this.sync();return this.exporting;
     }
     endExport(token){if(this.exporting===token)this.exporting=null;this.last=this.env.performance.now();this.sync();this.dirty=true;}
     async exportStill(){
       if(!isVisual(this.source))return;const token=this.beginExport();if(!token)return;
-      try{await this.waitForPreview();abort(token);const source=this.source,s=clone(this.state),original=await this.frameAt(source,s,this.phase),result=await processGenerations(original,s,this.phase,this,token,this.prior),bytes=await this.encode(result.processed,s.output,s.outputQuality);abort(token);
+      try{await this.waitForPreview();abort(token);const source=this.source,s=this.routeSettings(clone(this.state),"image"),original=await this.frameAt(source,s,this.phase),result=await processGenerations(original,s,this.phase,this,token,this.prior,()=>{},{...this.temporalHistory},this.temporalIndex),bytes=await this.encode(result.processed,s.output,s.outputQuality);abort(token);
         this.download(new Blob([bytes],{type:C.nativeMimes[s.output]||C.portableMimes[s.output]}),imageExt(s.output));this.exportStatus(names[s.output]+" ready · "+bytesLabel(bytes.length));
       }catch(e){this.exportStatus(token.cancelled?"Export cancelled.":"Still export failed: "+e.message);}finally{this.endExport(token);}
     }
     async exportAnimation(){
       if(!isVisual(this.source))return;const token=this.beginExport();if(!token)return;
-      const s=clone(this.state),source=this.source,[w,h]=this.dimensions(source,s),maxGenerations=s.mod&&s.target==="generations"?8:s.generations,plan=C.animationPlan({...s,generations:maxGenerations},w,h),type=s.animFormat;
+      const s=this.routeSettings(clone(this.state),"image"),source=this.source,[w,h]=this.dimensions(source,s),maxGenerations=s.mod&&s.target==="generations"?8:s.generations,plan=C.animationPlan({...s,generations:maxGenerations},w,h),type=s.animFormat;
       try{
         if(!plan.allowed)throw Error("Frame/generation budget exceeded. Reduce resolution, duration, frame rate or generation count.");
-        await this.waitForPreview();source.renderer?.reset();let prior=null;
+        await this.waitForPreview();source.renderer?.reset();let prior=null,history={};
         const video=type==="webm"||type==="mp4",render=async i=>{
-          abort(token);const p=C.animationPhase(i,plan,s.loop==="pingpong"),original=await this.frameAt(source,s,p,i/plan.leg),result=await processGenerations(original,s,p,this,token,prior);prior=result.processed;this.q("[data-progress]").value=(i+1)/plan.count;this.exportStatus("Rendering "+(i+1)+" / "+plan.count+" frames");return result.processed;
+          abort(token);const p=C.animationPhase(i,plan,s.loop==="pingpong"),original=await this.frameAt(source,s,p,i/plan.leg),result=await processGenerations(original,s,p,this,token,prior,()=>{},history,i);prior=result.processed;this.q("[data-progress]").value=(i+1)/plan.count;this.exportStatus("Rendering "+(i+1)+" / "+plan.count+" frames");return result.processed;
         };
         let blob,ext;
         if(video){const codec=type==="mp4"?"avc":s.videoCodec==="avc"?"vp8":s.videoCodec,mime=this.mime(codec);if(!mime)throw Error("Requested codec / container unavailable.");
@@ -506,7 +620,32 @@
         }
         abort(token);this.download(blob,ext);this.exportStatus(type.toUpperCase()+" ready · "+bytesLabel(blob.size)+(video?" · silent video.":"."));
       }catch(e){this.exportStatus(token.cancelled?"Export cancelled.":"Animation export failed: "+e.message);}
-      finally{source.renderer?.reset();this.prior=null;this.endExport(token);}
+      finally{source.renderer?.reset();this.prior=null;this.temporalHistory={};this.temporalIndex=0;this.endExport(token);}
+    }
+    async exportVisualiserStill(){
+      const medium=this.source.kind==="audio"?"audio":"image",r=medium==="audio"?this.audioDetail:this.result;if(!r)return;
+      try{const f=V.render(V.resolveView(this.state,medium),r,this.state,this.phase,320,192,this.pixel,false),blob=await X.pngFrame(f.data,f.width,f.height);this.download(new Blob([blob],{type:"image/png"}),"png","compression-visualiser");this.exportStatus("Visualiser PNG ready.");}
+      catch(e){this.exportStatus("Visualiser export failed: "+e.message);}
+    }
+    async exportVisualiser(){
+      const medium=this.source.kind==="audio"?"audio":"image",s=this.routeSettings(clone(this.state),medium),source=this.source,token=this.beginExport();if(!token)return;
+      const w=320,h=192,plan=C.animationPlan({...s,generations:medium==="audio"?1:s.generations},w,h),view=V.resolveView(s,medium),format=s.visualiserFormat;
+      try{
+        await this.waitForPreview();abort(token);const [sw,sh]=this.dimensions(source,s);
+        if(!plan.allowed||medium==="image"&&!C.animationPlan({...s,generations:s.mod&&s.target==="generations"?8:s.generations},sw,sh).allowed)throw Error("Frame budget exceeded; reduce duration, frame rate or working resolution.");
+        const writer=format==="gif"?new I.GifWriter(w,h,100/s.fps,false,50):new X.ApngWriter(w,h,plan.count,s.fps);
+        let r=this.audioDetail,prior=null,history={};source.renderer?.reset();
+        if(medium==="audio"&&!r)r=await CA.process(this.currentAudio(source,s),s,token,()=>delay(this.env));
+        for(let i=0;i<plan.count;i++){
+          abort(token);const p=C.animationPhase(i,plan,s.loop==="pingpong");
+          if(medium==="image"){const original=await this.frameAt(source,s,p,i/plan.leg);r=await processGenerations(original,s,p,this,token,prior,()=>{},history,i);prior=r.processed;}
+          const f=V.render(view,r,s,p,w,h,this.pixel,true);
+          if(format==="gif")writer.add(f.data,Math.round((i+1)*100/s.fps)-Math.round(i*100/s.fps));else await writer.add(f.data);
+          this.q("[data-progress]").value=(i+1)/plan.count;this.exportStatus("Visualiser frame "+(i+1)+" / "+plan.count);await delay(this.env);
+        }
+        abort(token);this.download(writer.finish(),format,"compression-visualiser");this.exportStatus("Visualiser animation ready.");
+      }catch(e){this.exportStatus(token.cancelled?"Export cancelled.":"Visualiser export failed: "+e.message);}
+      finally{source.renderer?.reset();this.prior=null;this.temporalHistory={};this.temporalIndex=0;this.endExport(token);}
     }
     recorder(stream,mime,options,token){
       const recorder=new this.env.MediaRecorder(stream,{mimeType:mime,...options}),chunks=[];let size=0;
@@ -537,12 +676,14 @@
     }
     stopLive(){const live=this.live;if(!live||live.stopping)return;live.stopping=true;this.env.clearTimeout(live.timer);if(live.recorder.state!=="inactive")live.recorder.stop();this.sync();}
     async exportAudio(){
-      if(this.source.kind!=="audio")return;const token=this.beginExport();if(!token)return;const s=clone(this.state);let ctx,source,rec,stream;
+      if(this.source.kind!=="audio")return;const cached=this.audioRevision===this.revision?this.audioDetail:null,s=this.routeSettings(clone(this.state),"audio"),token=this.beginExport();if(!token)return;let ctx,source,rec,stream;
       try{
-        await this.waitForPreview();abort(token);const audio=C.processAudio(this.source.audio,s),format=s.audioCodec;
-        if(format==="wav"){const bytes=C.wav(audio,s.audioBits<=8&&!s.mod?8:16);this.download(new Blob([bytes],{type:"audio/wav"}),"wav");this.exportStatus("PCM WAV ready · "+bytesLabel(bytes.length));return;}
+        const format=s.audioCodec,portable=format==="wav"||CA.portable.includes(format);
+        let ready;if(!portable){const Audio=this.env.AudioContext||this.env.webkitAudioContext;if(!Audio||!this.mime(format))throw Error("Requested audio codec/container unavailable.");ctx=new Audio();ready=ctx.resume();await ready;}
+        await this.waitForPreview();abort(token);const detail=cached||await CA.process(this.currentAudio(this.source,s),s,token,()=>delay(this.env),(i,n)=>{this.q("[data-progress]").value=i/n;this.exportStatus("Processing generation "+i+" / "+n);}),audio=detail.processed;abort(token);
+        if(format==="wav"||CA.portable.includes(format)){const bytes=format==="wav"?C.wav(audio,16):CA.encode(audio,format);this.download(new Blob([bytes],{type:"audio/wav"}),"wav");this.exportStatus(audioNames[format]+" ready · "+bytesLabel(bytes.length));return;}
         const mime=this.mime(format),Audio=this.env.AudioContext||this.env.webkitAudioContext;if(!Audio||!mime)throw Error("Requested audio codec/container unavailable.");
-        ctx=new Audio();await ctx.resume();abort(token);const buffer=ctx.createBuffer(audio.channels.length,audio.channels[0].length,audio.rate);audio.channels.forEach((ch,i)=>buffer.copyToChannel(ch,i));
+        if(!ctx){ctx=new Audio();await ctx.resume();}abort(token);const nativeAudio=audio.rate<8000?CA.grid(audio,8000,audio.channels.length,"hold"):audio,buffer=ctx.createBuffer(nativeAudio.channels.length,nativeAudio.channels[0].length,nativeAudio.rate);nativeAudio.channels.forEach((ch,i)=>buffer.copyToChannel(ch,i));
         const destination=ctx.createMediaStreamDestination();stream=destination.stream;source=ctx.createBufferSource();source.buffer=buffer;source.connect(destination);const session=this.recorder(stream,mime,{audioBitsPerSecond:s.audioBitrate*1000},token);rec=session.recorder;rec.start(500);source.start();const start=ctx.currentTime,duration=buffer.duration;
         while(ctx.currentTime-start<duration&&!token.cancelled){this.q("[data-progress]").value=Math.min(1,(ctx.currentTime-start)/duration);this.exportStatus("Encoding "+audioNames[format]+" · "+Math.min(duration,ctx.currentTime-start).toFixed(1)+" / "+duration.toFixed(1)+" s");await delay(this.env,100);}
         if(rec.state!=="inactive")rec.stop();const blob=await session.done;abort(token);this.download(blob,mediaExtension(format));this.exportStatus(audioNames[format]+" ready · "+bytesLabel(blob.size));

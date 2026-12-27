@@ -130,11 +130,25 @@ test('instrument UI starts paused, processes portable stages, changes to audio a
   const root=q('[data-compression-cabinet]');root.ownerDocument=doc;
   const values=new Map(),storage={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)},consent=require('../assets/cookie-consent.js').createConsent(storage);
   const env={HeketroceraCookies:consent,localStorage:storage,innerWidth:1280,performance:{now:()=>0},requestAnimationFrame(){},addEventListener(){},setTimeout,clearTimeout,URL:{revokeObjectURL(){}}};
-  const ws=new B.Workspace(root,env);assert.equal(ws.playing,false);
+  const playback={created:0,starts:[],stops:[],closed:0};class FakeAudio{
+    constructor(){playback.created++;this.currentTime=0;this.destination={};this.state='running';}
+    resume(){return Promise.resolve();}close(){playback.closed++;this.state='closed';return Promise.resolve();}
+    createBuffer(ch,length,rate){return {length,rate,copyToChannel(){}};}
+    createGain(){return {gain:{value:.8,setValueAtTime(v){this.value=v;},linearRampToValueAtTime(v){this.value=v;},cancelScheduledValues(){}},connect(){},disconnect(){}};}
+    createBufferSource(){return {connect(){},disconnect(){},start(t,p){playback.starts.push([t,p,this.buffer.rate]);},stop(t){playback.stops.push(t);}};}
+  }
+  env.AudioContext=FakeAudio;
+  const ws=new B.Workspace(root,env);assert.equal(ws.playing,false);assert.equal(playback.created,0);
   ws.state.stages=[{codec:'qoi',quality:100}];ws.state.resolution=160;ws.sync(true);
   await ws.processPreview();assert.ok(ws.result,ws.q('[data-process-status]').textContent);assert.match(q('[data-process-status]').textContent,/QOI/);
   assert.equal(q('[data-original]').lastFrame.width,160);assert.equal(q('[data-processed]').lastFrame.width,160);
   ws.state.pattern='tone';ws.usePattern();await ws.processPreview();assert.ok(ws.audioResult);assert.equal(q('[data-panel="audio"]').hidden,false);assert.equal(q('[data-panel="colour"]').hidden,true);
+  assert.ok(ws.audioDetail.spectra.processed);assert.ok(q('[data-compression-visualiser]').lastFrame);assert.equal(q('[data-panel="audio-generations"]').hidden,false);
+  ws.state.audioLoop=true;ws.listen("processed");assert.equal(playback.created,1);assert.equal(playback.starts.length,1);assert.ok(ws.loopPlayback.node.loop);
+  ws.loopPlayback.ctx.currentTime=.5;ws.state.audioBits=3;ws.renderSoon();await ws.processPreview();
+  assert.equal(playback.starts.length,2);assert.ok(playback.starts[1][1]>.49);assert.ok(playback.stops.length>=1);
+  ws.audioStop();assert.equal(playback.closed,1);assert.equal(ws.loopPlayback,null);
+  ws.state.pattern="synth";ws.usePattern();await ws.processPreview();assert.ok(ws.source.patch);assert.equal(q('[data-patch-fields]').hidden,false);
   ws.rememberLayout();assert.ok(values.has('heketrocera.compression-workspace.layout.v1'));
   consent.set({...consent.get(),compressionWorkspace:false});assert.ok(!values.has('heketrocera.compression-workspace.layout.v1'));
 });

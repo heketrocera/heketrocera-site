@@ -36,3 +36,11 @@
 .compression-cabinet [hidden] { display:none!important; }
 @container(max-width:380px) { .cc-monitors { grid-template-columns:1fr; } .cc-planes { grid-template-columns:1fr; } }
 @media(max-width:60rem) { .cc-source,.cc-monitor-panel { grid-column:1/-1; } }
+
+.cc-visualiser { display:block;width:100%;height:auto;min-height:6rem;background:#090705;border:1px solid #6b583c;image-rendering:pixelated; }
+.cc-check { display:flex!important;flex-direction:row!important;align-items:center;gap:.5rem;color:var(--it-gold); }
+.cc-check input[type=checkbox] { flex:none;width:1rem;height:1rem;margin:0; }
+.compression-cabinet [data-loop-status]:empty,.compression-cabinet [data-export-status]:empty { display:none; }
+.compression-cabinet [data-progress] { display:block;margin:.5rem 0; }
+.compression-cabinet [data-route-status],.compression-cabinet [data-visualiser-label],.compression-cabinet [data-temporal-status] { color:var(--it-gold);font-size:.85rem; }
+.compression-cabinet [data-panel="routing"] .it-pair { align-items:start; }

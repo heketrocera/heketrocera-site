@@ -415,3 +415,49 @@ not embedded; uploaded image layers may be reattached.
   Browser output format support is checked before recording. Recipe JSON stores
   settings, not source media. Position/size/order of instruments can be saved
   only with the independent Compression Cabinet layout preference.
+
+### Compression Cabinet · second iteration
+
+- **Patch synthesis**: the built-in Synth patch source and imported Acoustic or
+  Synaesthetic patch settings expose waveform overrides, transposition, filter
+  cutoff, FM index, playback speed and level. This remains an offline
+  reconstruction, not the original live sound graph or a recovered recording.
+- **Audio generations**: choose up to four stages and eight generations, with
+  independent, cumulative or feedback input. Real round-trips include PCM WAV
+  at 8/16/24 bits, G.711 μ-law/A-law WAV, and IMA ADPCM WAV. The packed 4-bit
+  DPCM stage is a laboratory format, not standard interchange. AAC and Opus
+  remain browser-dependent *final exports*, not stages in this chain. Audio
+  preview processing uses a local worker where available, with a synchronous
+  fallback; obsolete preview jobs are terminated and a brief debounce avoids
+  needless work during slider edits.
+- **Loop listening / null testing**: enable Loop listening and explicitly
+  choose processed, original or residual. The Web Audio monitor keeps playing
+  and phase-aligns short crossfades when the processed buffer changes. No
+  sound plays automatically on import. Where Web Audio is unavailable,
+  ordinary native looping remains available without the live buffer replacement.
+  The residual is the common-rate/channel source minus reconstructed PCM,
+  including sample rate and stereo loss; listen, save it as WAV or promote it
+  to the working source. This is a sample-domain difference measurement,
+  not a psychoacoustic quality score.
+- **Audio artefacts**: FFT magnitude quantisation, band rejection, magnitude
+  freezing, packet loss/concealment, buffer displacement, effective sample
+  rate automation, mid/side quantisation, signed PCM bitplane masking and a
+  linked-channel dynamic range compressor. These are models/preprocessing and
+  not implementations of AAC/Opus's psychoacoustic coding algorithms.
+- **Visualisers**: original/processed/residual spectrograms, spectra and
+  waveforms; sample bitplanes, packet maps, per-generation size/error,
+  decoded-block DCT, image bitplanes and encoded byte mosaics. Export PNG
+  or an animated APNG/GIF. Image DCT is measured from decoded pixels and the
+  byte map marks actual mutation where the clean stream is available.
+- **Temporal coding model**: keyframe interval/removal, reference freeze,
+  block prediction/displacement, frame repeat/drop. The model feeds the
+  authentic still-image encoding chain; it does not change a native video
+  bitstream. Two measurement routes retain the most recently measured audio
+  and image statistics in memory and affect the next processing pass (the
+  other medium can be selected later). This is discrete cross-media feedback,
+  not simultaneous audiovisual streaming. Recipe JSON stores route settings
+  but not measurements, media or listening state.
+- **Extra formats**: local PCX RGB RLE and Radiance RGBE (shared-exponent
+  linear RGB, SDR raster conversion), indexed GIF still export and the
+  corresponding generation stages. PCX supports 8-bit indexed and 24-bit
+  RGB input. The raster workspace does not preserve HDR or alpha in PCX/RGBE.

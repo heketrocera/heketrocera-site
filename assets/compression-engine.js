@@ -9,11 +9,11 @@
   const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),mod=(v,n=1)=>((v%n)+n)%n,byte=v=>Math.round(clamp(v,0,255)),TAU=2*Math.PI;
   const text=(b,i=0,n=b.length-i)=>String.fromCharCode(...b.subarray(i,i+n)),has=(b,s,i=0)=>b.length>=i+s.length&&text(b,i,s.length)===s;
   const view=b=>new DataView(b.buffer,b.byteOffset,b.byteLength);
-  const imageFormats={jpeg:"JPEG",png:"PNG",webp:"WebP",qoi:"QOI",ppm:"PPM",pgm:"PGM",pbm:"PBM",tga:"TGA (RLE)"};
-  const nativeMimes={jpeg:"image/jpeg",png:"image/png",webp:"image/webp"};
-  const portableMimes={qoi:"image/qoi",ppm:"image/x-portable-pixmap",pgm:"image/x-portable-graymap",pbm:"image/x-portable-bitmap",tga:"image/x-tga"};
+  const imageFormats={jpeg:"JPEG",png:"PNG",webp:"WebP",qoi:"QOI",ppm:"PPM",pgm:"PGM",pbm:"PBM",tga:"TGA (RLE)",pcx:"PCX (RLE RGB)",rgbe:"Radiance RGBE",gif:"GIF (indexed)"};
+  const nativeMimes={jpeg:"image/jpeg",png:"image/png",webp:"image/webp",gif:"image/gif"};
+  const portableMimes={qoi:"image/qoi",ppm:"image/x-portable-pixmap",pgm:"image/x-portable-graymap",pbm:"image/x-portable-bitmap",tga:"image/x-tga",pcx:"image/x-pcx",rgbe:"image/vnd.radiance"};
   const formats=["none",...Object.keys(imageFormats)];
-  const patterns=["bars","gradient","chroma","zone","noise","alpha","tone","sweep"];
+  const patterns=["bars","gradient","chroma","zone","noise","alpha","tone","sweep","synth"];
   const spaces=["601","709","2020","ycocg","yuv","rgb","gray"];
   const spaceLabels={"601":"YCbCr · BT.601","709":"YCbCr · BT.709","2020":"YCbCr · BT.2020 NCL",ycocg:"YCoCg · reversible (FLIF)",yuv:"YUV · analogue PAL model",rgb:"RGB",gray:"Greyscale"};
   const rangeLabels={full:"Full range",limited:"Limited range"};
@@ -28,6 +28,8 @@
     if(b.length>=8&&b[0]===137&&has(b,"PNG",1)&&b[4]===13&&b[5]===10&&b[6]===26&&b[7]===10)return result("image","PNG","DEFLATE");
     if(has(b,"GIF87a")||has(b,"GIF89a"))return result("image","GIF","LZW");
     if(has(b,"qoif"))return result("image","QOI","QOI");
+    if(has(b,"#?RADIANCE")||has(b,"#?RGBE"))return result("image","RGBE","Radiance RGBE");
+    if(b.length>=128&&b[0]===10&&[0,2,3,4,5].includes(b[1])&&b[2]===1&&b[3]===8&&[1,3].includes(b[65]))return result("image","PCX","RLE");
     if(has(b,"FLIF"))return result("image","FLIF","FLIF");
     if(b[0]===0x42&&b[1]===0x50&&b[2]===0x47&&b[3]===0xfb)return result("image","BPG","HEVC still image");
     if((b[0]===255&&b[1]===10)||(v&&v.getUint32(0)===12&&has(b,"JXL ",4)))return result("image","JPEG XL","JPEG XL");
@@ -120,6 +122,14 @@
       out.data[i]=rgb[0];out.data[i+1]=rgb[1];out.data[i+2]=rgb[2];out.data[i+3]=data[i+3];
     }return out;
   }
+  function bitplaneImage(input,s){
+    if(s.imageBitMode==="off")return input;const out=frame(input.width,input.height,input.data),mask=1<<s.imageBitIndex;
+    const apply=x=>s.imageBitMode==="keep"?x&mask:x&~mask,channel={red:0,green:1,blue:2,alpha:3}[s.imageBitChannel];
+    for(let i=0;i<out.data.length;i+=4){
+      if(channel!==undefined)out.data[i+channel]=apply(out.data[i+channel]);
+      else {const v=Math.round(.299*out.data[i]+.587*out.data[i+1]+.114*out.data[i+2]),delta=apply(v)-v;for(let c=0;c<3;c++)out.data[i+c]=clamp(out.data[i+c]+delta,0,255);}
+    }return out;
+  }
   function blend(a,b,mix){const o=frame(a.width,a.height);for(let i=0;i<o.data.length;i++)o.data[i]=a.data[i]*(1-mix)+b.data[i]*mix;return o;}
   function difference(a,b,boost=1){const out=frame(a.width,a.height);for(let i=0;i<out.data.length;i+=4){for(let k=0;k<3;k++)out.data[i+k]=Math.abs(a.data[i+k]-b.data[i+k])*boost;out.data[i+3]=255;}return out;}
   function metrics(a,b){let sq=0,abs=0,n=0;for(let i=0;i<a.data.length;i++){const delta=a.data[i]-b.data[i];sq+=delta*delta;abs+=Math.abs(delta);n++;}const mse=sq/Math.max(1,n);return {mse,mae:abs/Math.max(1,n),psnr:mse?10*Math.log10(255*255/mse):Infinity};}
@@ -174,15 +184,34 @@
   const defaults=()=>({pattern:"bars",resolution:320,space:"601",decodeSpace:"same",range:"full",decodeRange:"same",bits:8,lumaQuant:1,chromaQuant:1,c1x:1,c1y:1,c2x:1,c2y:1,
     effect:"none",strength:55,effectMix:100,progressive:40,seed:1,corruption:0,generations:1,genMode:"cumulative",feedback:65,stages:[{codec:"jpeg",quality:60},{codec:"webp",quality:45}],
     mod:false,target:"quality1",shapeA:"sine",shapeB:"triangle",cyclesA:1,cyclesB:2,modMix:0,modLow:5,modHigh:95,modMode:"envelope",points:[{x:0,y:.15},{x:.33,y:.85},{x:.66,y:.35},{x:1,y:.15}],
-    duration:4,fps:8,loop:"linked",output:"png",outputQuality:90,animFormat:"gif",videoCodec:"vp8",videoBitrate:1000,compare:"side",split:50,scope:"waveform",audioRate:22050,audioBits:8,audioChannels:"original",audioResample:"hold",audioCodec:"wav",audioBitrate:96});
-  const targetDefs={quality1:[0,100],quality2:[0,100],quality3:[0,100],quality4:[0,100],generations:[1,8],bits:[1,8],lumaQuant:[1,64],chromaQuant:[1,64],c1x:[1,4],c1y:[1,4],c2x:[1,4],c2y:[1,4],strength:[0,100],effectMix:[0,100],progressive:[0,100],corruption:[0,100],feedback:[0,100],audioBits:[2,16]};
+    duration:4,fps:8,loop:"linked",output:"png",outputQuality:90,animFormat:"gif",videoCodec:"vp8",videoBitrate:1000,compare:"side",split:50,scope:"waveform",audioRate:22050,audioBits:8,audioChannels:"original",audioResample:"hold",audioCodec:"wav",audioBitrate:96,
+    patchWave:"original",patchTranspose:0,patchCutoff:100,patchLevel:100,patchFm:100,patchSpeed:100,audioBitMode:"off",audioBitIndex:7,imageBitMode:"off",imageBitIndex:3,imageBitChannel:"luma",audioStages:1,audioStage1:"pcm16",audioStage2:"mulaw",audioStage3:"ima",audioStage4:"alaw",audioGenerations:1,audioGenMode:"cumulative",audioFeedback:65,audioLoop:false,residualGain:2,
+    spectralOn:false,spectralBits:8,spectralLow:0,spectralHigh:24000,spectralFreeze:0,freezePoint:25,spectralMix:100,
+    packetOn:false,packetLoss:20,packetMs:40,packetConceal:"repeat",bufferShift:0,midSideOn:false,midBits:12,sideBits:6,
+    dynamicsOn:false,dynamicsThreshold:-18,dynamicsRatio:4,dynamicsKnee:6,dynamicsAttack:10,dynamicsRelease:120,dynamicsMakeup:0,
+    visualiser:"auto",visualBit:3,visualChannel:"luma",visualiserFormat:"apng",visualiserPalette:"gold",
+    temporalOn:false,temporalMode:"predict",keyframeInterval:12,keyframeLoss:0,temporalStrength:45,temporalBlock:16,motionX:12,motionY:0,frameDrop:0,frameDuplicate:0,
+    route1Source:"off",route1Target:"strength",route1Depth:100,route2Source:"off",route2Target:"audioBits",route2Depth:100});
+  const targetDefs={quality1:[0,100],quality2:[0,100],quality3:[0,100],quality4:[0,100],generations:[1,8],bits:[1,8],lumaQuant:[1,64],chromaQuant:[1,64],c1x:[1,4],c1y:[1,4],c2x:[1,4],c2y:[1,4],strength:[0,100],effectMix:[0,100],progressive:[0,100],corruption:[0,100],feedback:[0,100],audioBits:[2,16],audioBitIndex:[0,15],imageBitIndex:[0,7],audioRate:[1000,48000],audioGenerations:[1,8],spectralBits:[2,16],spectralLow:[0,12000],spectralHigh:[500,24000],spectralFreeze:[0,100],spectralMix:[0,100],packetLoss:[0,100],bufferShift:[0,100],midBits:[2,16],sideBits:[2,16],temporalStrength:[0,100],frameDrop:[0,100],motionX:[-64,64],motionY:[-64,64],keyframeLoss:[0,100]};
   const choices={pattern:patterns,resolution:[160,320,480,640],space:spaces,decodeSpace:["same",...spaces],range:["full","limited"],decodeRange:["same","full","limited"],c1x:[1,2,4],c1y:[1,2,4],c2x:[1,2,4],c2y:[1,2,4],effect:effects,genMode:["independent","cumulative","feedback"],target:Object.keys(targetDefs),shapeA:shapes,shapeB:shapes,modMode:["envelope","graph","steps"],loop:["linked","pingpong","continuous"],fps:[4,8,12,15,24],duration:[1,2,3,4,6,8],output:Object.keys(imageFormats),animFormat:["gif","apng","animated-webp","png-sequence","webm","mp4"],videoCodec:["vp8","vp9","avc"],compare:["side","split","difference"],scope:["waveform","vectorscope","parade","gamut"],audioRate:[4000,8000,11025,22050,44100,48000],audioChannels:["original","mono","stereo"],audioResample:["hold","linear","average"],audioCodec:["wav","opus-webm","opus-ogg","aac-mp4"]};
-  const ranges={bits:[1,8],lumaQuant:[1,64],chromaQuant:[1,64],strength:[0,100],effectMix:[0,100],progressive:[0,100],seed:[0,99999],corruption:[0,100],generations:[1,8],feedback:[0,100],cyclesA:[1,8],cyclesB:[1,8],modMix:[0,100],modLow:[0,100],modHigh:[0,100],outputQuality:[0,100],videoBitrate:[100,5000],split:[0,100],audioBits:[2,16],audioBitrate:[16,256]};
+  const audioStageChoices=["none","pcm8","pcm16","pcm24","mulaw","alaw","ima","dpcm"];
+  const measurementSources=["off","audioError","audioSpectralLoss","audioRatio","audioPacketLoss","imageError","imageRatio","imageBytes","imagePacketLoss"];
+  const measurementTargets=["strength","bits","lumaQuant","chromaQuant","c1x","c1y","c2x","c2y","generations","temporalStrength","frameDrop","audioBits","audioGenerations","spectralBits","spectralFreeze","spectralMix","packetLoss","bufferShift","midBits","sideBits"];
+  Object.assign(choices,{audioBitMode:["off","keep","remove"],imageBitMode:["off","keep","remove"],imageBitChannel:["luma","red","green","blue","alpha"],patchWave:["original","sine","square","triangle","sawtooth","fm","noise","pink-noise"],audioStage1:audioStageChoices,audioStage2:audioStageChoices,audioStage3:audioStageChoices,audioStage4:audioStageChoices,
+    audioGenMode:["independent","cumulative","feedback"],packetConceal:["mute","repeat","interpolate"],
+    visualiser:["auto","spectrogram","spectrum","difference-wave","audio-bits","packet-map","audio-generations","dct","image-bits","bytes","temporal-map","image-generations"],
+    visualChannel:["luma","red","green","blue","alpha"],visualiserFormat:["apng","gif"],visualiserPalette:["gold","thermal","mono","cyan"],
+    temporalMode:["predict","freeze","displace"],temporalBlock:[8,16,32,64],route1Source:measurementSources,route2Source:measurementSources,route1Target:measurementTargets,route2Target:measurementTargets});
+  choices.audioCodec.push("mulaw","alaw","ima");
+  const ranges={bits:[1,8],lumaQuant:[1,64],chromaQuant:[1,64],strength:[0,100],effectMix:[0,100],progressive:[0,100],seed:[0,99999],corruption:[0,100],generations:[1,8],feedback:[0,100],cyclesA:[1,8],cyclesB:[1,8],modMix:[0,100],modLow:[0,100],modHigh:[0,100],outputQuality:[0,100],videoBitrate:[100,5000],split:[0,100],audioBits:[2,16],audioBitrate:[16,256],audioBitIndex:[0,15],imageBitIndex:[0,7],patchTranspose:[-24,24],patchCutoff:[0,200],patchLevel:[0,200],patchFm:[0,200],patchSpeed:[25,200],audioStages:[1,4],audioGenerations:[1,8],audioFeedback:[0,100],residualGain:[1,8],
+    spectralBits:[2,16],spectralLow:[0,12000],spectralHigh:[500,24000],spectralFreeze:[0,100],freezePoint:[0,100],spectralMix:[0,100],
+    packetLoss:[0,100],packetMs:[5,250],bufferShift:[0,100],midBits:[2,16],sideBits:[2,16],dynamicsThreshold:[-60,0],dynamicsRatio:[1,20],dynamicsKnee:[0,24],dynamicsAttack:[1,200],dynamicsRelease:[10,1000],dynamicsMakeup:[0,12],
+    visualBit:[0,7],keyframeInterval:[1,48],keyframeLoss:[0,100],temporalStrength:[0,100],motionX:[-64,64],motionY:[-64,64],frameDrop:[0,100],frameDuplicate:[0,100],route1Depth:[-100,100],route2Depth:[-100,100]};
   function validateSettings(input={}){
     const s=defaults();for(const [k,v] of Object.entries(input||{})){
       if(Object.hasOwn(choices,k)&&choices[k].includes(v))s[k]=v;
       else if(Object.hasOwn(ranges,k)&&Number.isFinite(v))s[k]=Math.round(clamp(v,...ranges[k]));
-      else if(k==="mod"&&typeof v==="boolean")s[k]=v;
+      else if(["mod","audioLoop","spectralOn","packetOn","midSideOn","dynamicsOn","temporalOn"].includes(k)&&typeof v==="boolean")s[k]=v;
     }
     if(Array.isArray(input?.stages)){const stage=input.stages.slice(0,4).filter(x=>x&&formats.includes(x.codec)).map(x=>({codec:x.codec,quality:Number.isFinite(x.quality)?Math.round(clamp(x.quality,0,100)):60}));if(stage.length)s.stages=stage;}
     if(Array.isArray(input?.points)){const pts=input.points.slice(0,24).filter(p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y)).map(p=>({x:clamp(p.x),y:clamp(p.y),...(p.handle&&Number.isFinite(p.handle.x)&&Number.isFinite(p.handle.y)?{handle:{x:clamp(p.handle.x,-1,1),y:clamp(p.handle.y,-1,1)}}:{})}));if(pts.length)s.points=pts;}
@@ -209,6 +238,17 @@
     const [lo,hi]=targetDefs[s.target]||[0,100],v=Math.round(lo+(hi-lo)*(s.modLow+(s.modHigh-s.modLow)*modulation(s,p))/100);
     if(/^quality[1-4]$/.test(s.target)){const i=Number(s.target.at(-1))-1;if(out.stages[i])out.stages[i].quality=clamp(v,0,100);}else if(/^c[12][xy]$/.test(s.target))out[s.target]=v<2?1:v<3?2:4;else out[s.target]=clamp(v,lo,hi);
     return out;
+  }
+  function routeSettings(s,measurements,medium){
+    const out={...s};for(let i=1;i<=2;i++){
+      const source=s["route"+i+"Source"],target=s["route"+i+"Target"],depth=s["route"+i+"Depth"]/100,value=measurements[source];
+      if(source==="off"||!Number.isFinite(value)||!depth)continue;
+      const isAudio=/^(audio|spectral|packet|buffer|midBits|sideBits)/.test(target);
+      if((medium==="audio")!==isAudio)continue;
+      const [lo,hi]=targetDefs[target]||ranges[target]||[0,100],mapped=lo+(hi-lo)*(depth<0?1-clamp(value):clamp(value));
+      let v=Math.round(out[target]*(1-Math.abs(depth))+mapped*Math.abs(depth));if(/^c[12][xy]$/.test(target))v=v<2?1:v<3?2:4;
+      out[target]=clamp(v,lo,hi);
+    }return out;
   }
   function animationPlan(s,w,h){const leg=Math.round(s.duration*s.fps),count=leg*(s.loop==="pingpong"?2:1);return {leg,count,allowed:w*h*count<=MAX_FRAME_PIXELS&&w*h*count*s.generations<=100_000_000};}
   function animationPhase(i,plan,pingpong){const t=mod(i/plan.leg,pingpong?2:1);return pingpong&&t>1?2-t:t;}
@@ -287,10 +327,50 @@
     while(i<n){if(b[2]===2){put(pixel());continue;}if(at>=b.length)throw Error("Truncated TGA packet.");const h=b[at++],count=(h&127)+1;if(count>n-i)throw Error("TGA packet exceeds image.");if(h&128){const p=pixel();for(let j=0;j<count;j++)put(p);}else for(let j=0;j<count;j++)put(pixel());}
     return out;
   }
-  function encodePortable(input,codec){return codec==="qoi"?encodeQoi(input):codec==="tga"?encodeTga(input):["ppm","pgm","pbm"].includes(codec)?encodePnm(input,codec):null;}
-  function decodePortable(bytes,codec){return codec==="qoi"?decodeQoi(bytes):codec==="tga"?decodeTga(bytes):["ppm","pgm","pbm"].includes(codec)?decodePnm(bytes):null;}
+  function encodePcx(input){
+    const {width:w,height:h,data}=input;size(w,h);if(w>65534||h>65535)throw Error("PCX dimensions exceed header range.");
+    const stride=(w+1)&~1,header=new Uint8Array(128),v=view(header);header.set([10,5,1,8]);v.setUint16(8,w-1,true);v.setUint16(10,h-1,true);v.setUint16(12,72,true);v.setUint16(14,72,true);header[65]=3;v.setUint16(66,stride,true);v.setUint16(68,1,true);v.setUint16(70,w,true);v.setUint16(72,h,true);
+    const out=new Uint8Array(128+h*stride*6),row=new Uint8Array(stride);out.set(header);let at=128;
+    for(let y=0;y<h;y++)for(let c=0;c<3;c++){
+      for(let x=0;x<w;x++)row[x]=data[(y*w+x)*4+c];if(stride>w)row[w]=0;
+      for(let x=0;x<stride;){let n=1;while(x+n<stride&&row[x+n]===row[x]&&n<63)n++;if(n>1||row[x]>=192)out[at++]=192|n;out[at++]=row[x];x+=n;}
+    }return out.slice(0,at);
+  }
+  function decodePcx(bytes){
+    if(bytes.length<128||bytes[0]!==10||bytes[2]!==1||bytes[3]!==8||![1,3].includes(bytes[65]))throw Error("Unsupported PCX header (8-bit indexed or 24-bit RGB only).");
+    const v=view(bytes),w=v.getUint16(8,true)-v.getUint16(4,true)+1,h=v.getUint16(10,true)-v.getUint16(6,true)+1,n=bytes[65],stride=v.getUint16(66,true);size(w,h);if(stride<w||stride>Math.max(w+4096,8192)||(stride*n*h)>MAX_PIXELS*6)throw Error("Invalid PCX scanline.");
+    const end=n===1?bytes.length-769:bytes.length;if(n===1&&(end<128||bytes[end]!==12))throw Error("Missing PCX indexed palette.");
+    let at=128;const f=frame(w,h),row=new Uint8Array(stride*n);for(let y=0;y<h;y++){
+      for(let x=0;x<row.length;){if(at>=end)throw Error("Truncated PCX raster.");const marker=bytes[at++],run=marker>=192?marker&63:1;if(!run||x+run>row.length)throw Error("Invalid PCX run.");if(marker>=192&&at>=end)throw Error("Truncated PCX run.");const val=marker>=192?bytes[at++]:marker;row.fill(val,x,x+run);x+=run;}
+      for(let x=0;x<w;x++){const i=(y*w+x)*4;for(let c=0;c<3;c++)f.data[i+c]=n===1?bytes[end+1+row[x]*3+c]:row[c*stride+x];f.data[i+3]=255;}
+    }return f;
+  }
+  const toLinear=x=>{x/=255;return x<=.04045?x/12.92:((x+.055)/1.055)**2.4;},toSrgb=x=>byte(255*(x<=.0031308?x*12.92:1.055*Math.max(0,x)**(1/2.4)-.055));
+  function encodeRgbe(input){
+    const {width:w,height:h,data}=input;size(w,h);const header=new TextEncoder().encode("#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y "+h+" +X "+w+"\n"),rle=w>=8&&w<=32767,out=new Uint8Array(header.length+h*(w*4+(rle?4+4*Math.ceil(w/128):0))),row=new Uint8Array(w*4);out.set(header);let at=header.length;
+    for(let y=0;y<h;y++){
+      for(let x=0;x<w;x++){const i=(y*w+x)*4,r=toLinear(data[i]),g=toLinear(data[i+1]),b=toLinear(data[i+2]),peak=Math.max(r,g,b);if(peak<1e-32){row.fill(0,x*4,x*4+4);continue;}const e=Math.floor(Math.log2(peak))+1,scale=256/2**e;row.set([Math.floor(r*scale),Math.floor(g*scale),Math.floor(b*scale),e+128],x*4);}
+      if(rle){out.set([2,2,w>>8,w&255],at);at+=4;for(let c=0;c<4;c++)for(let x=0;x<w;){const n=Math.min(128,w-x);out[at++]=n;for(let j=0;j<n;j++)out[at++]=row[(x+j)*4+c];x+=n;}}
+      else{out.set(row,at);at+=row.length;}
+    }return out.slice(0,at);
+  }
+  function decodeRgbe(bytes){
+    let at=0;const readLine=()=>{const start=at;while(at<bytes.length&&bytes[at]!==10&&at-start<4096)at++;if(at>=bytes.length||bytes[at]!==10)throw Error("Invalid Radiance header.");const val=text(bytes,start,at-start).trim();at++;return val;};
+    if(!["#?RADIANCE","#?RGBE"].includes(readLine()))throw Error("Invalid Radiance magic.");let format=false,ended=false;
+    for(let i=0;i<128;i++){const line=readLine();if(line==="FORMAT=32-bit_rle_rgbe")format=true;if(!line){ended=true;break;}}
+    if(!format||!ended)throw Error("Unsupported Radiance format.");const match=/^([+-])Y (\d+) ([+-])X (\d+)$/.exec(readLine());if(!match)throw Error("Unsupported Radiance orientation.");
+    const w=Number(match[4]),h=Number(match[2]);size(w,h);const f=frame(w,h),row=new Uint8Array(w*4),read=()=>{if(at>=bytes.length)throw Error("Truncated Radiance raster.");return bytes[at++];};
+    for(let y=0;y<h;y++){
+      if(w>=8&&w<=32767&&bytes[at]===2&&bytes[at+1]===2&&((bytes[at+2]<<8)|bytes[at+3])===w){
+        at+=4;for(let c=0;c<4;c++)for(let x=0;x<w;){const marker=read(),run=marker>128?marker-128:marker;if(!run||x+run>w)throw Error("Invalid RGBE run.");if(marker>128){const val=read();for(let j=0;j<run;j++)row[(x+j)*4+c]=val;}else for(let j=0;j<run;j++)row[(x+j)*4+c]=read();x+=run;}
+      }else{if(at+w*4>bytes.length)throw Error("Truncated flat RGBE raster.");row.set(bytes.subarray(at,at+w*4));at+=w*4;}
+      for(let x=0;x<w;x++){const i=( (match[1]==="-"?y:h-1-y)*w+(match[3]==="+"?x:w-1-x))*4,p=x*4,e=row[p+3],scale=e?2**(e-136):0;for(let c=0;c<3;c++)f.data[i+c]=toSrgb(row[p+c]*scale);f.data[i+3]=255;}
+    }return f;
+  }
+  function encodePortable(input,codec){return codec==="qoi"?encodeQoi(input):codec==="tga"?encodeTga(input):codec==="pcx"?encodePcx(input):codec==="rgbe"?encodeRgbe(input):["ppm","pgm","pbm"].includes(codec)?encodePnm(input,codec):null;}
+  function decodePortable(bytes,codec){return codec==="qoi"?decodeQoi(bytes):codec==="tga"?decodeTga(bytes):codec==="pcx"?decodePcx(bytes):codec==="rgbe"?decodeRgbe(bytes):["ppm","pgm","pbm"].includes(codec)?decodePnm(bytes):null;}
   function mutationBounds(bytes,codec){
-    if(codec==="qoi")return [14,bytes.length-8];if(codec==="tga")return [18,bytes.length];if(["ppm","pgm","pbm"].includes(codec)){let i=0,n=0,target=codec==="pbm"?2:3;while(i<bytes.length&&n<target){if(bytes[i++]===10)n++;}return [i,bytes.length];}
+    if(codec==="qoi")return [14,bytes.length-8];if(codec==="pcx")return [128,bytes.length];if(codec==="rgbe"){let lines=0,i=0;while(i<bytes.length&&lines<4)if(bytes[i++]===10)lines++;return [i,bytes.length];}if(codec==="tga")return [18,bytes.length];if(["ppm","pgm","pbm"].includes(codec)){let i=0,n=0,target=codec==="pbm"?2:3;while(i<bytes.length&&n<target){if(bytes[i++]===10)n++;}return [i,bytes.length];}
     if(codec==="jpeg"){for(let i=2;i+4<bytes.length;i++)if(bytes[i]===255&&bytes[i+1]===218){const n=(bytes[i+2]<<8)|bytes[i+3];return [Math.min(bytes.length,i+2+n),Math.max(0,bytes.length-2)];}}
     return [Math.min(32,bytes.length),bytes.length];
   }
@@ -320,24 +400,24 @@
     for(let i=0;i<n;i++)for(let c=0;c<fmt.channels;c++){const p=data.at+i*fmt.align+c*stride,x=stride===1?(bytes[p]-128)/128:stride===2?v.getInt16(p,true)/32768:stride===3?((bytes[p]|bytes[p+1]<<8|bytes[p+2]<<16)<<8>>8)/8388608:v.getInt32(p,true)/2147483648;out[c][i]=x;}
     return {rate:fmt.rate,channels:out,sourceBits:fmt.bits,duration:data.len/(fmt.align*fmt.rate)};
   }
-  function renderPatch(projectData,duration=4,rate=44100){
+  function renderPatch(projectData,duration=4,rate=44100,overrides={}){
     // Original synthesis from imported patch settings; no recorded notes,
     // mic/loop samples or feedback measurements were stored in the JSON.
     const signal=projectData.format==="heketrocera-signal-toys",v=signal?projectData.values:null,c=projectData.controls||{},pad=projectData.pad||{},read=(k,d)=>c["data-pad-"+k]??d,n=Math.round(clamp(duration,.25,8)*rate),out=new Float32Array(n);
-    const bpm=signal?v.bpm:Number(read("arp-bpm",120)),division=signal?Number(v.division):Number(read("arp-division",8)),arp=signal?v.arp:!!read("arp",false),step=60/bpm*(arp?4/division:.25),waveform=signal?v.wave:read("wave","sine"),volume=signal?v.volume:Number(read("volume",25))/100,
-      key=Pad.manualKey(signal?v.key:read("manual-key","0:minor")),gate=(signal?v.gate:Number(read("arp-gate",72)))/100,ratio=signal?v.fmRatio:Number(read("fm-ratio",2)),fm=signal?v.fmIndex:Number(read("fm-index",2));
+    const bpm=(signal?v.bpm:Number(read("arp-bpm",120)))*(overrides.patchSpeed??100)/100,division=signal?Number(v.division):Number(read("arp-division",8)),arp=signal?v.arp:!!read("arp",false),step=60/bpm*(arp?4/division:.25),waveform=overrides.patchWave&&overrides.patchWave!=="original"?overrides.patchWave:signal?v.wave:read("wave","sine"),volume=signal?v.volume:Number(read("volume",25))/100,
+      key=Pad.manualKey(signal?v.key:read("manual-key","0:minor")),gate=(signal?v.gate:Number(read("arp-gate",72)))/100,ratio=signal?v.fmRatio:Number(read("fm-ratio",2)),fm=(signal?v.fmIndex:Number(read("fm-index",2)))*(overrides.patchFm??100)/100;
     let index=-1,frequency=440,cut=.6,phase=0,lp=0,pink=0,sustain=signal?v.sustain:Number(read("sustain",70))/100;
     for(let i=0;i<n;i++){const t=i/rate,newIndex=Math.floor(t/step);
       if(index!==newIndex){index=newIndex;const beat=t*bpm/60;
         if(signal){const effective=Signal.routed(projectData,Signal.signals(projectData,beat));frequency=Signal.noteFor(effective,index).frequency;cut=effective.cutoff;}
         else{const position=pad.surfaceMode==="graph"?(Pad.pathPosition(pad.pathPoints||[],mod(beat/Number(read("path-beats",4))),read("path-motion","trace"))||pad.position):pad.position,base=Pad.padNote(position?.x??.5,key,Number(read("octave",3)));frequency=(arp?Pad.arpNote(base,key,index,Number(read("arp-octaves",2)),read("arp-direction","up"),read("arp-pattern","triad"),Number(read("arp-steps",8))):base).frequency;cut=position?.y??.6;}
       }
-      phase=mod(phase+frequency/rate);const p=phase,noise=hash(i,91)/0xffffffff*2-1;
+      phase=mod(phase+Math.min(rate*.45,frequency*2**((overrides.patchTranspose??0)/12))/rate);const p=phase,noise=hash(i,91)/0xffffffff*2-1;
       let value=waveform==="square"?(p<.5?1:-1):waveform==="triangle"?1-4*Math.abs(p-.5):waveform==="sawtooth"?2*p-1:waveform==="noise"?noise:waveform==="pink-noise"?(pink=.985*pink+.015*noise)*5:waveform==="fm"?Math.sin(TAU*p+Math.sin(TAU*p*ratio)*fm):Math.sin(TAU*p);
       const time=mod(t,step),on=arp?step*gate:step,attack=Math.min(on*.3,signal?v.attack:Number(read("attack",.02))),release=Math.min(.02,on*.3,signal?v.release:Number(read("release",.15))),
-        env=Math.max(0,Math.min(1,time/Math.max(.001,attack),(on-time)/Math.max(.001,release))),alpha=1-Math.exp(-TAU*Math.min(rate*.45,Pad.cutoff(cut))/rate);
-      lp+=alpha*(value-lp);out[i]=clamp((signal?v.filter:read("filter","lowpass"))==="highpass"?value-lp:lp,-1,1)*Math.min(.35,volume)*env*(.5+.5*sustain)*Math.min(1,i/128,(n-i)/128);
+        env=Math.max(0,Math.min(1,time/Math.max(.001,attack),(on-time)/Math.max(.001,release))),alpha=1-Math.exp(-TAU*Math.min(rate*.45,Pad.cutoff(cut)*(overrides.patchCutoff??100)/100)/rate);
+      lp+=alpha*(value-lp);out[i]=clamp((signal?v.filter:read("filter","lowpass"))==="highpass"?value-lp:lp,-1,1)*Math.min(.35,volume*(overrides.patchLevel??100)/100)*env*(.5+.5*sustain)*Math.min(1,i/128,(n-i)/128);
     }return {rate,channels:[out]};
   }
-  return {MAX_PIXELS,MAX_FILE,MAX_AUDIO,MAX_FRAME_PIXELS,imageFormats,nativeMimes,portableMimes,patterns,spaces,spaceLabels,rangeLabels,formats,effects,choices,ranges,targetDefs,identify,size,frame,pattern,forward,inverse,planes,subsample,colourProcess,blend,difference,metrics,artefact,mutate,mutationBounds,defaults,validateSettings,project,readRecipe,wave,modulation,effective,animationPlan,animationPhase,generationInput,encodeQoi,decodeQoi,encodePnm,decodePnm,encodeTga,decodeTga,encodePortable,decodePortable,tone,processAudio,wav,readWav,renderPatch,clamp,mod};
+  return {MAX_PIXELS,MAX_FILE,MAX_AUDIO,MAX_FRAME_PIXELS,imageFormats,nativeMimes,portableMimes,patterns,spaces,spaceLabels,rangeLabels,formats,effects,choices,ranges,targetDefs,measurementSources,measurementTargets,routeSettings,identify,size,frame,pattern,forward,inverse,planes,subsample,colourProcess,bitplaneImage,blend,difference,metrics,artefact,mutate,mutationBounds,defaults,validateSettings,project,readRecipe,wave,modulation,effective,animationPlan,animationPhase,generationInput,encodeQoi,decodeQoi,encodePnm,decodePnm,encodeTga,decodeTga,encodePcx,decodePcx,encodeRgbe,decodeRgbe,encodePortable,decodePortable,tone,processAudio,wav,readWav,renderPatch,clamp,mod};
 });
