@@ -7,7 +7,26 @@
 .cc-monitors label { text-align:center; margin-top:.25rem; }
 .cc-monitor { background:#090705; min-height:4rem; border:1px solid #6b583c; border-radius:.25rem; overflow:hidden; }
 .cc-monitor canvas { display:block; width:100%; height:auto; max-height:36rem; object-fit:contain; background:repeating-conic-gradient(#595753 0% 25%,#898680 0% 50%) 0 0/16px 16px; }
-[data-original] { cursor:crosshair; }
+[data-monitors][data-medium="image"] canvas { cursor:crosshair; }
+.cc-monitor-image { position:relative; }
+.cc-monitor-image canvas:focus-visible { outline:2px solid var(--it-gold); outline-offset:-3px; }
+.cc-detail-outline { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; overflow:hidden; }
+.cc-detail-outline rect { fill:none; vector-effect:non-scaling-stroke; }
+.cc-detail-shadow { stroke:#090705; stroke-width:3px; }
+.cc-detail-border { stroke:#f4d997; stroke-width:1.5px; stroke-dasharray:4 2; }
+.cc-detail-panel { padding:.6rem; border:1px solid #655033; border-radius:.25rem; background:#100e0b; }
+.cc-detail-heading { display:flex; align-items:center; justify-content:space-between; gap:.65rem; flex-wrap:wrap; margin-bottom:.35rem; }
+.cc-detail-heading h3 { margin:0; font-size:1rem; color:var(--it-gold); }
+.cc-detail-heading label { font-size:.8rem; }
+.cc-detail-controls { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:.7rem; margin-bottom:.5rem; }
+.cc-detail-controls output { font-variant-numeric:tabular-nums; }
+.cc-detail-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.7rem; }
+.cc-detail-grid > div { min-width:0; }
+.cc-detail-grid span { display:block; text-align:center; margin-top:.25rem; color:var(--it-muted); font-size:.8rem; }
+.cc-detail-monitor canvas { image-rendering:pixelated; }
+.cc-detail-panel p { margin:.45rem 0 0; }
+@container(max-width:380px) { .cc-detail-controls { grid-template-columns:1fr; gap:.25rem; } .cc-detail-grid { gap:.3rem; } }
+
 .cc-inspector { display:grid; grid-template-columns:minmax(5rem,.7fr) minmax(0,1.3fr); margin:0; gap:.3rem .7rem; font-size:.86rem; line-height:1.35; }
 .cc-inspector dt { color:var(--it-muted); }
 .cc-inspector dd { margin:0; overflow-wrap:anywhere; color:var(--it-gold); font-variant-numeric:tabular-nums; }

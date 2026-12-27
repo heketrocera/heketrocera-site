@@ -514,3 +514,15 @@ raster; **Use latest decode as source** restores the image. FLIF, FLAC,
 Opus and AAC long-run codecs are explicitly unavailable, rather than
 simulated or counted as genuine encodings. PCM, G.711, IMA ADPCM and the
 laboratory DPCM scheme are supported locally for audio round-trips.
+
+
+### Magnified comparison detail
+
+The Comparison Monitor has an optional original/processed magnified view
+with a shared working-raster crop (1–32× zoom). Select an inspection point
+by clicking either main view or use arrow keys (Shift + arrow moves ten
+pixels). A dashed outline marks the selected region; both detail canvases
+retain the exact RGBA samples and use nearest-neighbour display scaling.
+This is display-only, does not trigger re-encoding or change exported
+media, stays available in split/difference modes, and is hidden for audio.
+The visibility and zoom settings are retained in Compression recipes.

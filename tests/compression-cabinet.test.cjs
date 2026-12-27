@@ -142,6 +142,17 @@ test('instrument UI starts paused, processes portable stages, changes to audio a
   ws.state.stages=[{codec:'qoi',quality:100}];ws.state.resolution=160;ws.sync(true);
   await ws.processPreview();assert.ok(ws.result,ws.q('[data-process-status]').textContent);assert.match(q('[data-process-status]').textContent,/QOI/);
   assert.equal(q('[data-original]').lastFrame.width,160);assert.equal(q('[data-processed]').lastFrame.width,160);
+  const detail=q('[data-detail-original]'),after=q('[data-detail-processed]'),zoom=q('[data-key="detailZoom"]'),toggle=q('[data-key="detailEnabled"]'),outline=q('[data-detail-outline]');
+  assert.equal(detail.lastFrame.width,40);assert.equal(after.lastFrame.width,40);assert.equal(outline.getAttribute('visibility'),'visible');
+  const revision=ws.revision,previous=ws.result;zoom.value='8';ws.input({target:zoom});assert.equal(detail.lastFrame.width,20);assert.equal(after.lastFrame.width,20);assert.equal(ws.revision,revision);assert.equal(ws.result,previous);
+  q('[data-processed]').emit('pointerdown',{clientX:299,clientY:150,button:0});
+  assert.equal(outline.querySelector('[data-detail-box]').getAttribute('x'),'140');assert.equal(ws.pixel.x,299/300);
+  q('[data-original]').emit('keydown',{key:'ArrowLeft'});assert.equal(Math.floor(ws.pixel.x*160),158);
+  let crop=C.detailRegion(ws.result.original.width,ws.result.original.height,ws.pixel,8);assert.deepEqual(detail.lastFrame.data,C.cropFrame(ws.result.original,crop).data);assert.deepEqual(after.lastFrame.data,C.cropFrame(ws.result.processed,crop).data);
+  ws.state.compare='difference';ws.sync();ws.drawResult(ws.result);assert.equal(q('[data-original-pane]').hidden,true);assert.deepEqual(after.lastFrame.data,C.cropFrame(ws.result.processed,crop).data);
+  toggle.checked=false;ws.input({target:toggle});assert.equal(q('[data-detail-content]').hidden,true);assert.equal(outline.getAttribute('visibility'),'hidden');
+  toggle.checked=true;ws.input({target:toggle});assert.equal(q('[data-detail-content]').hidden,false);assert.equal(outline.getAttribute('visibility'),'visible');
+  ws.state.compare='side';ws.sync();
   ws.state.batchCount=5;ws.state.batchResolution=16;ws.state.stages=[{codec:'none',quality:100},{codec:'qoi',quality:100}];await ws.startBatch();
   assert.equal(ws.batchResult.completed,5);assert.equal(ws.batchResult.output.width,16);assert.deepEqual(ws.batchResult.snapshots.map(x=>x.index),[1,2,5]);assert.equal(ws.batchResult.stream.codec,'qoi');
   assert.match(q('[data-batch-status]').textContent,/Complete · 5 \/ 5 genuine passes/);assert.equal(ws.batchRun,null);
@@ -152,7 +163,7 @@ test('instrument UI starts paused, processes portable stages, changes to audio a
   ws.state.batchImageCodec='ycocg-png';ws.sync();assert.equal(q('[data-batch-quality]').hidden,true);assert.match(q('[data-batch-codec-note]').textContent,/not a normal image or FLIF/);
   ws.state.batchImageCodec='chain';ws.state.stages=[{codec:'qoi',quality:100}];
   const chroma=q('[data-param-chart="chroma"]'),before=chroma.querySelector('[data-param-line="main"]').getAttribute('d');ws.state.c1x=4;ws.sync();assert.notEqual(chroma.querySelector('[data-param-line="main"]').getAttribute('d'),before);
-  ws.state.pattern='tone';ws.usePattern();await ws.processPreview();assert.ok(ws.audioResult);assert.equal(q('[data-panel="audio"]').hidden,false);assert.equal(q('[data-panel="colour"]').hidden,true);
+  ws.state.pattern='tone';ws.usePattern();await ws.processPreview();assert.ok(ws.audioResult);assert.equal(q('[data-panel="audio"]').hidden,false);assert.equal(q('[data-panel="colour"]').hidden,true);assert.equal(q('[data-detail-panel]').hidden,true);assert.equal(outline.getAttribute('visibility'),'hidden');
   assert.ok(ws.audioDetail.spectra.processed);assert.ok(q('[data-compression-visualiser]').lastFrame);assert.equal(q('[data-panel="audio-generations"]').hidden,false);
   ws.state.audioLoop=true;ws.listen("processed");assert.equal(playback.created,1);assert.equal(playback.starts.length,1);assert.ok(ws.loopPlayback.node.loop);
   ws.loopPlayback.ctx.currentTime=.5;ws.state.audioBits=3;ws.renderSoon();await ws.processPreview();

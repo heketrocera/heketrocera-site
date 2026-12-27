@@ -32,3 +32,23 @@ test('all parameter diagrams produce finite paths, accurate labels and react to 
   const changes={adsr:{patchEnvelopeOverride:true,patchAttack:1,patchSustain:10},filter:{patchCutoff:10},quantisation:{audioBits:2},spectrum:{spectralOn:true,spectralHigh:3000},compressor:{dynamicsOn:true},'dynamics-time':{dynamicsOn:true},chroma:{c1x:4,c2y:2},'colour-quant':{bits:3,lumaQuant:40}};
   for(const [k,change] of Object.entries(changes)){const a=draw(k),b=draw(k,{...s,...change});assert.ok(a.main&&a.caption&&a.left&&a.right,k);assert.doesNotMatch([a.main,a.aux,a.reference,a.markers,b.main,b.aux,b.reference,b.markers].join(' '),/NaN|Infinity/);assert.notEqual(a.main,b.main,k);}
 });
+
+test('magnified comparison uses identical bounded source-pixel crops without interpolation',()=>{
+  const f=C.frame(9,7);for(let i=0;i<f.data.length;i++)f.data[i]=i%256;
+  const a=C.detailRegion(9,7,{x:.5,y:.5},3);assert.deepEqual(a,{x:3,y:2,width:3,height:2});
+  const detail=C.cropFrame(f,a);assert.equal(detail.width,3);assert.equal(detail.height,2);
+  assert.deepEqual(detail.data.slice(0,12),f.data.slice((2*9+3)*4,(2*9+6)*4));
+  assert.deepEqual(detail.data.slice(12),f.data.slice((3*9+3)*4,(3*9+6)*4));
+  assert.deepEqual(C.detailRegion(9,7,{x:1,y:1},8),{x:8,y:6,width:1,height:1});
+  assert.deepEqual(C.detailRegion(9,7,{x:0,y:0},4),{x:0,y:0,width:2,height:2});
+  assert.deepEqual(C.detailRegion(9,7,{x:1,y:1},1),{x:0,y:0,width:9,height:7});
+  assert.deepEqual(C.detailRegion(1,1,{x:.9,y:.1},32),{x:0,y:0,width:1,height:1});
+  const s=C.readRecipe(C.project({...C.defaults(),detailEnabled:false,detailZoom:99}));assert.equal(s.detailEnabled,false);assert.equal(s.detailZoom,32);
+});
+test('inspection coordinates match contained raster geometry, excluding letterbox bars',()=>{
+  const square={left:10,top:20,width:300,height:300};
+  assert.deepEqual(C.monitorPoint(160,90,square,160,170),{x:.5,y:.5});
+  assert.equal(C.monitorPoint(160,90,square,160,21),null);
+  assert.equal(C.monitorPoint(90,160,square,11,170),null);
+  assert.deepEqual(C.monitorPoint(90,160,square,160,170),{x:.5,y:.5});
+});

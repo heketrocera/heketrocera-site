@@ -53,8 +53,17 @@
       root.addEventListener("input",e=>this.input(e));root.addEventListener("click",e=>this.click(e));
       this.q("[data-source-file]").addEventListener("change",e=>{const file=e.target.files?.[0];e.target.value="";if(file)this.loadFile(file);});
       this.q("[data-attach-file]").addEventListener("change",e=>{const file=e.target.files?.[0];e.target.value="";if(file)this.attach(file);});
-      this.originalCanvas.addEventListener("pointerdown",e=>{if(!this.result?.original)return;const rect=this.originalCanvas.getBoundingClientRect();this.pixel={x:clamp((e.clientX-rect.left)/rect.width),y:clamp((e.clientY-rect.top)/rect.height)};this.drawPixel();this.drawVisualiser();});
-      this.processedCanvas.addEventListener("pointerdown",e=>{if(this.state.compare!=="side"&&this.result?.original){const rect=this.processedCanvas.getBoundingClientRect();this.pixel={x:clamp((e.clientX-rect.left)/rect.width),y:clamp((e.clientY-rect.top)/rect.height)};this.drawPixel();this.drawVisualiser();}});
+      for(const canvas of [this.originalCanvas,this.processedCanvas]){
+        canvas.addEventListener("pointerdown",e=>{
+          if(!this.result?.original||!isVisual(this.source)||e.button>0)return;
+          const f=this.result.original,p=C.monitorPoint(f.width,f.height,canvas.getBoundingClientRect(),e.clientX,e.clientY);if(p)this.inspectPoint(p);
+        });
+        canvas.addEventListener("keydown",e=>{
+          const direction={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(!direction||!this.result?.original||!isVisual(this.source))return;
+          e.preventDefault();const f=this.result.original,n=e.shiftKey?10:1,x=clamp(Math.min(f.width-1,Math.floor(this.pixel.x*f.width))+direction[0]*n,0,f.width-1),y=clamp(Math.min(f.height-1,Math.floor(this.pixel.y*f.height))+direction[1]*n,0,f.height-1);
+          this.inspectPoint({x:(x+.5)/f.width,y:(y+.5)/f.height});
+        });
+      }
       this.setupGraph();this.setupLayout();this.sync(true);this.inspect();this.renderSoon();
       this.env.requestAnimationFrame(t=>this.tick(t));
       this.env.addEventListener("pagehide",()=>{if(this.layout.gesture)this.layout.finish();this.stopLive();this.audioStop();this.cancelAudioJob();});
@@ -349,6 +358,7 @@
       this.drawRoutes();this.syncBatch();
       for(const key of ["patchAttack","patchDecay","patchSustain","patchRelease"])this.q('[data-key="'+key+'"]').disabled=busy||!patch||!s.patchEnvelopeOverride;
       if(redrawGraph)this.drawParameters();
+      this.syncDetail();
       this.q("[data-original-pane]").hidden=!audio&&s.compare!=="side";this.q("[data-monitors]").dataset.compare=audio?"side":s.compare;this.visibility();
     }
     drawParameters(){
@@ -386,6 +396,7 @@
       if(key==="pattern"&&this.source.kind==="pattern"&&!["tone","sweep","synth"].includes(this.state.pattern)){this.source.pattern=this.state.pattern;this.source.name=patternNames[this.state.pattern];this.inspect();}
       this.sync();
       if(key.startsWith("batch"))return;
+      if(key==="detailZoom"||key==="detailEnabled"){this.drawDetail();return;}
       if(key==="audioLoop"){
         const mode=this.monitorMode;if(mode){if(this.state.audioLoop)this.listen(mode);else this.audioStop();}this.sync(false,false);return;
       }
@@ -519,7 +530,7 @@
       this.q("[data-hex]").textContent=stream?Array.from({length:Math.min(12,Math.ceil(stream.bytes.length/16))},(_,i)=>{
         const b=stream.bytes.subarray(i*16,i*16+16);return (i*16).toString(16).padStart(4,"0")+"  "+Array.from(b,x=>x.toString(16).padStart(2,"0")).join(" ");
       }).join("\n"):"No encoded stream";
-      this.drawPlanes(original,effective);this.drawPixel();this.drawScope(processed,effective.space);this.updatePhase(effective);
+      this.drawPlanes(original,effective);this.drawPixel();this.drawDetail();this.drawScope(processed,effective.space);this.updatePhase(effective);
     }
     updatePhase(effective){
       const p=this.phase;this.q("[data-scrub]").value=Math.round(clamp(p)*1000);this.q("[data-phase-label]").textContent=(p*this.state.duration).toFixed(2)+" s / "+this.state.duration+" s";const line=this.q("[data-mod-cursor]");line.setAttribute("x1",p*100);line.setAttribute("x2",p*100);
@@ -537,6 +548,33 @@
       }
       const note={ycocg:"Reversible FLIF integer transform. Co and Cg are signed; full/limited video range does not apply. Planes are visualised around mid-grey.",yuv:"Analogue PAL YUV model; signed U/V are displayed around mid-grey. Digital range controls do not apply.",rgb:"Independent RGB planes. Sampling and quantisation apply to the individual channels.",gray:"Greyscale reconstruction discards chroma.",601:"BT.601 coefficients; conventional JFIF JPEG uses a full-range YCbCr representation.",709:"BT.709 HDTV coefficients. Limited-range 8-bit luma is nominally 16–235, chroma 16–240.",2020:"BT.2020 non-constant-luminance matrix. This is a transform experiment, not a wide-gamut or HDR master."};
       this.q("[data-colour-note]").textContent=note[s.space]+" Planes show sampled values before quantisation.";
+    }
+    inspectPoint(point){
+      this.pixel=point;this.drawPixel();this.drawDetail();this.drawVisualiser();
+    }
+    syncDetail(){
+      const visual=isVisual(this.source),active=visual&&this.state.detailEnabled&&!!this.result?.original;
+      this.q("[data-detail-panel]").hidden=!visual;
+      this.q("[data-detail-content]").hidden=!active;
+      this.q('[data-key="detailZoom"]').disabled=!active||!!this.exporting;
+      for(const svg of this.all("[data-detail-outline]"))svg.setAttribute("visibility",active?"visible":"hidden");
+      this.q("[data-monitors]").dataset.medium=visual?"image":"audio";
+      for(const [canvas,label] of [[this.originalCanvas,"Original"],[this.processedCanvas,"Processed"]]){
+        canvas.setAttribute("tabindex",visual?"0":"-1");
+        canvas.setAttribute("aria-label",label+(visual?" media. Click or use arrow keys to inspect an area":" audio waveform"));
+      }
+      return active;
+    }
+    drawDetail(){
+      if(!this.syncDetail())return;
+      const {original,processed}=this.result,region=C.detailRegion(original.width,original.height,this.pixel,this.state.detailZoom);
+      this.writeFrame(this.q("[data-detail-original]"),C.cropFrame(original,region));
+      this.writeFrame(this.q("[data-detail-processed]"),C.cropFrame(processed,region));
+      for(const svg of this.all("[data-detail-outline]")){
+        svg.setAttribute("viewBox","0 0 "+original.width+" "+original.height);
+        for(const box of svg.querySelectorAll("[data-detail-box]"))for(const key of ["x","y","width","height"])box.setAttribute(key,region[key]);
+      }
+      this.q("[data-detail-region]").textContent=region.width+" × "+region.height+" px · x "+region.x+", y "+region.y;
     }
     drawPixel(){
       if(!this.result)return;const f=this.result.original,s=this.result.effective,x=Math.min(f.width-1,Math.floor(this.pixel.x*f.width)),y=Math.min(f.height-1,Math.floor(this.pixel.y*f.height)),i=(y*f.width+x)*4,rgb=Array.from(f.data.subarray(i,i+3)),values=C.forward(...rgb,s.space,s.range),reconstructed=Array.from(this.result.processed.data.subarray(i,i+3));
