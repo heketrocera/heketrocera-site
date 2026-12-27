@@ -71,7 +71,8 @@ starts paused; exported animations can also contain flashing imagery.
   Each channel retains its own values when switching source types.
   Imported images and text
   can optionally have transparent backgrounds for compositing; the final
-  output is flattened onto black before the effects rack.
+  output can be flattened onto black or a custom colour, or retain
+  transparency through the effects rack.
 - The Typographic Generator changes word, font and the text/background colour
   pair independently. Colour shuffling selects contrasting pairs of at least
   4.5:1 luminance contrast; manual colour pickers remain unrestricted.
@@ -148,15 +149,30 @@ starts paused; exported animations can also contain flashing imagery.
   grid without losing either arrangement. Both layouts stay in memory for
   the page session, or across visits when the optional Image Toys layout
   preference is enabled. Narrow screens fall back to the grid. The default
-  respects reduced-motion preferences.
-- PNG exports the displayed image. GIF renders the selected loop offline
-  using a 256-colour palette and a 25-million-frame-pixel budget. WebM uses
-  browser MediaRecorder and runs in real time, where supported. Generator,
-  path and modulation phases repeat at the chosen loop length. Time
-  Displacement primes its history from the preceding loop before GIF or
-  WebM export; live preview fills its history as playback progresses.
-  Recursive feedback depends on previous frames and may leave a visible seam.
-  Preview and WebM frame rates depend on device and browser performance.
+  opens with playback paused, regardless of motion preferences.
+- PNG, JPEG and WebP export the displayed frame. JPEG composites any
+  transparent pixels onto black, while PNG and supported WebP exports
+  retain alpha. JPEG and WebP have an adjustable quality setting.
+  GIF, APNG, animated WebP and ZIP archives of PNG frames
+  render the selected loop offline with a 25-million-frame-pixel budget.
+  GIF uses binary transparency with an adjustable alpha threshold; APNG
+  and PNG frames retain the full alpha channel. Animated WebP uses
+  native browser still-WebP encoding and a local animated container.
+  WebM uses browser MediaRecorder in real time; transparent WebM requires
+  a successful local encode/decode alpha test. No MP4 encoder is included.
+  Time Displacement primes its history from the preceding loop for
+  animation exports. Recursive feedback may leave a visible seam.
+  Preview and real-time WebM frame rates depend on device performance.
+- Project JSON saves the generator, typography, effects, layer/effect
+  order, output and modulation settings (including XY paths and handles).
+  Opening a project starts paused; uploaded media remain local and must
+  be reattached by filename. An external saved Google font requires a
+  deliberate Load saved typeface action and the optional Google Fonts
+  consent. Unknown or invalid settings are discarded or bounded.
+- The Text Animator adds Stretch & squash, Shear, Perspective flip, Bend,
+  Pendulum, Slice, Dissolve, Scan reveal, Outline pulse, Glyph shuffle,
+  Radial, Spiral and Tunnel. Each uses the same scope, amount, loop cycles
+  and phase controls as the existing animations, including text layers.
 
 Run the image tests with `node --test tests/image-*.test.cjs` and the
 existing audio tests with `node --test tests/kaoss-pad.test.cjs tests/audio-*.test.cjs`.

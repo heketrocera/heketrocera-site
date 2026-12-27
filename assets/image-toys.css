@@ -43,6 +43,8 @@ body.image-toys-page { max-width: 100rem; }
 .it-transport,.it-export,.it-font-info,.it-effect-head { display:flex; flex-wrap:wrap; align-items:center; gap:.45rem; }
 .it-transport output { margin-left:auto; font:300 .85rem "Copperplate Light",Georgia,serif; }
 .it-export button { flex:1 1 auto; }
+.it-export-group { gap:.4rem !important; }
+.it-monitor[data-transparent="true"] { background:repeating-conic-gradient(#595753 0% 25%,#898680 0% 50%) 0 0/16px 16px; }
 .it-status,.it-note { margin:0; color:var(--it-muted); font:1rem/1.35 var(--display-type); }
 .it-status { color:var(--it-gold); overflow-wrap:anywhere; }
 .it-privacy { margin:1.2rem 0; }

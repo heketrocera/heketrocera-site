@@ -11,6 +11,7 @@
   <script src="../assets/cookie-consent.js" defer></script>
   <script src="../assets/kaoss-pad.js" defer></script>
   <script src="../assets/image-toys-engine.js" defer></script>
+  <script src="../assets/image-toys-export.js" defer></script>
   <script src="../assets/audio-workspace.js" defer></script>
   <script src="../assets/image-workspace.js" defer></script>
   <script src="../assets/image-toys.js" defer></script>
@@ -63,7 +64,7 @@
           </div>
         </header>
         <div class="it-panel-body">
-          <div class="it-monitor">
+          <div class="it-monitor" data-output-monitor>
             <canvas data-preview width="480" height="270" role="img" aria-label="Live composite output" aria-describedby="flash-warning">Enable JavaScript to render the visual signal.</canvas>
           </div>
           <div class="it-transport">
@@ -104,12 +105,45 @@
               </select>
             </label>
           </div>
-          <div class="it-export">
-            <button type="button" data-action="png">PNG still</button>
-            <button type="button" data-action="gif">GIF loop</button>
-            <button type="button" data-action="webm">WebM loop</button>
-            <button type="button" data-action="cancel-export" hidden>Cancel export</button>
+          <div class="it-pair">
+            <label>Output background<select data-key="output.background">
+              <option value="black" selected>Black</option>
+              <option value="transparent">Transparent</option>
+              <option value="colour">Custom colour</option>
+            </select></label>
+            <label data-output-colour hidden>Background colour<input type="color" data-key="output.colour" value="#100D14"></label>
+            <label class="it-slider"><span>JPEG / WebP quality <output data-value="output.quality">90%</output></span><input type="range" data-key="output.quality" min="10" max="100" step="1" value="90" data-unit="%"></label>
+            <label class="it-slider" data-gif-threshold hidden><span>GIF alpha threshold <output data-value="output.gifThreshold">50%</output></span><input type="range" data-key="output.gifThreshold" min="0" max="100" step="1" value="50" data-unit="%"></label>
           </div>
+          <fieldset class="it-export-group">
+            <legend>Still image</legend>
+            <div class="it-export">
+              <button type="button" data-action="png">PNG</button>
+              <button type="button" data-action="jpeg">JPEG</button>
+              <button type="button" data-action="webp">WebP</button>
+            </div>
+          </fieldset>
+          <fieldset class="it-export-group">
+            <legend>Loop</legend>
+            <div class="it-export">
+              <button type="button" data-action="gif">GIF</button>
+              <button type="button" data-action="webm">WebM</button>
+              <button type="button" data-action="animated-webp">Animated WebP</button>
+              <button type="button" data-action="apng">APNG</button>
+              <button type="button" data-action="png-sequence">PNG sequence (.zip)</button>
+            </div>
+            <p class="it-note" data-alpha-note hidden>GIF uses hard-edged transparency; JPEG uses black instead. WebM alpha is tested before exporting. PNG, APNG, WebP and PNG sequences preserve alpha.</p>
+          </fieldset>
+          <fieldset class="it-export-group">
+            <legend>Project</legend>
+            <div class="it-export">
+              <button type="button" data-action="save-project">Save JSON</button>
+              <button type="button" data-action="load-project">Open JSON</button>
+              <input type="file" data-project-file accept=".json,application/json" hidden>
+            </div>
+            <p class="it-note">Settings and graph paths are saved; imported media must be reattached.</p>
+          </fieldset>
+          <button type="button" data-action="cancel-export" hidden>Cancel export</button>
           <progress data-export-progress value="0" max="1" hidden>
           </progress>
           <p class="it-status" data-status role="status">Procedural sources ready.</p>
@@ -699,6 +733,7 @@
             <a data-font-link href="https://fonts.google.com/" target="_blank" rel="noopener noreferrer" hidden>View on Google Fonts ↗</a>
           </div>
           <p class="it-note" data-font-status role="status">Google Fonts is optional. Allow it in Cookie preferences to shuffle typefaces.</p>
+          <button type="button" data-action="project-font" hidden>Load saved typeface</button>
           <div class="it-pair">
             <label class="it-colour">Text colour<input type="color" data-key="text.colour" value="#F4D997">
             </label>
@@ -754,6 +789,25 @@
                 <option value="orbit">Orbit</option>
                 <option value="colour">Colour cycle</option>
                 <option value="extrusion">Extrusion</option>
+                <optgroup label="Deformation">
+                  <option value="stretch">Stretch &amp; squash</option>
+                  <option value="shear">Shear</option>
+                  <option value="flip">Perspective flip</option>
+                  <option value="bend">Bend</option>
+                  <option value="pendulum">Pendulum</option>
+                </optgroup>
+                <optgroup label="Experimental">
+                  <option value="slice">Slice</option>
+                  <option value="dissolve">Dissolve</option>
+                  <option value="scan">Scan reveal</option>
+                  <option value="outline">Outline pulse</option>
+                  <option value="glyphshuffle">Glyph shuffle</option>
+                </optgroup>
+                <optgroup label="Spatial">
+                  <option value="radial">Radial</option>
+                  <option value="spiral">Spiral</option>
+                  <option value="tunnel">Tunnel</option>
+                </optgroup>
               </select>
             </label>
             <label>Scope<select data-key="text.scope">

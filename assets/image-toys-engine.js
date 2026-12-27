@@ -162,7 +162,7 @@
       xy:{enabled:false,mode:"pad",x:.4,y:.5,targetX:"a.frequency",targetY:"a.distortion",motion:"trace",points:[],
         held:false,latched:false,graphPlaying:true,
         arp:{enabled:false,pattern:"ladder",direction:"up",axis:"x",cycles:2,steps:0,range:40,gate:80,startPhase:0}},
-      duration:4,fps:24,resolution:"480x270"
+      output:{background:"black",colour:"#100D14",quality:90,gifThreshold:50},duration:4,fps:24,resolution:"480x270"
     };
   }
   function get(obj,key){return key.split(".").reduce((value,k)=>value?.[k],obj);}
@@ -388,9 +388,9 @@
     });
     const amp=enabled?s.amount/100:0,p=mod(phase)*TAU*s.cycles;
     groups.forEach(g=>{
-      let x=g.x,y=g.y,scale=1,angle=0,alpha=1,fill=s.colour,value=g.text;
+      let x=g.x,y=g.y,scale=1,sx=1,sy=1,shear=0,angle=0,alpha=1,fill=s.colour,value=g.text;
       const q=p-g.index*s.offset/100*TAU,v=Math.sin(q);
-      if(enabled)switch(s.mode){
+      if(enabled&&amp>0)switch(s.mode){
         case "wave":y+=v*amp*h*.17;break;
         case "rotate":angle=v*amp*Math.PI;break;
         case "scale":scale=Math.max(.06,1+v*amp*.85);break;
@@ -400,11 +400,55 @@
         case "typewriter":alpha=g.index<=(.5-.5*Math.cos(p))*groups.length?1:1-amp;break;
         case "scramble":if(.5+.5*v<amp*.4)value=Array.from(value).map((c,i)=>/\s/.test(c)?c:"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"[Math.floor(hash(g.index*31+i,Math.floor(mod(phase)*s.cycles*24))*36)%36]).join("");break;
         case "orbit":x+=Math.cos(q)*amp*w*.1;y+=Math.sin(q)*amp*h*.19;angle=v*amp*.5;break;
+        case "stretch":sx=1+v*amp*.85;sy=1-v*amp*.55;break;
+        case "shear":shear=v*amp*.9;break;
+        case "flip":sx=1-amp+amp*Math.cos(q);if(Math.abs(sx)<.025)sx=sx<0?-.025:.025;break;
+        case "bend":{const bend=(g.x-w/2)/w*TAU+p; y+=Math.sin(bend)*amp*h*.28;angle=Math.atan(Math.cos(bend)*amp*h/w*1.76);break;}
+        case "pendulum":{angle=v*amp*.85;x+=Math.sin(angle)*size*.6;y+=(1-Math.cos(angle))*size*.6;break;}
+        case "radial":case "spiral":{
+          const step=g.index/Math.max(1,groups.length),theta=step*TAU+p,
+            radius=Math.min(w,h)*(.29+(s.mode==="spiral"?(step-.5)*.28:0));
+          x+=(w/2+Math.cos(theta)*radius-g.x)*amp;y+=(h/2+Math.sin(theta)*radius-g.y)*amp;angle=Math.sin(theta)*amp*Math.PI*.75;break;
+        }
+        case "glyphshuffle":{
+          if(groups.length>1){const offset=Math.floor((.5+.5*Math.sin(p))*amp*(groups.length-1)+.5);value=groups[(g.index+offset)%groups.length].text;}break;
+        }
         case "colour":{const rgb=colour(s.colour),cycle=[0,1,2].map(i=>Math.round(155+100*Math.cos(q-i*TAU/3)));fill="rgb("+rgb.map((c,i)=>Math.round(c+(cycle[i]-c)*amp)).join(",")+")";break;}
       }
-      ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.scale(scale,scale);ctx.globalAlpha=alpha;ctx.fillStyle=fill;
-      const rows=value.split("\n"),draw=(dx,dy)=>rows.forEach((row,i)=>ctx.fillText(row,dx,dy+(i-(rows.length-1)/2)*size*1.18));
-      if(enabled&&s.mode==="extrusion")for(let i=8;i>0;i--){ctx.globalAlpha=amp*.18;draw(i*size*.055*Math.cos(q),i*size*.055*Math.sin(q));}
+      ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.scale(scale*sx,scale*sy);if(shear)ctx.transform(1,0,shear,1,0,0);ctx.globalAlpha=alpha;ctx.fillStyle=fill;
+      const rows=value.split("\n"),lineY=i=>(i-(rows.length-1)/2)*size*1.18,
+        draw=(dx,dy)=>rows.forEach((row,i)=>ctx.fillText(row,dx,dy+lineY(i)));
+      if(enabled&&amp>0){
+        if(s.mode==="extrusion")for(let i=8;i>0;i--){ctx.globalAlpha=amp*.18;draw(i*size*.055*Math.cos(q),i*size*.055*Math.sin(q));}
+        if(s.mode==="tunnel")for(let i=7;i>0;i--){
+          ctx.save();const z=Math.pow(.83,i)*(.9+.1*Math.cos(q+i*.5));ctx.scale(z,z);
+          ctx.globalAlpha=amp*(1-i/9)*.45;draw(i*size*.16*Math.sin(q),i*size*.1*Math.cos(q));ctx.restore();
+        }
+        if(s.mode==="outline"){
+          const wet=amp*(.5+.5*v);ctx.strokeStyle=fill;ctx.lineWidth=Math.max(.5,size*.045*amp);
+          ctx.globalAlpha=alpha*(1-wet);draw(0,0);ctx.globalAlpha=alpha*wet;rows.forEach((row,i)=>ctx.strokeText(row,0,lineY(i)));ctx.restore();return;
+        }
+        if(["slice","dissolve","scan"].includes(s.mode)){
+          const width=Math.max(size,...rows.map(row=>ctx.measureText(row).width))+size*.45,
+            height=size*(rows.length*1.18+.35),left=-width/2,top=-height/2;
+          if(s.mode==="slice"){
+            const n=8,strip=height/n;
+            for(let i=0;i<n;i++){ctx.save();ctx.beginPath();ctx.rect(-width,top+i*strip,width*2,strip+.25);ctx.clip();
+              ctx.globalAlpha=alpha;draw(Math.sin(q+i*.85)*size*amp*.45,0);ctx.restore();}
+          }else{
+            ctx.beginPath();
+            if(s.mode==="scan"){
+              const reveal=1-amp*(.5+.5*v);ctx.rect(left,top,width*reveal,height);
+            }else{
+              const nx=12,ny=8,threshold=amp*(.5+.5*v);
+              for(let iy=0;iy<ny;iy++)for(let ix=0;ix<nx;ix++)if(hash(ix+g.index*19,iy)>=threshold)
+                ctx.rect(left+ix*width/nx,top+iy*height/ny,width/nx+.1,height/ny+.1);
+            }
+            ctx.clip();ctx.globalAlpha=alpha;draw(0,0);
+          }
+          ctx.restore();return;
+        }
+      }
       ctx.globalAlpha=alpha;draw(0,0);ctx.restore();
     });
     ctx.restore();
@@ -455,10 +499,19 @@
       out[i+3]=alpha*255;
     }
   }
-  function flattenBlack(data){
+  function flattenBackground(data,background="#000000"){
+    const rgb=colour(background);
     for(let i=0;i<data.length;i+=4)if(data[i+3]!==255){
-      const alpha=data[i+3]/255;data[i]*=alpha;data[i+1]*=alpha;data[i+2]*=alpha;data[i+3]=255;
+      const alpha=data[i+3]/255;for(let c=0;c<3;c++)data[i+c]=data[i+c]*alpha+rgb[c]*(1-alpha);data[i+3]=255;
     }
+  }
+  // Straight-alpha input and output, premultiplied wet/dry interpolation.
+  function mixPixel(src,out,i,r,g,b,alpha,m){
+    const dryA=src[i+3]*(1-m),wetA=alpha*m,total=dryA+wetA;
+    out[i+3]=total;
+    out[i]=total?(src[i]*dryA+r*wetA)/total:0;
+    out[i+1]=total?(src[i+1]*dryA+g*wetA)/total:0;
+    out[i+2]=total?(src[i+2]*dryA+b*wetA)/total:0;
   }
   // Constant-translation sampling maps are computed once per axis, rather
   // than rounding every pixel. Clamp avoids a discontinuity at the canvas
@@ -548,9 +601,21 @@
       }
     }
   }
+  function rgbWithAlpha(src,out,w,h,s,co,si,scratch={}){
+    const n=src.length;if(scratch.alphaInput?.length!==n){
+      for(const key of ["alphaInput","premul","alphaOut","colourOut"])scratch[key]=new Uint8ClampedArray(n);
+    }
+    const {alphaInput,premul,alphaOut,colourOut}=scratch,wet={...s,mix:100},m=s.mix/100;
+    for(let i=0;i<n;i+=4){const a=src[i+3];for(let c=0;c<3;c++){alphaInput[i+c]=a;premul[i+c]=src[i+c]*a/255;}alphaInput[i+3]=premul[i+3]=255;}
+    rgbSeparation(premul,colourOut,w,h,wet,co,si,scratch);rgbSeparation(alphaInput,alphaOut,w,h,wet,co,si,scratch);
+    for(let i=0;i<n;i+=4){
+      const a=Math.max(alphaOut[i],alphaOut[i+1],alphaOut[i+2]),factor=a?255/a:0;
+      mixPixel(src,out,i,colourOut[i]*factor,colourOut[i+1]*factor,colourOut[i+2]*factor,a,m);
+    }
+  }
   // Spatial sample-and-hold plus quantisation of each colour component.
   // Bits=8 and block=1 are transparent, and wet=0 is always exact bypass.
-  function bitcrusher(src,out,w,h,s){
+  function bitcrusher(src,out,w,h,s,alphaAware=false){
     const m=clamp(s.mix/100),bits=clamp(Math.round(Number(s.bits)||8),1,8),block=clamp(Math.round(Number(s.block)||1),1,32);
     if(!m||(bits===8&&block===1)){out.set(src);return;}
     const levels=(1<<bits)-1,quantise=v=>Math.round(v*levels/255)*255/levels;
@@ -559,10 +624,8 @@
       const sample=(Math.floor((y+bottom-1)/2)*w+Math.floor((x+right-1)/2))*4;
       const r=quantise(src[sample]),g=quantise(src[sample+1]),b=quantise(src[sample+2]);
       for(let row=y;row<bottom;row++)for(let col=x,i=(row*w+x)*4;col<right;col++,i+=4){
-        out[i]=src[i]+(r-src[i])*m;
-        out[i+1]=src[i+1]+(g-src[i+1])*m;
-        out[i+2]=src[i+2]+(b-src[i+2])*m;
-        out[i+3]=src[i+3];
+        if(alphaAware)mixPixel(src,out,i,r,g,b,src[sample+3],m);
+        else{out[i]=src[i]+(r-src[i])*m;out[i+1]=src[i+1]+(g-src[i+1])*m;out[i+2]=src[i+2]+(b-src[i+2])*m;out[i+3]=src[i+3];}
       }
     }
   }
@@ -629,7 +692,7 @@
       return {a:a.data,b:b.data,f};
     }
   }
-  function timeDisplacement(src,out,w,h,s,history){
+  function timeDisplacement(src,out,w,h,s,history,alphaAware=false){
     const m=clamp(s.mix/100),delay=clamp(s.delay/1000,0,MAX_DELAY_SECONDS);
     if(!m||!delay||!history?.frames.length){out.set(src);return;}
     const echo=!!s.echo,decay=clamp(s.decay/100),norm=1+decay+decay*decay,N=1024,radialScale=1/(Math.hypot(w-1,h-1)*.5||1);
@@ -639,6 +702,15 @@
     const half=echo?Array.from({length:N+1},(_,i)=>history.pair(delay*i/N*.5,src)):null;
     for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i+=4){
       const j=Math.round(clamp(mapValue(s.map,x,y,w,h,s.map==="luminance"?luminance(src,i)/255:0,radialScale))*N),p=taps[j],q=half?.[j];
+      if(alphaAware){
+        const pa=p.a[i+3]*(1-p.f),pb=p.b[i+3]*p.f,qa=echo?q.a[i+3]*(1-q.f):0,qb=echo?q.b[i+3]*q.f:0,dryA=src[i+3],
+          wetA=echo?(dryA+decay*(qa+qb)+decay*decay*(pa+pb))/norm:pa+pb;
+        const rgb=c=>{
+          const delayed=p.a[i+c]*pa+p.b[i+c]*pb,wet=echo?(src[i+c]*dryA+decay*(q.a[i+c]*qa+q.b[i+c]*qb)+decay*decay*delayed)/norm:delayed;
+          return wetA?wet/wetA:0;
+        };
+        mixPixel(src,out,i,rgb(0),rgb(1),rgb(2),wetA,m);continue;
+      }
       for(let c=0;c<3;c++){
         const k=i+c,dry=src[k],delayed=p.a[k]+(p.b[k]-p.a[k])*p.f;
         const wet=echo?(dry+decay*(q.a[k]+(q.b[k]-q.a[k])*q.f)+decay*decay*delayed)/norm:delayed;
@@ -688,14 +760,14 @@
     }
   }
   const BAYER=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
-  function effect(name,src,out,w,h,s,phase,previous,rgbScratch,timeHistory){
-    if(name==="bitcrusher"){bitcrusher(src,out,w,h,s);return;}
+  function effect(name,src,out,w,h,s,phase,previous,rgbScratch,timeHistory,alphaAware=false){
+    if(name==="bitcrusher"){bitcrusher(src,out,w,h,s,alphaAware);return;}
     if(name==="colour"){colourFrequency(src,out,w,h,s,phase);return;}
     if(name==="ascii"){asciiEffect(src,out,w,h,s);return;}
-    if(name==="time"){timeDisplacement(src,out,w,h,s,timeHistory);return;}
+    if(name==="time"){timeDisplacement(src,out,w,h,s,timeHistory,alphaAware);return;}
     const a=s.amount/100,m=s.mix/100,t=TAU*mod(phase),theta=s.param*Math.PI/180,co=Math.cos(theta),si=Math.sin(theta);
     if(!a||!m){out.set(src);return;}
-    if(name==="rgb"){rgbSeparation(src,out,w,h,s,co,si,rgbScratch);return;}
+    if(name==="rgb"){(alphaAware?rgbWithAlpha:rgbSeparation)(src,out,w,h,s,co,si,rgbScratch);return;}
     for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i+=4){
       let j=i;
       if(name==="displacement"){const d=a*Math.min(w,h)*.22;j=sample(w,h,x+Math.sin(y/h*s.param*TAU+t)*d,y+Math.cos(x/w*s.param*TAU-t)*d*.6);}
@@ -703,6 +775,8 @@
         const zoom=1+a*.07,px=(x-w/2)/zoom,py=(y-h/2)/zoom;
         j=sample(w,h,px*co-py*si+w/2,px*si+py*co+h/2,false);
       }
+      if(alphaAware&&name==="displacement"){mixPixel(src,out,i,src[j],src[j+1],src[j+2],src[j+3],m);continue;}
+      if(alphaAware&&name==="feedback"&&previous){mixPixel(src,out,i,previous[j],previous[j+1],previous[j+2],previous[j+3],m*a*.96);continue;}
       for(let c=0;c<3;c++){
         let wet=src[i+c];
         if(name==="displacement")wet=src[j+c];
@@ -712,7 +786,7 @@
         }else if(name==="feedback"&&previous)wet=src[i+c]*(1-a*.96)+previous[j+c]*a*.96;
         out[i+c]=src[i+c]+(wet-src[i+c])*m;
       }
-      out[i+3]=255;
+      out[i+3]=src[i+3];
     }
   }
   class Renderer{
@@ -746,7 +820,8 @@
         this.channel(layer,w,h,cfg,s.text,phase,id);
         composite(src,layer,out,w,h,cfg.blendMode,cfg.opacity);[src,out]=[out,src];
       }
-      flattenBlack(src);
+      const alphaAware=s.output.background==="transparent";
+      if(!alphaAware)flattenBackground(src,s.output.background==="colour"?s.output.colour:"#000000");
 
       if(!s.effects.time.enabled||!s.effects.time.mix){
         if(this.timeHistory.frames.length)this.timeHistory.clear();
@@ -754,7 +829,7 @@
       for(const name of s.order){
         const cfg=s.effects[name];if(!cfg?.enabled||!cfg.mix)continue;
         if(name==="time")this.timeHistory.capture(src,phase,s.duration,s.fps,advance);
-        effect(name,src,out,w,h,cfg,phase,this.previous,this.rgbScratch,this.timeHistory);[src,out]=[out,src];feedback||=name==="feedback";
+        effect(name,src,out,w,h,cfg,phase,this.previous,this.rgbScratch,this.timeHistory,alphaAware);[src,out]=[out,src];feedback||=name==="feedback";
       }
       if(advance){
         if(feedback){this.previous??=new Uint8ClampedArray(src.length);this.previous.set(src);}
@@ -766,22 +841,27 @@
   // GIF89a with a fixed 3:3:2 RGB palette and bounded 9-bit LZW
   // dictionary. Reset early to avoid variable-width decoder edge cases.
   class GifWriter{
-    constructor(w,h,delay){
-      this.w=w;this.h=h;this.delay=Math.max(2,Math.round(delay));this.frames=0;this.parts=[];
+    constructor(w,h,delay,transparent=false,threshold=50){
+      this.w=w;this.h=h;this.delay=Math.max(2,Math.round(delay));this.frames=0;this.parts=[];this.transparent=transparent;this.threshold=clamp(threshold,0,100)/100*255;
       const le=n=>[n&255,n>>8&255];this.le=le;
       const header=[71,73,70,56,57,97,...le(w),...le(h),0xf7,0,0];
-      for(let i=0;i<256;i++)header.push(Math.round((i>>5)*255/7),Math.round(((i>>2)&7)*255/7),Math.round((i&3)*255/3));
+      for(let i=0;i<256;i++){
+        if(transparent){
+          const index=i-1;header.push(i>0&&i<=252?Math.round(Math.floor(index/42)*255/5):0,i>0&&i<=252?Math.round(Math.floor(index/6)%7*255/6):0,i>0&&i<=252?Math.round(index%6*255/5):0);
+        }else header.push(Math.round((i>>5)*255/7),Math.round(((i>>2)&7)*255/7),Math.round((i&3)*255/3));
+      }
       header.push(0x21,0xff,11,...Array.from("NETSCAPE2.0",c=>c.charCodeAt(0)),3,1,0,0,0);
       this.parts.push(Uint8Array.from(header));
     }
     add(rgba,delay=this.delay){
       if(rgba.length!==this.w*this.h*4)throw Error("GIF frame size mismatch");
-      const le=this.le,head=[0x21,0xf9,4,4,...le(Math.max(2,Math.round(delay))),0,0,0x2c,0,0,0,0,...le(this.w),...le(this.h),0,8];
+      const le=this.le,head=[0x21,0xf9,4,this.transparent?9:4,...le(Math.max(2,Math.round(delay))),0,0,0x2c,0,0,0,0,...le(this.w),...le(this.h),0,8];
       this.parts.push(Uint8Array.from(head));let bits=0,count=0,bytes=[],dict=new Map(),next=258;
       const flush=()=>{if(bytes.length){this.parts.push(Uint8Array.from([bytes.length,...bytes]));bytes=[];}};
       const byte=v=>{bytes.push(v);if(bytes.length===255)flush();};
       const emit=v=>{bits|=v<<count;count+=9;while(count>=8){byte(bits&255);bits>>>=8;count-=8;}};
-      const index=i=>(rgba[i]&224)|((rgba[i+1]&224)>>3)|(rgba[i+2]>>6);
+      const index=this.transparent?i=>rgba[i+3]===0||rgba[i+3]<this.threshold?0:1+(Math.round(rgba[i]*5/255)*7+Math.round(rgba[i+1]*6/255))*6+Math.round(rgba[i+2]*5/255):
+        i=>(rgba[i]&224)|((rgba[i+1]&224)>>3)|(rgba[i+2]>>6);
       emit(256);let prefix=index(0);
       for(let i=4;i<rgba.length;i+=4){
         const symbol=index(i),key=prefix*256+symbol,hit=dict.get(key);
@@ -793,5 +873,5 @@
     }
     finish(){if(!this.frames)throw Error("No GIF frames");return new Blob([...this.parts,Uint8Array.of(0x3b)],{type:"image/gif"});}
   }
-  return {defaults,WORDS,FONTS,CHANNEL_IDS,BLEND_MODES,SOURCE_PARAMETER_DEFS,sourceParameterDefs,ARP_PATTERNS,arpPlan,visualArp,xyPosition,TARGETS,channelDefaults,activeTargets,targetGroups,repairTargets,hexToHsl,hslToHex,addLayer,removeLayer,randomOther,randomColour,contrastRatio,randomContrastPair,get,set,parameters,wave,procedural,paintText,composite,effect,Renderer,TimeHistory,MAX_DELAY_SECONDS,GifWriter,clamp,mod,path};
+  return {defaults,WORDS,FONTS,CHANNEL_IDS,BLEND_MODES,SOURCE_PARAMETER_DEFS,sourceParameterDefs,ARP_PATTERNS,arpPlan,visualArp,xyPosition,TARGETS,channelDefaults,activeTargets,targetGroups,repairTargets,hexToHsl,hslToHex,addLayer,removeLayer,randomOther,randomColour,contrastRatio,randomContrastPair,get,set,parameters,wave,procedural,paintText,composite,effect,flattenBackground,Renderer,TimeHistory,MAX_DELAY_SECONDS,GifWriter,clamp,mod,path};
 });

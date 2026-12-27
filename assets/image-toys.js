@@ -1,14 +1,20 @@
 /* Browser controller: independent typography, dock rearrangement, loop transport and exports. */
 (function(root,factory){
   const common=typeof module==="object"&&module.exports;
-  const api=factory(common?require("./image-toys-engine.js"):root.ImageToysEngine,common?require("./image-workspace.js"):root.ImageToysWorkspace);
+  const api=factory(common?require("./image-toys-engine.js"):root.ImageToysEngine,common?require("./image-workspace.js"):root.ImageToysWorkspace,common?require("./image-toys-export.js"):root.ImageToysExport);
   if(typeof module==="object"&&module.exports)module.exports=api;
   else if(root.document.querySelector("[data-image-toys]"))new api.Workspace(root.document.querySelector("[data-image-toys]"),root);
-})(typeof window==="object"?window:globalThis,function(E,F){
+})(typeof window==="object"?window:globalThis,function(E,F,X){
   "use strict";
   const SVG="http://www.w3.org/2000/svg",delay=(env,ms=0)=>new Promise(resolve=>env.setTimeout(resolve,ms));
   const dimensions=s=>String(s.resolution).split("x").map(Number);
   const clone=s=>JSON.parse(JSON.stringify(s));
+  const STILL_TYPES=["png","jpeg","webp"],LOOP_TYPES=["gif","webm","animated-webp","apng","png-sequence"],
+    EXTENSIONS={png:"png",jpeg:"jpg",webp:"webp",gif:"gif",webm:"webm","animated-webp":"webp",apng:"apng","png-sequence":"zip"};
+  const containsAlpha=rgba=>rgba.some((v,i)=>i%4===3&&v!==255);
+  function canvasBlob(canvas,type,quality){
+    return new Promise((resolve,reject)=>canvas.toBlob(blob=>blob&&blob.type===type?resolve(blob):reject(Error(type+" encoding unavailable in this browser")),type,quality));
+  }
   const TARGET_FIELDS={"mod.target":"Dual Modulation target","xy.targetX":"XY horizontal target","xy.targetY":"XY vertical target"};
   function shuffleProperty(state,key,rng=Math.random){
     if(key==="word")state.text.word=E.randomOther(E.WORDS,state.text.word,rng);
@@ -43,7 +49,7 @@
       this.q=sel=>root.querySelector(sel);this.all=sel=>Array.from(root.querySelectorAll(sel));
       this.canvas=this.q("[data-preview]");this.typeCanvas=this.q("[data-type-preview]");this.animCanvas=this.q("[data-animation-preview]");
       this.renderer=new E.Renderer(this.canvas,()=>this.doc.createElement("canvas"));
-      this.uploads=this.renderer.uploads;this.uploadEpoch=Object.fromEntries(E.CHANNEL_IDS.map(id=>[id,0]));this.fontEpoch=0;this.fontBusy=false;this.fontSheet=null;this.selected=-1;this.gesture=null;this.xyLastTap=null;this.xyKeyHeld=false;
+      this.uploads=this.renderer.uploads;this.projectAssets={};this.pendingProjectFont=null;this.uploadEpoch=Object.fromEntries(E.CHANNEL_IDS.map(id=>[id,0]));this.fontEpoch=0;this.fontBusy=false;this.fontSheet=null;this.selected=-1;this.gesture=null;this.xyLastTap=null;this.xyKeyHeld=false;
       this.panels=this.q("[data-panels]");this.initialPanels=Array.from(this.panels.children);this.arranging=false;this.dragPanel=null;this.dragLayer=null;
       this.free=new F.FreeLayout(this.panels,env,()=>this.syncPanelTools(),()=>this.saveImageLayout());
       this.layerStack=this.q("[data-layer-stack]");this.layerCards=new Map(this.all("[data-layer]").map(card=>[card.dataset.layer,card]));
@@ -72,6 +78,7 @@
       this.targetWindow=new F.FloatingWindow(this.targetDialog,env);
       this.targetDialog.addEventListener("keydown",e=>{if(e.key==="Escape"){e.preventDefault();e.stopPropagation();this.targetDialog.close();}});
       for(const input of this.all("[data-upload]"))input.addEventListener("change",()=>this.loadImage(input));
+      this.q("[data-project-file]").addEventListener("change",e=>this.loadProject(e.target));
       this.surface=this.q("[data-xy-surface]");
       this.surface.addEventListener("pointerdown",e=>this.pointDown(e));
       this.surface.addEventListener("pointermove",e=>this.pointMove(e));
@@ -123,7 +130,10 @@
     }
     detectWebm(){
       if(!this.env.MediaRecorder||typeof this.canvas.captureStream!=="function")return null;
-      return ["video/webm;codecs=vp9","video/webm;codecs=vp8","video/webm"].find(m=>this.env.MediaRecorder.isTypeSupported?.(m))||null;
+      return this.webmCandidates()[0]||null;
+    }
+    webmCandidates(){
+      return ["video/webm;codecs=vp9","video/webm;codecs=vp8","video/webm"].filter(m=>this.env.MediaRecorder?.isTypeSupported?.(m));
     }
     status(message){this.q("[data-status]").textContent=message;}
     mark(text=false){this.dirty=true;this.textDirty||=text;}
@@ -240,7 +250,7 @@
     }
     finishLayerDrag(){this.dragLayer=null;for(const card of this.layerCards.values())card.classList.remove("it-layer-drag-target");}
     clearUpload(id){
-      this.uploadEpoch[id]++;this.uploads[id]=null;
+      this.uploadEpoch[id]++;this.uploads[id]=null;if(this.projectAssets)delete this.projectAssets[id];
       this.q('[data-upload="'+id+'"]').value="";this.q('[data-upload-name="'+id+'"]').textContent="No file selected";
     }
     syncTextBackground(){
@@ -249,6 +259,15 @@
       swatch.dataset.noFill=String(!!noFill);swatch.style.backgroundColor=noFill?"":background;
       this.q("[data-background-value]").textContent=noFill?"No fill":background.toUpperCase();
       this.q('[data-key="text.noFill"]').checked=!!noFill;
+    }
+    syncOutput(){
+      const transparent=this.state.output.background==="transparent";
+      this.q("[data-output-monitor]").dataset.transparent=String(transparent);
+      this.q("[data-output-colour]").hidden=this.state.output.background!=="colour";
+      this.q("[data-gif-threshold]").hidden=!transparent;
+      this.q("[data-alpha-note]").hidden=!transparent;
+      this.q('[data-key="output.colour"]').disabled=!!this.exporting||this.state.output.background!=="colour";
+      this.q('[data-key="output.gifThreshold"]').disabled=!!this.exporting||!transparent;
     }
     sync(){
       this.syncTargets();
@@ -262,13 +281,15 @@
         }
       }
       this.syncLayers();
-      this.syncTextBackground();
+      this.syncTextBackground();this.syncOutput();
       this.q("[data-feedback-warning]").hidden=!this.state.effects.feedback.enabled;
       const play=this.q('[data-action="play"]');play.textContent=this.playing?"Pause":"Play";play.setAttribute("aria-pressed",String(this.playing));
       this.q('[data-action="font"]').disabled=!!this.exporting||this.fontBusy;
       this.q('[data-action="webm"]').disabled=!!this.exporting||!this.webmMime;
       if(!this.webmMime)this.q('[data-action="webm"]').title="WebM recording is unavailable in this browser. GIF and PNG export still work.";
-      for(const name of ["word","colour","png","gif","restart","reset-feedback","route-text","play","arrange","reset-layout"])this.q('[data-action="'+name+'"]').disabled=!!this.exporting;
+      const savedFont=this.q('[data-action="project-font"]');savedFont.hidden=!this.pendingProjectFont;savedFont.disabled=!!this.exporting||this.fontBusy;
+      if(this.pendingProjectFont)savedFont.textContent="Load "+this.pendingProjectFont;
+      for(const name of ["word","colour",...STILL_TYPES,...LOOP_TYPES.filter(type=>type!=="webm"),"save-project","load-project","restart","reset-feedback","route-text","play","arrange","reset-layout"])this.q('[data-action="'+name+'"]').disabled=!!this.exporting;
       this.q("[data-font-name]").textContent=this.state.text.font;
       const link=this.q("[data-font-link]");link.hidden=!E.FONTS.includes(this.state.text.font);
       if(!link.hidden)link.href="https://fonts.google.com/specimen/"+encodeURIComponent(this.state.text.font).replace(/%20/g,"+");
@@ -298,7 +319,8 @@
       E.set(this.state,key,value);
       if(key==="text.background")this.state.text.noFill=false;
       if(key==="text.background"||key==="text.noFill")this.syncTextBackground();
-      if(key==="resolution"||key==="effects.feedback.enabled"||key==="effects.time.enabled")this.renderer.reset();
+      if(key==="resolution"||key==="effects.feedback.enabled"||key==="effects.time.enabled"||key==="output.background"||key==="output.colour")this.renderer.reset();
+      if(key==="output.background")this.syncOutput();
       if(key==="xy.mode"){this.selected=-1;this.releaseXY(true);this.gesture=null;}
       if(key==="xy.enabled"&&!value)this.releaseXY(true);
       if(key==="xy.arp.enabled"&&value)this.state.xy.arp.startPhase=this.phase;
@@ -319,6 +341,9 @@
       else if(action==="target-select")this.pickTarget(button.dataset.target);
       else if(["word","colour"].includes(action)){shuffleProperty(this.state,action);this.sync();}
       else if(action==="font")this.shuffleFont();
+      else if(action==="project-font"&&this.pendingProjectFont)this.shuffleFont(this.pendingProjectFont);
+      else if(action==="save-project")this.saveProject();
+      else if(action==="load-project")this.q("[data-project-file]").click();
       else if(action==="route-text"){
         const id=this.q("[data-text-route]").value;
         if(this.state.layerOrder.includes(id)){this.state[id].source="text";this.status("Typography routed to channel "+id.toUpperCase()+".");this.sync();}
@@ -352,16 +377,16 @@
       }
       else if(action==="reset-layout"){this.free.reset();for(const p of this.initialPanels)this.panels.append(p);this.syncPanelTools();this.saveImageLayout();this.status("Default window layout restored.");}
       else if(action==="panel-up"||action==="panel-down"){const p=button.closest("[data-panel]"),items=Array.from(this.panels.children),next=moveItem(items,p,action==="panel-up"?-1:1);for(const n of next)this.panels.append(n);this.syncPanelTools();this.saveImageLayout();button.focus();}
-      else if(["png","gif","webm"].includes(action))this.export(action);
+      else if([...STILL_TYPES,...LOOP_TYPES].includes(action))this.export(action);
     }
-    async shuffleFont(){
+    async shuffleFont(requested=null){
       if(this.fontBusy)return;
       const consent=this.env.HeketroceraCookies;consent?.refresh?.();
       if(consent?.allows("googleFonts")!==true){
         this.q("[data-font-status]").textContent="Allow Google Fonts in Cookie preferences, then press Font again.";
         consent?.openPreferences?.(this.q('[data-action="font"]'));return;
       }
-      const font=shuffleProperty(this.state,"font"),token=++this.fontEpoch,link=this.doc.createElement("link"),status=this.q("[data-font-status]");
+      const font=E.FONTS.includes(requested)?requested:shuffleProperty(this.state,"font"),token=++this.fontEpoch,link=this.doc.createElement("link"),status=this.q("[data-font-status]");
       this.fontBusy=true;this.pendingFontSheet=link;this.sync();status.textContent="Loading "+font+"…";
       link.rel="stylesheet";link.referrerPolicy="no-referrer";link.href="https://fonts.googleapis.com/css2?family="+encodeURIComponent(font).replace(/%20/g,"+")+"&display=swap";
       try{
@@ -375,7 +400,7 @@
         const faces=await Promise.race([this.doc.fonts.load('32px "'+font+'"',"Aa"),timeout]);
         if(!faces.length||!faces.some(face=>face.status==="loaded"))throw Error("Typeface was not available");
         if(token!==this.fontEpoch||consent.allows("googleFonts")!==true){link.remove();return;}
-        this.fontSheet?.remove();this.fontSheet=link;this.state.text.font=font;status.textContent="Google Fonts · loaded";
+        this.fontSheet?.remove();this.fontSheet=link;this.state.text.font=font;this.pendingProjectFont=null;status.textContent="Google Fonts · loaded";
       }catch(err){link.remove();if(token===this.fontEpoch)status.textContent="Could not load "+font+". Kept the previous typeface; press Font to try another.";}
       finally{if(this.pendingFontSheet===link)this.pendingFontSheet=null;if(token===this.fontEpoch){this.fontBusy=false;this.sync();}}
     }
@@ -390,9 +415,38 @@
         if(image.naturalWidth*image.naturalHeight>40_000_000)throw Error("Image exceeds 40 megapixels");
         if(token!==this.uploadEpoch[id])return;
         // Only publish a decoded image. Animation exports snapshot the upload references.
-        this.uploads[id]=image;label.textContent=file.name;this.renderer.reset();if(!this.exporting)this.status("Image loaded locally into channel "+id.toUpperCase()+".");this.mark();
+        this.uploads[id]=image;(this.projectAssets??={})[id]=file.name;label.textContent=file.name;this.renderer.reset();if(!this.exporting)this.status("Image loaded locally into channel "+id.toUpperCase()+".");this.mark();
       }catch(err){if(token===this.uploadEpoch[id])this.status("Could not open that image. Try a PNG, JPEG or WebP.");}
       finally{this.env.URL.revokeObjectURL(url);}
+    }
+    saveProject(){
+      const document=X.projectData(this.state,this.projectAssets);
+      if(this.pendingProjectFont)document.state.text.font=this.pendingProjectFont;
+      this.download(new Blob([JSON.stringify(document,null,2)],{type:"application/json"}),"json");
+      this.status("Project saved. Uploaded media is not embedded.");
+    }
+    async loadProject(input){
+      const file=input.files?.[0];input.value="";if(!file||this.exporting)return;
+      try{
+        if(file.size>1024*1024)throw Error("Project JSON exceeds 1 MB");
+        const data=X.readProject(JSON.parse(await file.text()),X.rulesFromControls(this.all("[data-key]")));
+        if(this.exporting)return;
+        const savedFont=data.state.text.font,hasFont=savedFont===this.state.text.font&&(!E.FONTS.includes(savedFont)||
+          this.fontSheet&&this.env.HeketroceraCookies?.allows("googleFonts")===true);
+        this.fontEpoch++;this.pendingFontSheet?.remove();this.pendingFontSheet=null;this.fontBusy=false;
+        this.pendingProjectFont=null;
+        if(!hasFont){
+          this.fontSheet?.remove();this.fontSheet=null;
+          if(E.FONTS.includes(savedFont))this.pendingProjectFont=savedFont;
+          data.state.text.font=E.defaults().text.font;
+        }
+        for(const id of E.CHANNEL_IDS)this.clearUpload(id);
+        this.projectAssets=data.assets;
+        for(const [id,name] of Object.entries(data.assets))this.q('[data-upload-name="'+id+'"]').textContent="Reattach: "+name;
+        this.state=data.state;this.playing=false;this.phase=0;this.selected=-1;this.gesture=null;this.xyKeyHeld=false;
+        this.renderer.reset();this.updateFontPermission();this.sync();this.render(false);
+        this.status("Project opened"+(Object.keys(data.assets).length?" · reattach the named media":"")+(this.pendingProjectFont?" · load saved typeface if wanted":"")+".");
+      }catch(err){this.status("Could not open project: "+(err.message||"Invalid JSON"));}
     }
     syncPanelTools(){
       const free=this.free.active;
@@ -588,7 +642,7 @@
       this.env.requestAnimationFrame(t=>this.tick(t));
     }
     lockExport(value){
-      for(const el of this.all("[data-key], [data-upload], [data-scrub], [data-text-route]"))el.disabled=value;
+      for(const el of this.all("[data-key], [data-upload], [data-scrub], [data-text-route], [data-project-file]"))el.disabled=value;
       this.q("[data-export-progress]").hidden=!value;this.q('[data-action="cancel-export"]').hidden=!value;this.sync();
     }
     download(blob,ext){
@@ -598,51 +652,102 @@
     async export(type){
       if(this.exporting)return;
       if(this.fontBusy){this.status("Wait for the selected font to finish loading.");return;}
-      const state=clone(this.state),plan=gifPlan(state);
-      if(type==="gif"&&!plan.allowed){this.status("GIF is limited to 25 million frame pixels. Reduce the resolution, duration or frame rate, or use WebM.");return;}
+      const state=clone(this.state),plan=gifPlan(state),still=STILL_TYPES.includes(type),quality=state.output.quality/100;
+      if(!still&&type!=="webm"&&!plan.allowed){this.status("Offline loops are limited to 25 million frame pixels. Reduce resolution, duration or frame rate, or use WebM.");return;}
       if(type==="webm"&&!this.webmMime){this.status("WebM is unavailable in this browser.");return;}
-      if(type==="png"&&this.dirty)this.render(false);
+      if(still&&this.dirty)this.render(false);
       const token={cancelled:false};this.exporting=token;this.lockExport(true);this.q("[data-export-progress]").value=0;
       const progress=(n,total)=>{this.q("[data-export-progress]").value=n/total;this.status("Rendering "+type.toUpperCase()+" · "+n+" / "+total+" frames");};
       try{
         let blob;
-        if(type==="png"){blob=await new Promise((resolve,reject)=>this.canvas.toBlob(b=>b?resolve(b):reject(Error("PNG creation failed")),"image/png"));}
-        else{
+        if(still){
+          let canvas=this.canvas;
+          if(type==="jpeg"&&state.output.background==="transparent"){
+            canvas=this.doc.createElement("canvas");canvas.width=this.canvas.width;canvas.height=this.canvas.height;
+            const ctx=canvas.getContext("2d");ctx.fillStyle="#000000";ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(this.canvas,0,0);
+          }
+          blob=await canvasBlob(canvas,"image/"+type,quality);
+          if(type==="webp"&&state.output.background==="transparent"&&containsAlpha(canvas.getContext("2d").getImageData(0,0,canvas.width,canvas.height).data)&&
+              !X.webpParts(new Uint8Array(await blob.arrayBuffer()),canvas.width,canvas.height).alpha)throw Error("Browser WebP encoder discarded transparency");
+        }else{
+          let webmMime=this.webmMime;
+          if(type==="webm"&&state.output.background==="transparent"){
+            this.status("Checking browser WebM alpha support…");
+            if(this.alphaWebmMime===undefined){
+              this.alphaWebmMime=null;
+              for(const candidate of this.webmCandidates()){
+                if(token.cancelled){delete this.alphaWebmMime;break;}
+                if(await this.probeWebmAlpha(candidate)){this.alphaWebmMime=candidate;break;}
+              }
+            }
+            webmMime=this.alphaWebmMime;
+            if(!webmMime&&!token.cancelled)throw Error("This browser could not verify WebM transparency. Use APNG, animated WebP or a PNG sequence, or choose a solid output background.");
+          }
           const canvas=this.doc.createElement("canvas"),renderer=new E.Renderer(canvas,()=>this.doc.createElement("canvas"));
           renderer.uploads={...this.uploads};renderer.resize(plan.w,plan.h);
-          // Prime the temporal buffer from the preceding cycle so the
-          // first exported frame has access to earlier loop frames.
           const warmup=temporalWarmupCount(state);
           for(let i=warmup;i>0&&!token.cancelled;i--){
             this.status("Preparing time displacement · "+(warmup-i+1)+" / "+warmup);
             renderer.render(state,E.mod(-i/plan.count));await delay(this.env);
           }
-          if(!token.cancelled&&type==="gif"){
-            const writer=new E.GifWriter(plan.w,plan.h,100/state.fps);
+          if(!token.cancelled&&type==="webm")blob=await this.recordWebm(renderer,state,plan,token,progress,webmMime);
+          else if(!token.cancelled){
+            const writer=type==="gif"?new E.GifWriter(plan.w,plan.h,100/state.fps,state.output.background==="transparent",state.output.gifThreshold):
+              type==="apng"?new X.ApngWriter(plan.w,plan.h,plan.count,state.fps):
+              type==="animated-webp"?new X.AnimatedWebpWriter(plan.w,plan.h):new X.ZipWriter();
             for(let i=0;i<plan.count;i++){
               if(token.cancelled)break;
               const frame=renderer.render(state,i/plan.count);
-              writer.add(frame.data,Math.round((i+1)*100/state.fps)-Math.round(i*100/state.fps));
+              if(type==="gif")writer.add(frame.data,Math.round((i+1)*100/state.fps)-Math.round(i*100/state.fps));
+              else if(type==="apng")await writer.add(frame.data);
+              else if(type==="animated-webp"){
+                const encoded=await canvasBlob(canvas,"image/webp",quality);
+                writer.add(new Uint8Array(await encoded.arrayBuffer()),Math.round((i+1)*1000/state.fps)-Math.round(i*1000/state.fps),state.output.background==="transparent"&&containsAlpha(frame.data));
+              }else writer.add("frame-"+String(i+1).padStart(5,"0")+".png",await X.pngFrame(frame.data,plan.w,plan.h));
               progress(i+1,plan.count);await delay(this.env);
             }
             if(!token.cancelled)blob=writer.finish();
-          }else if(!token.cancelled)blob=await this.recordWebm(renderer,state,plan,token,progress);
+          }
         }
         if(token.cancelled)this.status("Export cancelled.");
-        else if(blob){this.download(blob,type);this.status(type.toUpperCase()+" export ready · "+(blob.size/1024/1024).toFixed(2)+" MB"+(type!=="png"&&state.effects.feedback.enabled?" · feedback may have a visible loop seam.":"."));}
+        else if(blob){this.download(blob,EXTENSIONS[type]);this.status(type.toUpperCase()+" export ready · "+(blob.size/1024/1024).toFixed(2)+" MB"+(!still&&state.effects.feedback.enabled?" · feedback may have a visible loop seam.":"."));}
         else throw Error("No export was produced");
-      }catch(err){this.status("Export failed: "+(err.message||"Try a smaller output."));}
+      }catch(err){this.status(token.cancelled?"Export cancelled.":"Export failed: "+(err.message||"Try a smaller output."));}
       finally{this.exporting=null;this.lockExport(false);this.last=this.env.performance.now();this.mark();}
     }
-    async recordWebm(renderer,state,plan,token,progress){
+    async probeWebmAlpha(mime){
+      // Only offer transparent video after a real local encode/decode check.
+      const canvas=this.doc.createElement("canvas");canvas.width=canvas.height=16;
+      const ctx=canvas.getContext("2d");ctx.clearRect(0,0,16,16);ctx.fillStyle="#f00";ctx.fillRect(8,0,8,16);
+      let stream,recorder,video,url;
+      const timeout=ms=>delay(this.env,ms).then(()=>{throw Error("WebM alpha check timed out");});
+      try{
+        stream=canvas.captureStream(10);recorder=new this.env.MediaRecorder(stream,{mimeType:mime});
+        const chunks=[],finished=new Promise((resolve,reject)=>{recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};recorder.onstop=()=>resolve(new Blob(chunks,{type:mime}));recorder.onerror=()=>reject(Error("WebM alpha check failed"));});
+        finished.catch(()=>{});recorder.start();await delay(this.env,120);
+        ctx.fillRect(8,0,8,16);stream.getVideoTracks()[0]?.requestFrame?.();await delay(this.env,150);recorder.stop();
+        const blob=await Promise.race([finished,timeout(4000)]);
+        video=this.doc.createElement("video");video.muted=true;video.playsInline=true;video.preload="auto";
+        const decoded=new Promise((resolve,reject)=>{video.onloadeddata=resolve;video.onerror=()=>reject(Error("Could not decode WebM probe"));});
+        url=this.env.URL.createObjectURL(blob);video.src=url;video.load();await Promise.race([decoded,timeout(4000)]);
+        ctx.clearRect(0,0,16,16);ctx.drawImage(video,0,0);
+        const clear=ctx.getImageData(4,8,1,1).data,red=ctx.getImageData(12,8,1,1).data;
+        return clear[3]<20&&red[3]>235&&red[0]>120;
+      }catch{return false;}
+      finally{
+        if(recorder&&recorder.state!=="inactive")recorder.stop();for(const track of stream?.getTracks()||[])track.stop();
+        if(video){video.removeAttribute("src");video.load();}if(url)this.env.URL.revokeObjectURL(url);
+      }
+    }
+    async recordWebm(renderer,state,plan,token,progress,mime=this.webmMime){
       renderer.render(state,0);
       const stream=renderer.canvas.captureStream(state.fps),chunks=[];
       let recorder;
       try{
-        recorder=new this.env.MediaRecorder(stream,{mimeType:this.webmMime,videoBitsPerSecond:4_000_000});
+        recorder=new this.env.MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:4_000_000});
         const finished=new Promise((resolve,reject)=>{
           recorder.ondataavailable=e=>{if(e.data?.size)chunks.push(e.data);};
-          recorder.onstop=()=>resolve(new Blob(chunks,{type:recorder.mimeType||this.webmMime}));
+          recorder.onstop=()=>resolve(new Blob(chunks,{type:recorder.mimeType||mime}));
           recorder.onerror=e=>reject(e.error||Error("WebM recorder error"));
         });
         // Attach a rejection handler immediately, even while the loop is scheduling.

@@ -525,6 +525,58 @@ test('GIF encoder writes valid repeating frames and preserves 3:3:2 palette indi
   const s=E.defaults();assert.equal(UI.gifPlan(s).allowed,true);s.resolution='640x480';s.duration=8;s.fps=30;assert.equal(UI.gifPlan(s).allowed,false);
 });
 
+test('transparent GIF reserves the transparent palette index, preserves black and white, and resets each frame',async()=>{
+  const writer=new E.GifWriter(3,1,4,true,50);
+  const frame=Uint8ClampedArray.of(255,0,0,100,0,0,0,255,255,255,255,255);
+  writer.add(frame);writer.add(Uint8ClampedArray.of(0,0,0,255,255,0,0,0,255,255,255,130));
+  const bytes=new Uint8Array(await writer.finish().arrayBuffer()),frames=decodedGif(bytes);
+  assert.deepEqual(frames,[[0,1,252],[1,0,252]]);
+  const gce=Array.from(bytes).findIndex((v,i)=>v===0x21&&bytes[i+1]===0xf9);
+  assert.equal(bytes[gce+3],9);assert.equal(bytes[gce+6],0);
+  assert.deepEqual(Array.from(bytes.slice(13+3,13+6)),[0,0,0]);
+  assert.deepEqual(Array.from(bytes.slice(13+252*3,13+253*3)),[255,255,255]);
+});
+
+test('transparent output retains partial alpha; black and custom backgrounds deliberately flatten it',()=>{
+  const s=E.defaults(),r=new E.Renderer(fakeCanvas(2,1),fakeCanvas);r.resize(2,1);
+  s.layerOrder=['a'];Object.assign(s.a,{source:'solid',visible:true,opacity:50,high:'#FF0000',blendMode:'normal'});
+  s.output.background='transparent';assert.deepEqual(Array.from(r.render(s,0).data.slice(0,4)),[255,0,0,128]);
+  s.output.background='black';assert.deepEqual(Array.from(r.render(s,0).data.slice(0,4)),[128,0,0,255]);
+  s.output.background='colour';s.output.colour='#0000FF';assert.deepEqual(Array.from(r.render(s,0).data.slice(0,4)),[128,0,127,255]);
+});
+
+test('transparent effects cannot create opaque pixels from an empty source, and RGB fringes carry sampled alpha',()=>{
+  const w=8,h=4,src=pixels(w,h),out=pixels(w,h),s=E.defaults();
+  for(const name of s.order){
+    const cfg=s.effects[name];E.effect(name,src,out,w,h,cfg,.1,src,{},new E.TimeHistory(),true);
+    assert.ok(out.every((v,i)=>i%4!==3||v===0),name);
+  }
+  const j=(1*w+3)*4;src.set([255,255,255,255],j);
+  const rgb={amount:100,mix:100,param:0,sampling:'pixel',edge:'clamp',feather:0};
+  E.effect('rgb',src,out,w,h,rgb,0,null,{},null,true);
+  assert.ok(out[(1*w+2)*4+3]>0);assert.ok(out[(1*w+4)*4+3]>0);assert.equal(out[3],0);
+  rgb.mix=0;E.effect('rgb',src,out,w,h,rgb,0,null,{},null,true);assert.deepEqual(out,src);
+});
+
+test('new text modes use the original glyphs or clips, repeat at the loop boundary and have a zero-amount bypass',()=>{
+  const s=E.defaults().text;s.word='ABCD';s.scope='character';s.offset=21;
+  const modes=['stretch','shear','flip','bend','pendulum','slice','dissolve','scan','outline','glyphshuffle','radial','spiral','tunnel'];
+  const html=fs.readFileSync(require.resolve('../image-toys/index.html'),'utf8');
+  function paint(mode,phase,amount){
+    const c=fakeCanvas(180,100),calls=[];
+    for(const name of ['save','restore','setTransform','clearRect','fillRect','translate','rotate','scale','transform','beginPath','rect','clip','fillText','strokeText'])
+      c.ctx[name]=(...args)=>calls.push([name,...args]);
+    E.paintText(c.ctx,180,100,{...s,mode,amount},phase,true);return calls;
+  }
+  const base=paint('wave',.125,0);
+  for(const mode of modes){
+    assert.match(html,new RegExp('value="'+mode+'"'));
+    assert.deepEqual(paint(mode,.125,55),paint(mode,1.125,55),mode+' periodic');
+    assert.deepEqual(paint(mode,.125,0),base,mode+' dry');
+    assert.notDeepEqual(paint(mode,.125,80),base,mode+' changes glyph rendering');
+  }
+});
+
 test('rack and window ordering moves exactly one item and keeps boundary moves stable',()=>{
   assert.deepEqual(UI.moveItem(['a','b','c'],'b',-1),['b','a','c']);
   assert.deepEqual(UI.moveItem(['a','b','c'],'a',-1),['a','b','c']);
