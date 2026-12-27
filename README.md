@@ -526,3 +526,20 @@ retain the exact RGBA samples and use nearest-neighbour display scaling.
 This is display-only, does not trigger re-encoding or change exported
 media, stays available in split/difference modes, and is hidden for audio.
 The visibility and zoom settings are retained in Compression recipes.
+
+
+### Synaesthetic bitcrusher and arrangement grids
+
+The Sound Generator includes the Acoustic Cabinet's AudioWorklet bitcrusher:
+2–16 bit PCM quantisation, sample-rate reduction by 1–64, and an independent
+wet/dry mix. Enable it before or during playback. Worklet loading is lazy
+and fails open to dry audio; recordings and audio-driven image routes receive
+the post-crusher limited signal. The routing matrix exposes the three
+amounts when the effect is enabled. Project JSON remembers the effect and
+its settings without activating sound. The Image Generator also offers
+1–8 bit colour precision independently of its existing pixel-size effect;
+both may be modulated.
+
+In free-position arranging mode, the Acoustic, Optical, Synaesthetic and
+Compression Cabinets use matching 24-pixel workspace grids. The grid is a
+layout guide, not a snap constraint, and disappears when arranging is done.

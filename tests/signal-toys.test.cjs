@@ -187,7 +187,7 @@ test('generated pitch remains key-constrained and note scheduling uses the exist
 // Small deterministic DOM and audio harness for the page controller. Real
 // canvas/MediaRecorder encoding still requires a browser; the harness checks
 // the integration, event wiring and lifecycle without browser dependencies.
-function harness(values=new Map()){
+function harness(values=new Map(),crusherOptions={}){
   const datasetKey=k=>k.slice(5).replace(/-([a-z])/g,(_,c)=>c.toUpperCase());
   class Node{
     constructor(tag){this.tag=tag;this.attrs={};this.children=[];this.dataset={};this.style={};this.events={};this.classList={toggle(){},add(){},remove(){}};this.value='';this.checked=false;this.width=320;this.height=240;this.hidden=false;this.disabled=false;this.files=[];}
@@ -223,8 +223,16 @@ function harness(values=new Map()){
   const analyser={fftSize:32,frequencyBinCount:16,connect(){},getFloatTimeDomainData(a){a.fill(.02);},getByteFrequencyData(a){a.fill(12);}};
   class Audio{constructor(){created++;this.state='running';this.currentTime=0;this.sampleRate=48000;this.destination={};}async resume(){}async close(){this.state='closed';}addEventListener(){}}
   let audioGraph;
-  class Graph{constructor(c,mode){assert.equal(mode,'synth');this.context=c;this.analyser=analyser;this.destination={stream:{getAudioTracks:()=>[original]}};this.master={gain:{cancelScheduledValues(){},setValueAtTime(v){calls.push(['master',v]);}}};audioGraph=this;}
-    settings(s){calls.push(['settings',s.volume]);} stopArp(){} release(){} playArpNote(n,s,when,duration){calls.push(['note',n.midi,when,duration]);} press(){calls.push('press');} dispose(){calls.push('disposed');}
+  class Graph{constructor(c,mode){assert.equal(mode,'synth');this.context=c;this.analyser=analyser;this.destination={stream:{getAudioTracks:()=>[original]}};this.master={gain:{cancelScheduledValues(){},setValueAtTime(v){calls.push(['master',v]);}}};audioGraph=this;this.crusherNode=null;this.disposed=false;}
+    settings(s){calls.push(['settings',s.volume]);}
+    async prepareCrusher(env,url,onError){
+      calls.push(['prepare-crusher',url]);this.crusherError=onError;
+      if(crusherOptions.pending)await crusherOptions.pending;
+      if(crusherOptions.failure)throw Error(crusherOptions.failure);
+      if(this.disposed)return null;this.crusherNode={};return this.crusherNode;
+    }
+    setCrusher(enabled,params){calls.push(['crusher',!!enabled&&!!this.crusherNode,params.bits,params.reduction,params.mix]);}
+    stopArp(){} release(){} playArpNote(n,s,when,duration){calls.push(['note',n.midi,when,duration]);} press(){calls.push('press');} dispose(){this.disposed=true;calls.push('disposed');}
   }
   let freeLayout;
   class FreeLayout{
@@ -240,7 +248,7 @@ function harness(values=new Map()){
   const env={localStorage:storage,HeketroceraCookies:consent,SignalToysEngine:E,ImageToysEngine:I,AudioToysPad:{...P,PadGraph:Graph},ImageToysWorkspace:{...W,FreeLayout},AudioContext:Audio,MediaRecorder:Recorder,performance:{now:()=>now},setInterval(fn){interval=fn;return 1;},clearInterval(){interval=null;},requestAnimationFrame(fn){frame=fn;return 1;},cancelAnimationFrame(){frame=null;},setTimeout(){return 1;},clearTimeout(){},URL:{createObjectURL(blob){downloads.push(blob);return 'blob:test';},revokeObjectURL(){}},addEventListener(){}};
   vm.runInNewContext(fs.readFileSync(require.resolve('../assets/signal-toys.js'),'utf8'),{window:env,document:doc,Blob,MediaStream:Stream,MediaRecorder:Recorder,console});
   const advance=ms=>{now+=ms;if(audioGraph)audioGraph.context.currentTime+=ms/1000;interval?.();const f=frame;frame=null;f?.(now);};
-  return{q,action,advance,calls,downloads,consent,values,freeLayout,created:()=>created};
+  return{q,action,advance,calls,downloads,consent,values,freeLayout,created:()=>created,graph:()=>audioGraph};
 }
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
 test('Synaesthetic layout saves and restores only after separate consent and revoking keeps the live arrangement',()=>{
@@ -442,4 +450,55 @@ test('an opt-in in another tab does not overwrite its saved Synaesthetic layout 
   h.consent.refresh(true);
   assert.equal(h.action('remember-layout').getAttribute('aria-pressed'),'true');
   assert.equal(h.values.get(W.SIGNAL_STORAGE),saved);
+});
+
+test('bitcrusher settings are backwards compatible, bounded, independently routable and saved in recipes',()=>{
+  const s=E.defaults(),old=E.project(s);for(const key of ['crusherEnabled','crusherBits','crusherReduction','crusherMix','pixelBits'])delete old.values[key];
+  const restored=E.validate(old);assert.equal(restored.values.crusherEnabled,false);assert.equal(restored.values.pixelBits,8);
+  assert.deepEqual(E.crusherSettings(restored.values),{bits:8,reduction:4,mix:1});
+  const p=E.project(restored);Object.assign(p.values,{crusherEnabled:true,crusherBits:-7,crusherReduction:999,crusherMix:4,pixelBits:0});
+  const v=E.validate(p).values;assert.deepEqual(E.crusherSettings(v),{bits:2,reduction:64,mix:1});assert.equal(v.pixelBits,1);
+  const state=E.defaults();state.routes=[E.route('x','crusherBits'),E.route('y','crusherReduction'),E.route('lfo','crusherMix'),E.route('x','pixelBits')];
+  const input={x:.5,y:1,lfo:.25};
+  assert.ok(!E.activeTargets(state.values).has('crusherBits'));assert.equal(E.routed(state,input).crusherBits,8);assert.equal(E.routed(state,input).pixelBits,5);
+  state.values.crusherEnabled=true;
+  const effective=E.routed(state,input);assert.deepEqual(E.crusherSettings(effective),{bits:9,reduction:64,mix:.25});assert.ok(E.activeTargets(effective).has('crusherMix'));
+  assert.deepEqual(E.validate(E.project(state)),state);
+  const image=E.visualState({...state.values,pixelBits:3,pixel:1},false);assert.equal(image.effects.bitcrusher.enabled,true);assert.equal(image.effects.bitcrusher.bits,3);assert.equal(image.effects.bitcrusher.block,1);
+  assert.equal(E.visualState({...state.values,pixelBits:8,pixel:1},false).effects.bitcrusher.enabled,false);
+});
+test('audio crusher lazily loads on explicit sound enable, changes live, bypasses and is retained in JSON',async()=>{
+  const h=harness(),field=key=>h.q('[data-field="'+key+'"]').querySelector('input'),change=(key,value)=>{const e=field(key);if(key==='crusherEnabled')e.checked=value;else e.value=String(value);e.emit('input');};
+  const prepare=()=>h.calls.filter(c=>Array.isArray(c)&&c[0]==='prepare-crusher'),lastCrusher=()=>h.calls.filter(c=>Array.isArray(c)&&c[0]==='crusher').at(-1);
+  assert.match(h.q('[data-crusher-status]').textContent,/Bypassed/);
+  change('crusherEnabled',true);change('crusherBits',5);change('crusherReduction',12);change('crusherMix',.6);
+  assert.equal(h.created(),0);assert.equal(prepare().length,0);assert.match(h.q('[data-crusher-status]').textContent,/Queued/);
+  h.action('sound').click();await flush();assert.equal(prepare().length,1);assert.equal(prepare()[0][1],'../assets/bitcrusher-worklet.js');assert.deepEqual(lastCrusher(),['crusher',true,5,12,.6]);assert.match(h.q('[data-crusher-status]').textContent,/Active/);
+  h.action('play').click();h.advance(30);change('crusherBits',3);change('crusherMix',.3);assert.deepEqual(lastCrusher(),['crusher',true,3,12,.3]);
+  change('crusherEnabled',false);assert.equal(lastCrusher()[1],false);assert.match(h.q('[data-crusher-status]').textContent,/Bypassed/);
+  change('crusherEnabled',true);assert.equal(prepare().length,1);assert.equal(lastCrusher()[1],true);
+  h.action('save').click();const project=JSON.parse(await h.downloads.at(-1).text());assert.equal(project.values.crusherEnabled,true);assert.equal(project.values.crusherBits,3);
+  h.action('sound').click();await flush();assert.match(h.q('[data-crusher-status]').textContent,/Queued/);
+  h.action('sound').click();await flush();assert.equal(prepare().length,2);assert.equal(lastCrusher()[1],true);
+});
+test('bitcrusher load failure stays dry without repeated preparation and can retry',async()=>{
+  const options={failure:'Unsupported worklet'},h=harness(new Map(),options),enable=h.q('[data-field="crusherEnabled"]').querySelector('input');
+  enable.checked=true;enable.emit('input');h.action('sound').click();await flush();assert.match(h.q('[data-crusher-status]').textContent,/dry output retained/);assert.equal(h.action('sound').textContent,'Disable sound');
+  h.action('play').click();h.advance(100);const loadCalls=()=>h.calls.filter(c=>Array.isArray(c)&&c[0]==='prepare-crusher').length;
+  assert.equal(loadCalls(),1);assert.ok(h.calls.some(c=>Array.isArray(c)&&c[0]==='note'));
+  options.failure=null;enable.checked=false;enable.emit('input');enable.checked=true;enable.emit('input');await flush();
+  assert.equal(loadCalls(),2);assert.match(h.q('[data-crusher-status]').textContent,/Active/);
+  const g=h.graph();g.crusherNode=null;g.crusherError();assert.match(h.q('[data-crusher-status]').textContent,/dry output restored/);
+});
+test('turning off or disabling sound while a crusher loads never activates a stale graph',async()=>{
+  let resolve;const pending=new Promise(r=>resolve=r),h=harness(new Map(),{pending}),enable=h.q('[data-field="crusherEnabled"]').querySelector('input');
+  enable.checked=true;enable.emit('input');h.action('sound').click();await flush();assert.match(h.q('[data-crusher-status]').textContent,/Preparing/);
+  enable.checked=false;enable.emit('input');h.action('sound').click();await flush();resolve();await flush();
+  assert.match(h.q('[data-crusher-status]').textContent,/Bypassed/);assert.ok(!h.calls.some(c=>Array.isArray(c)&&c[0]==='crusher'&&c[1]===true));assert.ok(h.graph().disposed);
+});
+test('all visual cabinets share the same arranging-only free-position grid as Acoustic Cabinet',()=>{
+  const acoustic=fs.readFileSync(require.resolve('../assets/audio-toys.css'),'utf8'),visual=fs.readFileSync(require.resolve('../assets/image-toys.css'),'utf8');
+  const a=acoustic.match(/\.audio-dock-workspace\[data-arranging="true"\] \.audio-free-board\s*\{([^}]+)\}/)[1],b=visual.match(/\.it-grid\[data-layout-mode="free"\]\[data-arranging="true"\]\s*\{([^}]+)\}/)[1];
+  assert.equal(a.replace(/\s/g,''),b.replace(/\s/g,''));
+  for(const cabinet of ['optical','synaesthetic','compression'])assert.match(fs.readFileSync(require.resolve('../'+cabinet+'-cabinet/index.html'),'utf8'),/assets\/image-toys\.css/);
 });

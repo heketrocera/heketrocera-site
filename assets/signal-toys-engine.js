@@ -30,13 +30,13 @@
     shapeA:choices("sine",shapes),shapeB:choices("triangle",shapes),rateA:num(1,.125,4,.125),rateB:num(.5,.125,4,.125),blend:num(.35,0,1,.01),smooth:num(.72,0,.95,.01),
     wave:choices("fm",["sine","triangle","square","sawtooth","fm","noise","pink-noise"]),key:choices("0:minor",Array.from({length:12},(_,i)=>["major","minor"].map(m=>i+":"+m)).flat()),octave:num(3,2,5,1),pitch:num(.35,0,1,.01),volume:num(.22,0,.4,.01),filter:choices("lowpass",["lowpass","highpass"]),cutoff:num(.6,0,1,.01),resonance:num(.7,.1,9,.1),
     fmWave:choices("sine",["sine","triangle","square","sawtooth"]),fmRatio:num(2,.25,8,.05),fmIndex:num(2,0,8,.05),fmHigh:num(20,20,2000,10),fmLow:num(16000,100,18000,100),fmTrimDb:num(6,-12,12,1),
-    attack:num(.025,.005,1,.005),decay:num(.12,.005,1,.005),sustain:num(.7,0,1,.01),release:num(.15,.02,1,.01),pitchAmount:num(0,-24,24,1),pitchDecay:num(.15,.005,2,.005),effect:choices("none",["none","delay","chorus","flanger"]),wet:num(.25,0,.85,.01),feedback:num(.32,0,.65,.01),
-    sourceA:choices("julia",sources),sourceB:choices("radial",sources),layerB:bool(false),blendA:choices("normal",Image.BLEND_MODES.map(([key])=>key)),opacityA:num(.75,0,1,.01),blendB:choices("screen",Image.BLEND_MODES.map(([key])=>key)),opacity:num(.35,0,1,.01),frequency:num(5,1,24,.1),frequencyB:num(8,1,24,.1),angle:num(0,0,360,1),angleB:num(0,0,360,1),distortion:num(22,0,100,1),distortionB:num(12,0,100,1),...sourceFields,power:num(2,2,5,1),iterations:num(24,4,40,1),juliaReal:num(-.745,-1.5,1.5,.001),juliaImag:num(.14,-1.5,1.5,.001),mandelX:num(-.65,-2,1,.01),mandelY:num(0,-1.5,1,.01),depth:num(4,0,6,1),low:color("#100D14"),high:color("#F4D997"),lowB:color("#110E23"),highB:color("#83B2C5"),rgb:num(0,0,100,1),pixel:num(1,1,16,1),text:{initial:"Chrysalis",text:true},textAmount:num(45,0,100,1),textMode:choices("wave",["wave","rotate","scale","typewriter","scatter"]),resolution:choices("320x240",["320x240","480x270","480x480","640x360"])
+    attack:num(.025,.005,1,.005),decay:num(.12,.005,1,.005),sustain:num(.7,0,1,.01),release:num(.15,.02,1,.01),pitchAmount:num(0,-24,24,1),pitchDecay:num(.15,.005,2,.005),effect:choices("none",["none","delay","chorus","flanger"]),wet:num(.25,0,.85,.01),feedback:num(.32,0,.65,.01),crusherEnabled:bool(false),crusherBits:num(8,2,16,1),crusherReduction:num(4,1,64,1),crusherMix:num(1,0,1,.01),
+    sourceA:choices("julia",sources),sourceB:choices("radial",sources),layerB:bool(false),blendA:choices("normal",Image.BLEND_MODES.map(([key])=>key)),opacityA:num(.75,0,1,.01),blendB:choices("screen",Image.BLEND_MODES.map(([key])=>key)),opacity:num(.35,0,1,.01),frequency:num(5,1,24,.1),frequencyB:num(8,1,24,.1),angle:num(0,0,360,1),angleB:num(0,0,360,1),distortion:num(22,0,100,1),distortionB:num(12,0,100,1),...sourceFields,power:num(2,2,5,1),iterations:num(24,4,40,1),juliaReal:num(-.745,-1.5,1.5,.001),juliaImag:num(.14,-1.5,1.5,.001),mandelX:num(-.65,-2,1,.01),mandelY:num(0,-1.5,1,.01),depth:num(4,0,6,1),low:color("#100D14"),high:color("#F4D997"),lowB:color("#110E23"),highB:color("#83B2C5"),rgb:num(0,0,100,1),pixel:num(1,1,16,1),pixelBits:num(8,1,8,1),text:{initial:"Chrysalis",text:true},textAmount:num(45,0,100,1),textMode:choices("wave",["wave","rotate","scale","typewriter","scatter"]),resolution:choices("320x240",["320x240","480x270","480x480","640x360"])
   };
   const SOURCE_LABELS={x:"XY · X",y:"XY · Y",lfoA:"Envelope A",lfoB:"Envelope B",lfo:"Envelope blend",step:"Arpeggiator step",gate:"Arpeggiator gate",beat:"Beat phase",rms:"Audio · level",bass:"Audio · bass",mid:"Audio · midrange",treble:"Audio · treble",note:"Audio · generated pitch",brightness:"Image · brightness",hue:"Image · hue",contrast:"Image · contrast"};
   const parameterTargets=Object.fromEntries(parameterDefs.flatMap(([key,label])=>["A","B"].map(channel=>[parameterKey(channel,key),"Image · "+channel+" "+label.toLowerCase()])));
-  const soundTargets={pitch:"Sound · pitch",cutoff:"Sound · filter cutoff",volume:"Sound · volume",fmIndex:"Sound · FM index",fmRatio:"Sound · FM ratio",wet:"Sound · FX mix",resonance:"Sound · resonance"};
-  const TARGET_LABELS={...soundTargets,...parameterTargets,frequency:"Image · A spatial frequency / zoom",distortion:"Image · A distortion",angle:"Image · A rotation",frequencyB:"Image · B spatial frequency / zoom",angleB:"Image · B rotation",distortionB:"Image · B distortion",opacityA:"Image · A opacity",opacity:"Image · B opacity",hue:"Image · A highlight hue",rgb:"Image · RGB split",pixel:"Image · pixel size",textAmount:"Image · text motion"};
+  const soundTargets={pitch:"Sound · pitch",cutoff:"Sound · filter cutoff",volume:"Sound · volume",fmIndex:"Sound · FM index",fmRatio:"Sound · FM ratio",wet:"Sound · FX mix",resonance:"Sound · resonance"},crusherTargets={crusherBits:"Sound · crusher bit depth",crusherReduction:"Sound · crusher sample-rate divisor",crusherMix:"Sound · crusher wet mix"};
+  const TARGET_LABELS={...soundTargets,...crusherTargets,...parameterTargets,frequency:"Image · A spatial frequency / zoom",distortion:"Image · A distortion",angle:"Image · A rotation",frequencyB:"Image · B spatial frequency / zoom",angleB:"Image · B rotation",distortionB:"Image · B distortion",opacityA:"Image · A opacity",opacity:"Image · B opacity",hue:"Image · A highlight hue",rgb:"Image · RGB split",pixel:"Image · pixel size",pixelBits:"Image · bit depth",textAmount:"Image · text motion"};
   function targetGroups(v){
     const channel=(id,source)=>{
       const suffix=id==="A"?"":"B",keys=procedural(source)?["frequency","distortion","angle"].map(key=>key+suffix):[];
@@ -45,7 +45,7 @@
       if(id==="A"&&(procedural(source)||source==="solid"))keys.push("hue");
       return ["Channel "+id,keys];
     };
-    return [["Sound",Object.keys(soundTargets)],channel("A",v.sourceA),...(v.layerB?[channel("B",v.sourceB)]:[]),["Visual effects",["rgb","pixel"]],...(v.sourceA==="text"||(v.layerB&&v.sourceB==="text")?[["Typography",["textAmount"]]]:[])].filter(([,keys])=>keys.length);
+    return [["Sound",[...Object.keys(soundTargets),...(v.crusherEnabled?Object.keys(crusherTargets):[])]],channel("A",v.sourceA),...(v.layerB?[channel("B",v.sourceB)]:[]),["Visual effects",["rgb","pixel","pixelBits"]],...(v.sourceA==="text"||(v.layerB&&v.sourceB==="text")?[["Typography",["textAmount"]]]:[])].filter(([,keys])=>keys.length);
   }
   const activeTargets=v=>new Set(targetGroups(v).flatMap(([,keys])=>keys));
   const route=(source,target,lo=0,hi=1,depth=1)=>({source,target,lo,hi,depth,enabled:true});
@@ -137,9 +137,11 @@
     }
     Object.assign(s.text,{word:v.text,mode:v.textMode,amount:v.textAmount,noFill:true,font:"WF Schelter Antiqua"});
     Object.assign(s.effects.rgb,{enabled:v.rgb>0,amount:v.rgb,feather:2});
-    Object.assign(s.effects.bitcrusher,{enabled:v.pixel>1,bits:8,block:v.pixel});
+    const bits=field("pixelBits",v.pixelBits);
+    Object.assign(s.effects.bitcrusher,{enabled:v.pixel>1||bits<8,bits,block:v.pixel,mix:100});
     s.duration=v.bars*4*60/v.bpm;s.resolution=v.resolution;return s;
   }
+  function crusherSettings(v){return {bits:field("crusherBits",v.crusherBits),reduction:field("crusherReduction",v.crusherReduction),mix:field("crusherMix",v.crusherMix)};}
   function sampleImage(frame,phase){
     const {width:w,height:h,data}=frame;if(!w||!h||!data?.length)return {};
     const y=Math.min(h-1,Math.floor(mod(phase)*h)),count=Math.min(w,64);let sum=0,sq=0,r=0,g=0,b=0;
@@ -170,5 +172,5 @@
     }
     return result;
   }
-  return {schema,defaults,field,validate,project,SOURCE_LABELS,TARGET_LABELS,parameterDefs,MOTION_SOURCES,parameterKey,sourceParameterKeys,procedural,targetGroups,activeTargets,route,timing,recordPlan,recordPosition,recordNoteIndex,recordTiming,signals,routed,tunnelClock,advanceTunnelClock,visualState,sampleImage,audioFeatures,smoothFeatures,noteFor,arpDisplay,clamp};
+  return {schema,defaults,field,validate,project,SOURCE_LABELS,TARGET_LABELS,parameterDefs,MOTION_SOURCES,parameterKey,sourceParameterKeys,procedural,targetGroups,activeTargets,route,timing,recordPlan,recordPosition,recordNoteIndex,recordTiming,signals,routed,tunnelClock,advanceTunnelClock,visualState,crusherSettings,sampleImage,audioFeatures,smoothFeatures,noteFor,arpDisplay,clamp};
 });

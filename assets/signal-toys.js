@@ -7,19 +7,19 @@
   const q=s=>root.querySelector(s),qa=s=>Array.from(root.querySelectorAll(s)),doc=document,env=window;
   const action=name=>q('[data-action="'+name+'"]'),status=message=>q("[data-status]").textContent=message,projectStatus=message=>q("[data-project-status]").textContent=message;
   const parameterWords=Object.fromEntries(E.parameterDefs.flatMap(([key,label])=>["A","B"].map(id=>[E.parameterKey(id,key),key==="tunnelTravel"?label+" (− reverse)":["tileWidth","sourceMotion","tunnelRoundness"].includes(key)?label+" (%)":key==="tunnelSpeed"?label+" (×)":label])));
-  const words={...parameterWords,recordMode:"Recording mode",angleB:"Rotation (°)",distortionB:"Distortion (%)",bpm:"Tempo (BPM)",bars:"Graph loop (bars)",division:"Note division",arp:"Enable arpeggiator",steps:"Steps",octaves:"Octave range",direction:"Direction",pattern:"Pattern",gate:"Gate (%)",mode:"Control mode",motion:"Path motion",x:"X",y:"Y",shapeA:"Envelope A",shapeB:"Envelope B",rateA:"A · cycles / beat",rateB:"B · cycles / beat",blend:"Blend · A → B (%)",smooth:"Analysis smoothing (%)",wave:"Waveform",key:"Musical key",octave:"Base octave",pitch:"Base pitch (%)",volume:"Level (%)",filter:"Filter type",cutoff:"Cutoff (log scale)",resonance:"Resonance",fmWave:"Modulator waveform",fmRatio:"FM ratio",fmIndex:"FM index",fmTrimDb:"FM gain (dB)",fmHigh:"FM high-pass (Hz)",fmLow:"FM low-pass (Hz)",attack:"Attack (s)",decay:"Decay (s)",sustain:"Sustain (%)",release:"Release (s)",pitchAmount:"Pitch envelope (st)",pitchDecay:"Pitch decay (s)",effect:"Effect",wet:"Wet (%)",feedback:"Feedback (%)",sourceA:"Source A",sourceB:"Source B",layerB:"Enable channel B",blendA:"Blend mode",opacityA:"Opacity (%)",blendB:"Blend mode",opacity:"Opacity (%)",frequency:"Spatial frequency / zoom",frequencyB:"Spatial frequency",angle:"Rotation (°)",distortion:"Distortion (%)",power:"Fractal power",iterations:"Iterations",juliaReal:"Julia real (c)",juliaImag:"Julia imaginary (c)",mandelX:"Centre X",mandelY:"Centre Y",depth:"Recursion depth",low:"Shadow colour",high:"Highlight colour",lowB:"Shadow colour",highB:"Highlight colour",rgb:"RGB separation (%)",pixel:"Pixel size (px)",text:"Enter text",textAmount:"Motion amount (%)",textMode:"Text animation",resolution:"Resolution"};
+  const words={...parameterWords,recordMode:"Recording mode",angleB:"Rotation (°)",distortionB:"Distortion (%)",bpm:"Tempo (BPM)",bars:"Graph loop (bars)",division:"Note division",arp:"Enable arpeggiator",steps:"Steps",octaves:"Octave range",direction:"Direction",pattern:"Pattern",gate:"Gate (%)",mode:"Control mode",motion:"Path motion",x:"X",y:"Y",shapeA:"Envelope A",shapeB:"Envelope B",rateA:"A · cycles / beat",rateB:"B · cycles / beat",blend:"Blend · A → B (%)",smooth:"Analysis smoothing (%)",wave:"Waveform",key:"Musical key",octave:"Base octave",pitch:"Base pitch (%)",volume:"Level (%)",filter:"Filter type",cutoff:"Cutoff (log scale)",resonance:"Resonance",fmWave:"Modulator waveform",fmRatio:"FM ratio",fmIndex:"FM index",fmTrimDb:"FM gain (dB)",fmHigh:"FM high-pass (Hz)",fmLow:"FM low-pass (Hz)",attack:"Attack (s)",decay:"Decay (s)",sustain:"Sustain (%)",release:"Release (s)",pitchAmount:"Pitch envelope (st)",pitchDecay:"Pitch decay (s)",effect:"Effect",wet:"Wet (%)",feedback:"Feedback (%)",crusherEnabled:"Enable audio bitcrusher",crusherBits:"Bit depth",crusherReduction:"Sample rate divisor",crusherMix:"Wet mix (%)",sourceA:"Source A",sourceB:"Source B",layerB:"Enable channel B",blendA:"Blend mode",opacityA:"Opacity (%)",blendB:"Blend mode",opacity:"Opacity (%)",frequency:"Spatial frequency / zoom",frequencyB:"Spatial frequency",angle:"Rotation (°)",distortion:"Distortion (%)",power:"Fractal power",iterations:"Iterations",juliaReal:"Julia real (c)",juliaImag:"Julia imaginary (c)",mandelX:"Centre X",mandelY:"Centre Y",depth:"Recursion depth",low:"Shadow colour",high:"Highlight colour",lowB:"Shadow colour",highB:"Highlight colour",rgb:"RGB separation (%)",pixel:"Pixel size (px)",pixelBits:"Image bit depth (bits / channel)",text:"Enter text",textAmount:"Motion amount (%)",textMode:"Text animation",resolution:"Resolution"};
   const labels={fm:"Frequency modulation","pink-noise":"Pink noise",saw:"Sawtooth",sawtooth:"Sawtooth",flat:"Flat",updown:"Up / down",step:"Stepped",trace:"Continuous trace",lowpass:"Low-pass",highpass:"High-pass",julia:"Julia set",mandelbrot:"Mandelbrot",sierpinski:"Sierpiński triangle",carpet:"Sierpiński carpet",hexagonal:"Hexagonal lattice",truchet:"Truchet tiles",tunnel:"Circular tunnel","polygon-tunnel":"Polygonal tunnel","spiral-tunnel":"Spiral tunnel","checker-tunnel":"Checker tunnel",interference:"Wave interference",radial:"Radial waves",stripes:"Sine stripes",grid:"Geometric grid",checker:"Checkerboard",noise:"Noise",solid:"Solid colour",text:"Typography",image:"Imported image"};
-  const percentages=new Set(["blend","smooth","pitch","volume","sustain","wet","feedback","opacity","opacityA"]);
+  const percentages=new Set(["blend","smooth","pitch","volume","sustain","wet","feedback","opacity","opacityA","crusherMix"]);
   const create=(tag,attrs={},value)=>{const e=doc.createElement(tag);Object.entries(attrs).forEach(([k,v])=>e.setAttribute(k,v));if(value!==undefined)e.textContent=value;return e;};
   const title=value=>labels[value]||value.charAt(0).toUpperCase()+value.slice(1);
   function optionLabel(key,value){if(key==="recordMode")return {continuous:"Continuous · manual",linked:"Linked · one loop",pingpong:"Ping-pong · forward / reverse"}[value];if(key==="key")return P.manualKey(value).name;if(key==="resolution")return value.replace("x"," × ");if(key==="division")return "1 / "+value;if(key==="blendB")return I.BLEND_MODES.find(([k])=>k===value)?.[1]||value;if(key==="wave"&&value==="noise")return "White noise";return title(value);}
   let state=E.defaults(),selected=-1,gesture=null,playing=false,beats=0,anchor=0,anchorBeats=0,raf=0,lastFrame=-Infinity,graph=null,context=null,starting=false,generation=0,timer=null,lastScheduled=-1,lastArp=null,lastNote=null,features={},renderError=false,upload=null,uploadEpoch=0,projectEpoch=0,opening=false,recording=null,take=null,takeDuration=0,takeLimit=120000,arranging=false;
   const canvas=q("[data-preview]"),renderer=new I.Renderer(canvas,()=>doc.createElement("canvas")),pad=q("[data-pad]"),scope=q("[data-scope]"),scopeCtx=scope.getContext("2d");
-  let waveSamples=null,bins=null,tunnelTransport=E.tunnelClock();
+  let waveSamples=null,bins=null,tunnelTransport=E.tunnelClock(),crusherLoading=null,crusherError="";
   const scheduledSteps=new Map();
   const controlMap=new Map();
   let routingSignature="";
-  function format(key,v){if(percentages.has(key))return Math.round(v*100)+"%";if(key==="cutoff")return Math.round(P.cutoff(v))+" Hz";return Number(v.toFixed(3)).toString();}
+  function format(key,v){if(percentages.has(key))return Math.round(v*100)+"%";if(key==="cutoff")return Math.round(P.cutoff(v))+" Hz";if(key==="crusherBits")return v+" bit";if(key==="crusherReduction")return "÷"+v+(context?.sampleRate?" · "+(context.sampleRate/v/1000).toFixed(2)+" kHz":"");return Number(v.toFixed(3)).toString();}
   function makeControls(){
     for(const row of qa("[data-controls]"))for(const key of row.dataset.controls.split(" ")){
       const d=E.schema[key],label=create("label",{"data-field":key}),name=create("span",{},words[key]),id="st-field-"+key;let input,output;
@@ -35,6 +35,7 @@
         if(key==="bpm")reanchor();
         const next=d.boolean?input.checked:d.options||d.text||d.color?input.value:Number(input.value);
         state.values[key]=E.field(key,next);
+        if(key==="crusherEnabled"&&!state.values.crusherEnabled)crusherError="";
         if(key==="bpm")reanchor(beats);
         if(key==="mode"){selected=-1;drawPath();}
         if(["arp","steps","division","direction","pattern","octaves","bpm"].includes(key))resetScheduling();
@@ -51,6 +52,7 @@
     }
     const show=(key,yes)=>controlMap.get(key).label.hidden=!yes;
     q("[data-fm]").hidden=v.wave!=="fm";
+    refreshCrusher();
     for(const id of ["A","B"]){
       const enabled=id==="A"||v.layerB,source=v["source"+id],suffix=id==="A"?"":"B",procedural=E.procedural(source),specific=new Set(E.sourceParameterKeys(id,source));
       for(const key of ["frequency","angle","distortion"])show(key+suffix,enabled&&procedural);
@@ -74,7 +76,7 @@
     for(const [group,keys] of groups){const g=create("optgroup",{label:group});for(const key of keys)g.append(create("option",{value:key},options[key]));s.append(g);}
     s.value=value;return s;
   }
-  const sourceSignature=()=>JSON.stringify([state.values.sourceA,state.values.sourceB,state.values.layerB]);
+  const sourceSignature=()=>JSON.stringify([state.values.sourceA,state.values.sourceB,state.values.layerB,state.values.crusherEnabled]);
   function drawRoutes(){
     routingSignature=sourceSignature();
     const container=q("[data-routes]");container.replaceChildren();
@@ -153,12 +155,41 @@
   function resetScheduling(){scheduledSteps.clear();lastScheduled=-1;if(graph){graph.stopArp();graph.release({...state.values,release:.025},true);}lastArp=null;lastNote=null;}
   function settings(v){return {...v,envAShape:"flat",envBShape:"flat",envMix:0,envARate:1,envBRate:1,volume:E.clamp(v.volume,0,.4),fmHigh:Math.min(v.fmHigh,v.fmLow)};}
   function routedAt(b){return E.routed(state,E.signals(state,b,features,recording?.plan));}
+  // Use the same fail-open AudioWorklet and limiter as the Acoustic
+  // Cabinet. Loading is lazy, and a stale request cannot touch a new graph.
+  function applyCrusher(v){if(graph)graph.setCrusher(v.crusherEnabled,E.crusherSettings(v));}
+  function updateCrusherStatus(){
+    const v=state.values,notice=q("[data-crusher-status]");
+    controlMap.get("crusherReduction").output.textContent=format("crusherReduction",v.crusherReduction);
+    const message=!v.crusherEnabled?"Bypassed":!graph?"Queued · enable sound to apply":crusherLoading?"Preparing processor…":crusherError||"Active · affects playback, audio analysis and recording";
+    if(notice.textContent!==message)notice.textContent=message;
+  }
+  function refreshCrusher(){
+    const g=graph,v=playing&&g?routedAt(currentBeats()):state.values;
+    applyCrusher(v);
+    if(g&&v.crusherEnabled&&!g.crusherNode&&!crusherLoading&&!crusherError){
+      const request={graph:g};crusherLoading=request;
+      (async()=>{
+        try{
+          await g.prepareCrusher(env,"../assets/bitcrusher-worklet.js",()=>{
+            if(graph!==g)return;crusherError="Processor error · dry output restored. Toggle the crusher to retry.";updateCrusherStatus();
+          });
+          if(graph===g&&crusherLoading===request)applyCrusher(playing?routedAt(currentBeats()):state.values);
+        }catch(error){
+          if(graph===g&&crusherLoading===request)crusherError=(error.message||"Bitcrusher unavailable")+" · dry output retained. Toggle the crusher to retry.";
+        }finally{
+          if(graph===g&&crusherLoading===request){crusherLoading=null;updateCrusherStatus();}
+        }
+      })();
+    }
+    updateCrusherStatus();
+  }
   function tick(){
     if(!playing||!graph||context?.state!=="running")return;
     const b=currentBeats(),plan=recording?.plan;if(plan?.totalBeats!=null&&b>=plan.totalBeats){finishTimedRecording();return;}
     const v=routedAt(b),s=settings(v),now=context.currentTime;
     try{
-      graph.settings(s,v.pitch,v.cutoff);
+      graph.settings(s,v.pitch,v.cutoff);applyCrusher(v);
       if(lastArp!==v.arp){graph.stopArp();graph.release({...s,release:.025},true);lastScheduled=-1;lastArp=v.arp;}
       if(v.arp){
         // Schedule upcoming steps, with bounded lookahead. If a tab stalls,
@@ -191,7 +222,7 @@
       if(token!==generation){await c.close().catch(()=>{});return;}if(c.state!=="running")throw Error("Audio could not start.");
       const position=currentBeats();g=new P.PadGraph(c,"synth");g.analyser.connect(c.destination);
       context=c;graph=g;waveSamples=new Float32Array(g.analyser.fftSize);bins=new Uint8Array(g.analyser.frequencyBinCount);
-      reanchor(position);resetScheduling();timer=env.setInterval(tick,20);if(playing)tick();
+      reanchor(position);resetScheduling();refreshCrusher();timer=env.setInterval(tick,20);if(playing)tick();
       c.addEventListener("statechange",()=>{if(context===c&&c.state!=="running"){pause("Audio interrupted. Enable sound to resume.");disableSound();}});
       status(playing?"Playing · sound enabled":"Paused · sound enabled");
     }catch(error){try{g?.dispose();}catch{}if(c&&c.state!=="closed")await c.close().catch(()=>{});if(token===generation)status("Sound unavailable: "+error.message);}
@@ -200,7 +231,7 @@
   async function disableSound(){
     ++generation;starting=false;if(recording?.plan.totalBeats!=null)pause("Sound disabled.");const position=currentBeats();stopRecording("Sound disabled.");
     if(timer!==null){env.clearInterval(timer);timer=null;}
-    const c=context,g=graph;context=null;graph=null;scheduledSteps.clear();reanchor(position);lastNote=null;lastArp=null;lastScheduled=-1;
+    const c=context,g=graph;context=null;graph=null;crusherLoading=null;crusherError="";updateCrusherStatus();scheduledSteps.clear();reanchor(position);lastNote=null;lastArp=null;lastScheduled=-1;
     try{g?.dispose();}catch{}clearAudioFeatures();updateTransport();invalidate();status(playing?"Playing · sound off":"Paused · sound off");
     if(c&&c.state!=="closed")await c.close().catch(()=>{});
   }

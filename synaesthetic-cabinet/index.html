@@ -175,6 +175,11 @@
             <div class="it-pair" data-controls="fmWave fmRatio fmIndex fmTrimDb fmHigh fmLow"></div>
           </fieldset>
           <fieldset><legend>Filter and effects</legend><div class="it-pair" data-controls="filter cutoff resonance effect wet feedback"></div></fieldset>
+          <fieldset><legend>Audio bitcrusher</legend>
+            <div data-controls="crusherEnabled"></div>
+            <div class="it-pair" data-controls="crusherBits crusherReduction crusherMix"></div>
+            <p class="it-note" data-crusher-status role="status">Bypassed</p>
+          </fieldset>
           <fieldset><legend>Note envelope</legend>
             <svg class="st-adsr" viewBox="0 0 240 64" aria-hidden="true"><path d="M4 58H236" stroke="#655033" fill="none"/><path data-adsr stroke="#ffd563" stroke-width="1.5" fill="none"/></svg>
             <div class="it-pair" data-controls="attack decay sustain release pitchAmount pitchDecay"></div>
@@ -205,7 +210,7 @@
             <div class="it-pair" data-controls="tunnelDepthB tunnelApertureB tunnelTravelB tunnelSpeedB tunnelTwistB tunnelRibsB tunnelSidesB tunnelRoundnessB tunnelXB tunnelYB"></div>
           </fieldset>
           <fieldset><legend>Typography</legend><div data-controls="text"></div><div class="it-pair" data-controls="textMode textAmount"></div></fieldset>
-          <fieldset><legend>Visual effects</legend><div class="it-pair" data-controls="rgb pixel"></div></fieldset>
+          <fieldset><legend>Visual effects</legend><div class="it-pair" data-controls="rgb pixel pixelBits"></div></fieldset>
           <label class="it-upload">Local still image (choose Imported image in A or B)<input type="file" data-upload accept="image/png,image/jpeg,image/webp,image/gif,image/bmp,image/avif"></label>
           <p class="it-note" data-upload-note>Optional. Uploads are not embedded in JSON projects.</p>
         </div>
