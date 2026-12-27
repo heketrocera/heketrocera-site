@@ -184,11 +184,14 @@
         <div class="it-panel-body">
           <fieldset><legend>Channel A</legend>
             <div class="it-pair" data-controls="sourceA frequency low high angle distortion blendA opacityA"></div>
-            <div class="it-pair" data-controls="power iterations juliaReal juliaImag mandelX mandelY depth"></div>
+            <div class="it-pair" data-controls="power iterations juliaReal juliaImag juliaOrbit juliaCycles mandelX mandelY depth noiseOctaves hexRings tileWidth tileSeed"></div>
+            <div class="it-pair" data-controls="tunnelDepth tunnelAperture tunnelTravel tunnelTwist tunnelRibs tunnelSides tunnelX tunnelY"></div>
           </fieldset>
           <fieldset><legend>Channel B · below A</legend>
             <div data-controls="layerB"></div>
-            <div class="it-pair" data-controls="sourceB frequencyB blendB opacity lowB highB"></div>
+            <div class="it-pair" data-controls="sourceB frequencyB blendB opacity lowB highB angleB distortionB"></div>
+            <div class="it-pair" data-controls="powerB iterationsB juliaRealB juliaImagB juliaOrbitB juliaCyclesB mandelXB mandelYB triangleDepthB carpetDepthB noiseOctavesB hexRingsB tileWidthB tileSeedB"></div>
+            <div class="it-pair" data-controls="tunnelDepthB tunnelApertureB tunnelTravelB tunnelTwistB tunnelRibsB tunnelSidesB tunnelXB tunnelYB"></div>
           </fieldset>
           <fieldset><legend>Typography</legend><div data-controls="text"></div><div class="it-pair" data-controls="textMode textAmount"></div></fieldset>
           <fieldset><legend>Visual effects</legend><div class="it-pair" data-controls="rgb pixel"></div></fieldset>
@@ -231,7 +234,7 @@
           </div>
         </header>
         <div class="it-panel-body">
-          <p class="it-note">Route signals in either direction. From and To define the output range (0–100% of the target's range); swap them to invert. Depth blends the mapped value with the target's own setting. Routes are applied top to bottom.</p>
+          <p class="it-note">Route signals in either direction. From and To define the output range (0–100% of the target's range); swap them to invert. Depth blends the mapped value with the target's own setting. Routes are applied top to bottom. Image targets follow the selected sources; unavailable routes pause until their target returns.</p>
           <div class="st-routes" data-routes></div>
           <div class="it-transport"><button type="button" data-action="add-route">Add route</button><button type="button" data-action="reset-routes">Reset routes</button></div>
           <p class="it-note">Audio analysis uses the synth output only. Image brightness, hue and contrast sample the previous frame along the moving line. Smoothing and finite ranges keep feedback controlled.</p>

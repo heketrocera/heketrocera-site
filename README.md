@@ -79,6 +79,14 @@ starts paused; exported animations can also contain flashing imagery.
   ring count; and Truchet arc thickness and pattern seed. These parameters
   are modulation targets in both the dual waveform and XY modulators.
   Each channel retains its own values when switching source types.
+  The Perspective tunnels source group offers circular, polygonal, spiral
+  and checker tunnels. Controls set perspective depth, vanishing aperture
+  and X/Y position, twist, ribs/arms and (for a polygon) the number of sides.
+  Travel cycles are signed: positive and negative produce opposite motion,
+  and zero freezes travel. In Optical Cabinet the channel's Cycles per loop
+  multiplies that signed count. Motion wraps seamlessly for fixed settings.
+  All tunnel parameters can be routed independently through the waveform
+  and XY modulation target picker.
   Imported images and text
   can optionally have transparent backgrounds for compositing; the final
   output can be flattened onto black or a custom colour, or retain
@@ -271,14 +279,23 @@ are required.
   octave, ADSR/pitch envelope, filter, delay, chorus and flanger. The arp
   uses the common clock, with up to 16 steps and four octaves.
 - Image A is above optional B, with opacity and blend controls. The source
-  selection includes procedural waves, geometric fractals, typography and
-  a locally imported still. A has source-specific fractal controls. RGB
+  selection includes procedural waves, geometric fractals, perspective
+  tunnels, typography and a locally imported still. Both A and B have independent
+  source-specific fractal, geometric and tunnel parameters; travel
+  counts follow the shared bar loop, so they can be linked to audio analysis,
+  the XY graph or the dual envelopes. B also has independent angle,
+  distortion and spatial frequency. Julia sources independently orbit their
+  routed real/imaginary seed on the shared bar loop, with adjustable radius
+  (zero freezes the orbit) and orbits per loop. Default zoom and rotation
+  routes are off; enable them separately if wanted. RGB
   separation and pixelation reuse the Optical Cabinet effect engine.
 - The dual envelopes have beat-relative rates and an adjustable A/B blend.
   Route shared X/Y, envelopes, beat and arp signals, synth level/frequency
   bands/generated pitch, or sampled image brightness/hue/contrast to sound
   or image parameters. Each route has output range (reverse for inversion),
-  depth and an enable switch. Routes are processed top-to-bottom. Image
+  depth and an enable switch. Routes are processed top-to-bottom. The target
+  menu tracks the selected sources and enabled layers; incompatible routes
+  pause without losing their settings and resume when the target returns. Image
   analysis uses the previous completed frame and a moving scanline; the
   guide is outside the captured canvas. Measurements are smoothed and
   routed values are bounded; no pixel streams feed speakers directly.

@@ -213,6 +213,12 @@
                       <option value="hexagonal">Hexagonal lattice</option>
                       <option value="truchet">Truchet tiles</option>
                     </optgroup>
+                    <optgroup label="Perspective tunnels">
+                      <option value="tunnel">Circular tunnel</option>
+                      <option value="polygon-tunnel">Polygonal tunnel</option>
+                      <option value="spiral-tunnel">Spiral tunnel</option>
+                      <option value="checker-tunnel">Checker tunnel</option>
+                    </optgroup>
                     <option value="solid">Solid colour</option>
                     <option value="text">Typography</option>
                     <option value="image">Imported image</option>
@@ -315,6 +321,38 @@
                     <span>Pattern seed <output data-value="a.tileSeed">0</output></span>
                     <input type="range" data-key="a.tileSeed" min="0" max="99" step="1" value="0" data-unit="" disabled>
                   </label>
+                  <label class="it-slider" data-source-param="tunnelDepth" hidden>
+                    <span>Tunnel depth <output data-value="a.tunnelDepth">1.25</output></span>
+                    <input type="range" data-key="a.tunnelDepth" min="0.5" max="4" step="0.05" value="1.25" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="tunnelAperture" hidden>
+                    <span>Vanishing aperture <output data-value="a.tunnelAperture">0.08</output></span>
+                    <input type="range" data-key="a.tunnelAperture" min="0.03" max="0.35" step="0.01" value="0.08" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="tunnelTravel" hidden>
+                    <span>Travel cycles (− reverse) <output data-value="a.tunnelTravel">1</output></span>
+                    <input type="range" data-key="a.tunnelTravel" min="-4" max="4" step="1" value="1" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="tunnelTwist" hidden>
+                    <span>Tunnel twist <output data-value="a.tunnelTwist">0</output></span>
+                    <input type="range" data-key="a.tunnelTwist" min="-2" max="2" step="0.05" value="0" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="tunnelRibs" hidden>
+                    <span>Ribs / arms <output data-value="a.tunnelRibs">8</output></span>
+                    <input type="range" data-key="a.tunnelRibs" min="2" max="16" step="1" value="8" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="tunnelSides" hidden>
+                    <span>Polygon sides <output data-value="a.tunnelSides">6</output></span>
+                    <input type="range" data-key="a.tunnelSides" min="3" max="12" step="1" value="6" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="tunnelX" hidden>
+                    <span>Vanishing point X <output data-value="a.tunnelX">0</output></span>
+                    <input type="range" data-key="a.tunnelX" min="-0.4" max="0.4" step="0.01" value="0" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="tunnelY" hidden>
+                    <span>Vanishing point Y <output data-value="a.tunnelY">0</output></span>
+                    <input type="range" data-key="a.tunnelY" min="-0.4" max="0.4" step="0.01" value="0" data-unit="" disabled>
+                  </label>
                 </div>
               </details>
             </fieldset>
@@ -346,6 +384,12 @@
                       <option value="julia">Julia set</option>
                       <option value="hexagonal">Hexagonal lattice</option>
                       <option value="truchet">Truchet tiles</option>
+                    </optgroup>
+                    <optgroup label="Perspective tunnels">
+                      <option value="tunnel">Circular tunnel</option>
+                      <option value="polygon-tunnel">Polygonal tunnel</option>
+                      <option value="spiral-tunnel">Spiral tunnel</option>
+                      <option value="checker-tunnel">Checker tunnel</option>
                     </optgroup>
                     <option value="solid">Solid colour</option>
                     <option value="text">Typography</option>
@@ -449,6 +493,38 @@
                     <span>Pattern seed <output data-value="b.tileSeed">0</output></span>
                     <input type="range" data-key="b.tileSeed" min="0" max="99" step="1" value="0" data-unit="" disabled>
                   </label>
+                  <label class="it-slider" data-source-param="tunnelDepth" hidden>
+                    <span>Tunnel depth <output data-value="b.tunnelDepth">1.25</output></span>
+                    <input type="range" data-key="b.tunnelDepth" min="0.5" max="4" step="0.05" value="1.25" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="tunnelAperture" hidden>
+                    <span>Vanishing aperture <output data-value="b.tunnelAperture">0.08</output></span>
+                    <input type="range" data-key="b.tunnelAperture" min="0.03" max="0.35" step="0.01" value="0.08" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="tunnelTravel" hidden>
+                    <span>Travel cycles (− reverse) <output data-value="b.tunnelTravel">1</output></span>
+                    <input type="range" data-key="b.tunnelTravel" min="-4" max="4" step="1" value="1" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="tunnelTwist" hidden>
+                    <span>Tunnel twist <output data-value="b.tunnelTwist">0</output></span>
+                    <input type="range" data-key="b.tunnelTwist" min="-2" max="2" step="0.05" value="0" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="tunnelRibs" hidden>
+                    <span>Ribs / arms <output data-value="b.tunnelRibs">8</output></span>
+                    <input type="range" data-key="b.tunnelRibs" min="2" max="16" step="1" value="8" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="tunnelSides" hidden>
+                    <span>Polygon sides <output data-value="b.tunnelSides">6</output></span>
+                    <input type="range" data-key="b.tunnelSides" min="3" max="12" step="1" value="6" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="tunnelX" hidden>
+                    <span>Vanishing point X <output data-value="b.tunnelX">0</output></span>
+                    <input type="range" data-key="b.tunnelX" min="-0.4" max="0.4" step="0.01" value="0" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="tunnelY" hidden>
+                    <span>Vanishing point Y <output data-value="b.tunnelY">0</output></span>
+                    <input type="range" data-key="b.tunnelY" min="-0.4" max="0.4" step="0.01" value="0" data-unit="" disabled>
+                  </label>
                 </div>
               </details>
             </fieldset>
@@ -480,6 +556,12 @@
                       <option value="julia">Julia set</option>
                       <option value="hexagonal">Hexagonal lattice</option>
                       <option value="truchet">Truchet tiles</option>
+                    </optgroup>
+                    <optgroup label="Perspective tunnels">
+                      <option value="tunnel">Circular tunnel</option>
+                      <option value="polygon-tunnel">Polygonal tunnel</option>
+                      <option value="spiral-tunnel">Spiral tunnel</option>
+                      <option value="checker-tunnel">Checker tunnel</option>
                     </optgroup>
                     <option value="solid">Solid colour</option>
                     <option value="text">Typography</option>
@@ -583,6 +665,38 @@
                     <span>Pattern seed <output data-value="c.tileSeed">0</output></span>
                     <input type="range" data-key="c.tileSeed" min="0" max="99" step="1" value="0" data-unit="" disabled>
                   </label>
+                  <label class="it-slider" data-source-param="tunnelDepth" hidden>
+                    <span>Tunnel depth <output data-value="c.tunnelDepth">1.25</output></span>
+                    <input type="range" data-key="c.tunnelDepth" min="0.5" max="4" step="0.05" value="1.25" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="tunnelAperture" hidden>
+                    <span>Vanishing aperture <output data-value="c.tunnelAperture">0.08</output></span>
+                    <input type="range" data-key="c.tunnelAperture" min="0.03" max="0.35" step="0.01" value="0.08" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="tunnelTravel" hidden>
+                    <span>Travel cycles (− reverse) <output data-value="c.tunnelTravel">1</output></span>
+                    <input type="range" data-key="c.tunnelTravel" min="-4" max="4" step="1" value="1" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="tunnelTwist" hidden>
+                    <span>Tunnel twist <output data-value="c.tunnelTwist">0</output></span>
+                    <input type="range" data-key="c.tunnelTwist" min="-2" max="2" step="0.05" value="0" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="tunnelRibs" hidden>
+                    <span>Ribs / arms <output data-value="c.tunnelRibs">8</output></span>
+                    <input type="range" data-key="c.tunnelRibs" min="2" max="16" step="1" value="8" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="tunnelSides" hidden>
+                    <span>Polygon sides <output data-value="c.tunnelSides">6</output></span>
+                    <input type="range" data-key="c.tunnelSides" min="3" max="12" step="1" value="6" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="tunnelX" hidden>
+                    <span>Vanishing point X <output data-value="c.tunnelX">0</output></span>
+                    <input type="range" data-key="c.tunnelX" min="-0.4" max="0.4" step="0.01" value="0" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="tunnelY" hidden>
+                    <span>Vanishing point Y <output data-value="c.tunnelY">0</output></span>
+                    <input type="range" data-key="c.tunnelY" min="-0.4" max="0.4" step="0.01" value="0" data-unit="" disabled>
+                  </label>
                 </div>
               </details>
             </fieldset>
@@ -614,6 +728,12 @@
                       <option value="julia">Julia set</option>
                       <option value="hexagonal">Hexagonal lattice</option>
                       <option value="truchet">Truchet tiles</option>
+                    </optgroup>
+                    <optgroup label="Perspective tunnels">
+                      <option value="tunnel">Circular tunnel</option>
+                      <option value="polygon-tunnel">Polygonal tunnel</option>
+                      <option value="spiral-tunnel">Spiral tunnel</option>
+                      <option value="checker-tunnel">Checker tunnel</option>
                     </optgroup>
                     <option value="solid">Solid colour</option>
                     <option value="text">Typography</option>
@@ -716,6 +836,38 @@
                   <label class="it-slider" data-source-param="tileSeed" hidden>
                     <span>Pattern seed <output data-value="d.tileSeed">0</output></span>
                     <input type="range" data-key="d.tileSeed" min="0" max="99" step="1" value="0" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="tunnelDepth" hidden>
+                    <span>Tunnel depth <output data-value="d.tunnelDepth">1.25</output></span>
+                    <input type="range" data-key="d.tunnelDepth" min="0.5" max="4" step="0.05" value="1.25" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="tunnelAperture" hidden>
+                    <span>Vanishing aperture <output data-value="d.tunnelAperture">0.08</output></span>
+                    <input type="range" data-key="d.tunnelAperture" min="0.03" max="0.35" step="0.01" value="0.08" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="tunnelTravel" hidden>
+                    <span>Travel cycles (− reverse) <output data-value="d.tunnelTravel">1</output></span>
+                    <input type="range" data-key="d.tunnelTravel" min="-4" max="4" step="1" value="1" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="tunnelTwist" hidden>
+                    <span>Tunnel twist <output data-value="d.tunnelTwist">0</output></span>
+                    <input type="range" data-key="d.tunnelTwist" min="-2" max="2" step="0.05" value="0" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="tunnelRibs" hidden>
+                    <span>Ribs / arms <output data-value="d.tunnelRibs">8</output></span>
+                    <input type="range" data-key="d.tunnelRibs" min="2" max="16" step="1" value="8" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="tunnelSides" hidden>
+                    <span>Polygon sides <output data-value="d.tunnelSides">6</output></span>
+                    <input type="range" data-key="d.tunnelSides" min="3" max="12" step="1" value="6" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="tunnelX" hidden>
+                    <span>Vanishing point X <output data-value="d.tunnelX">0</output></span>
+                    <input type="range" data-key="d.tunnelX" min="-0.4" max="0.4" step="0.01" value="0" data-unit="" disabled>
+                  </label>
+                  <label class="it-slider" data-source-param="tunnelY" hidden>
+                    <span>Vanishing point Y <output data-value="d.tunnelY">0</output></span>
+                    <input type="range" data-key="d.tunnelY" min="-0.4" max="0.4" step="0.01" value="0" data-unit="" disabled>
                   </label>
                 </div>
               </details>

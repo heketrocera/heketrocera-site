@@ -24,6 +24,7 @@
 .st-routes { display:grid; gap:.5rem; }
 .st-route { display:grid; grid-template-columns:minmax(7rem,1fr) minmax(9rem,1.35fr) repeat(3,minmax(3rem,.42fr)) auto auto; gap:.55rem; align-items:end; padding:.7rem; border:1px solid #655033; border-radius:.3rem; background:#100e0b88; }
 .st-route [type=number] { width:100%; }
+.st-route-paused { display:block; color:var(--it-muted); font-size:.72rem; line-height:1.3; overflow-wrap:anywhere; margin-top:.25rem; }
 .st-route output { min-width:2ch; }
 .st-route .it-check { align-self:center; }
 .st-route button { padding:.35rem .6rem; }

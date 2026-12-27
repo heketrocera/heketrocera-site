@@ -121,9 +121,10 @@ test('every source-specific parameter visibly changes its own geometry, preserve
   const s=E.defaults(),w=96,h=64,frame=(source,overrides={},phase=.125)=>E.procedural(pixels(w,h),w,h,{...s.a,source,frequency:4,distortion:0,angle:0,cycles:1,...overrides},phase);
   for(const [key,label,min,max,unit,step,value,sources] of E.SOURCE_PARAMETER_DEFS){
     for(const source of sources){
-      const a=frame(source,{[key]:min}),b=frame(source,{[key]:max});
+      const phase=key==='tunnelTravel'?.1875:.125; // opposite integer travel speeds alias at particular phases
+      const a=frame(source,{[key]:min},phase),b=frame(source,{[key]:max},phase);
       assert.notDeepEqual(a,b,source+'.'+key);
-      assert.deepEqual(frame(source,{[key]:max},1.125),b,source+' loop');
+      assert.deepEqual(frame(source,{[key]:max},1+phase),b,source+' loop');
       assert.ok(b.every((n,i)=>i%4!==3||n===255));
       s.a.source=source;assert.ok(E.activeTargets(s)['a.'+key]);
     }
@@ -136,6 +137,31 @@ test('every source-specific parameter visibly changes its own geometry, preserve
   }
 });
 
+
+test('perspective tunnels are available on all channels and travel reverses without a loop seam',()=>{
+  const s=E.defaults(),w=72,h=48,html=fs.readFileSync(require.resolve('../image-toys/index.html'),'utf8'),images=[];
+  const draw=(source,settings={},phase=.1875)=>E.procedural(pixels(w,h),w,h,{...s.a,source,angle:0,frequency:5,distortion:12,cycles:1,...settings},phase);
+  for(const id of E.CHANNEL_IDS){
+    const select=html.match(new RegExp('<select data-key="'+id+'\\.source">([\\s\\S]*?)</select>'))[1];
+    for(const source of E.TUNNEL_SOURCES)assert.ok(select.includes('value="'+source+'"'),id+'.'+source);
+  }
+  for(const source of E.TUNNEL_SOURCES){
+    const a=draw(source,{},.1875),b=draw(source,{tunnelTravel:-1},.8125);
+    assert.deepEqual(a,b,source+' reverse');
+    assert.deepEqual(a,draw(source,{},1.1875),source+' repeat');
+    assert.notDeepEqual(a,draw(source,{},.4375),source+' advancing');
+    assert.deepEqual(draw(source,{tunnelTravel:0},.1875),draw(source,{tunnelTravel:0},.4375),source+' freeze travel');
+    assert.deepEqual(draw(source,{cycles:0},.1875),draw(source,{cycles:0},.4375),source+' freeze channel');
+    const centre=(h/2*w+w/2)*4;assert.deepEqual([...a.slice(centre,centre+4)],[16,13,20,255],source+' vanishing point');
+    assert.ok(new Set(a.filter((_,i)=>i%4===0)).size>20,source+' varied shading');
+    images.push(a);
+    s.a.source=source;for(const key of ['tunnelDepth','tunnelTravel','tunnelTwist','tunnelAperture','tunnelX','tunnelY','tunnelRibs'])assert.ok(E.activeTargets(s)['a.'+key],key);
+    assert.equal(!!E.activeTargets(s)['a.tunnelSides'],source==='polygon-tunnel');
+  }
+  for(let i=0;i<images.length;i++)for(let j=i+1;j<images.length;j++)assert.notDeepEqual(images[i],images[j]);
+  s.a.source='polygon-tunnel';s.mod.target='a.tunnelSides';s.xy.targetX='a.tunnelY';s.a.source='radial';E.repairTargets(s);
+  assert.equal(s.mod.target,'a.opacity');assert.equal(s.xy.targetX,'a.opacity');
+});
 test('fractal parameters are independent XY and waveform targets, with integer rounding and safe route repair',()=>{
   const s=E.defaults();s.a.source='julia';const before={...s.a};
   const groups=E.targetGroups(s),group=groups.find(g=>g.id==='channel-a'),specific=group.sections.find(s=>s.label==='Source parameters');

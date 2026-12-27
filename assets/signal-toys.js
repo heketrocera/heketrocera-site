@@ -6,8 +6,9 @@
   const root=document.querySelector("[data-signal-toys]");if(!root)return;
   const q=s=>root.querySelector(s),qa=s=>Array.from(root.querySelectorAll(s)),doc=document,env=window;
   const action=name=>q('[data-action="'+name+'"]'),status=message=>q("[data-status]").textContent=message,projectStatus=message=>q("[data-project-status]").textContent=message;
-  const words={bpm:"Tempo (BPM)",bars:"Graph loop (bars)",division:"Note division",arp:"Enable arpeggiator",steps:"Steps",octaves:"Octave range",direction:"Direction",pattern:"Pattern",gate:"Gate (%)",mode:"Control mode",motion:"Path motion",x:"X",y:"Y",shapeA:"Envelope A",shapeB:"Envelope B",rateA:"A · cycles / beat",rateB:"B · cycles / beat",blend:"Blend · A → B (%)",smooth:"Analysis smoothing (%)",wave:"Waveform",key:"Musical key",octave:"Base octave",pitch:"Base pitch (%)",volume:"Level (%)",filter:"Filter type",cutoff:"Cutoff (log scale)",resonance:"Resonance",fmWave:"Modulator waveform",fmRatio:"FM ratio",fmIndex:"FM index",fmTrimDb:"FM gain (dB)",fmHigh:"FM high-pass (Hz)",fmLow:"FM low-pass (Hz)",attack:"Attack (s)",decay:"Decay (s)",sustain:"Sustain (%)",release:"Release (s)",pitchAmount:"Pitch envelope (st)",pitchDecay:"Pitch decay (s)",effect:"Effect",wet:"Wet (%)",feedback:"Feedback (%)",sourceA:"Source A",sourceB:"Source B",layerB:"Enable channel B",blendA:"Blend mode",opacityA:"Opacity (%)",blendB:"Blend mode",opacity:"Opacity (%)",frequency:"Spatial frequency / zoom",frequencyB:"Spatial frequency",angle:"Rotation (°)",distortion:"Distortion (%)",power:"Fractal power",iterations:"Iterations",juliaReal:"Julia real (c)",juliaImag:"Julia imaginary (c)",mandelX:"Centre X",mandelY:"Centre Y",depth:"Recursion depth",low:"Shadow colour",high:"Highlight colour",lowB:"Shadow colour",highB:"Highlight colour",rgb:"RGB separation (%)",pixel:"Pixel size (px)",text:"Enter text",textAmount:"Motion amount (%)",textMode:"Text animation",resolution:"Resolution"};
-  const labels={fm:"Frequency modulation","pink-noise":"Pink noise",saw:"Sawtooth",sawtooth:"Sawtooth",flat:"Flat",updown:"Up / down",step:"Stepped",trace:"Continuous trace",lowpass:"Low-pass",highpass:"High-pass",julia:"Julia set",mandelbrot:"Mandelbrot",sierpinski:"Sierpiński triangle",carpet:"Sierpiński carpet",hexagonal:"Hexagonal lattice",truchet:"Truchet tiles",interference:"Wave interference",radial:"Radial waves",stripes:"Sine stripes",grid:"Geometric grid",checker:"Checkerboard",noise:"Noise",solid:"Solid colour",text:"Typography",image:"Imported image"};
+  const parameterWords=Object.fromEntries(E.parameterDefs.flatMap(([key,label])=>["A","B"].map(id=>[E.parameterKey(id,key),key==="tunnelTravel"?label+" (− reverse)":key==="tileWidth"?label+" (%)":label])));
+  const words={...parameterWords,angleB:"Rotation (°)",distortionB:"Distortion (%)",bpm:"Tempo (BPM)",bars:"Graph loop (bars)",division:"Note division",arp:"Enable arpeggiator",steps:"Steps",octaves:"Octave range",direction:"Direction",pattern:"Pattern",gate:"Gate (%)",mode:"Control mode",motion:"Path motion",x:"X",y:"Y",shapeA:"Envelope A",shapeB:"Envelope B",rateA:"A · cycles / beat",rateB:"B · cycles / beat",blend:"Blend · A → B (%)",smooth:"Analysis smoothing (%)",wave:"Waveform",key:"Musical key",octave:"Base octave",pitch:"Base pitch (%)",volume:"Level (%)",filter:"Filter type",cutoff:"Cutoff (log scale)",resonance:"Resonance",fmWave:"Modulator waveform",fmRatio:"FM ratio",fmIndex:"FM index",fmTrimDb:"FM gain (dB)",fmHigh:"FM high-pass (Hz)",fmLow:"FM low-pass (Hz)",attack:"Attack (s)",decay:"Decay (s)",sustain:"Sustain (%)",release:"Release (s)",pitchAmount:"Pitch envelope (st)",pitchDecay:"Pitch decay (s)",effect:"Effect",wet:"Wet (%)",feedback:"Feedback (%)",sourceA:"Source A",sourceB:"Source B",layerB:"Enable channel B",blendA:"Blend mode",opacityA:"Opacity (%)",blendB:"Blend mode",opacity:"Opacity (%)",frequency:"Spatial frequency / zoom",frequencyB:"Spatial frequency",angle:"Rotation (°)",distortion:"Distortion (%)",power:"Fractal power",iterations:"Iterations",juliaReal:"Julia real (c)",juliaImag:"Julia imaginary (c)",mandelX:"Centre X",mandelY:"Centre Y",depth:"Recursion depth",low:"Shadow colour",high:"Highlight colour",lowB:"Shadow colour",highB:"Highlight colour",rgb:"RGB separation (%)",pixel:"Pixel size (px)",text:"Enter text",textAmount:"Motion amount (%)",textMode:"Text animation",resolution:"Resolution"};
+  const labels={fm:"Frequency modulation","pink-noise":"Pink noise",saw:"Sawtooth",sawtooth:"Sawtooth",flat:"Flat",updown:"Up / down",step:"Stepped",trace:"Continuous trace",lowpass:"Low-pass",highpass:"High-pass",julia:"Julia set",mandelbrot:"Mandelbrot",sierpinski:"Sierpiński triangle",carpet:"Sierpiński carpet",hexagonal:"Hexagonal lattice",truchet:"Truchet tiles",tunnel:"Circular tunnel","polygon-tunnel":"Polygonal tunnel","spiral-tunnel":"Spiral tunnel","checker-tunnel":"Checker tunnel",interference:"Wave interference",radial:"Radial waves",stripes:"Sine stripes",grid:"Geometric grid",checker:"Checkerboard",noise:"Noise",solid:"Solid colour",text:"Typography",image:"Imported image"};
   const percentages=new Set(["blend","smooth","pitch","volume","sustain","wet","feedback","opacity","opacityA"]);
   const create=(tag,attrs={},value)=>{const e=doc.createElement(tag);Object.entries(attrs).forEach(([k,v])=>e.setAttribute(k,v));if(value!==undefined)e.textContent=value;return e;};
   const title=value=>labels[value]||value.charAt(0).toUpperCase()+value.slice(1);
@@ -17,6 +18,7 @@
   let waveSamples=null,bins=null;
   const scheduledSteps=new Map();
   const controlMap=new Map();
+  let routingSignature="";
   function format(key,v){if(percentages.has(key))return Math.round(v*100)+"%";if(key==="cutoff")return Math.round(P.cutoff(v))+" Hz";return Number(v.toFixed(3)).toString();}
   function makeControls(){
     for(const row of qa("[data-controls]"))for(const key of row.dataset.controls.split(" ")){
@@ -48,11 +50,15 @@
     }
     const show=(key,yes)=>controlMap.get(key).label.hidden=!yes;
     q("[data-fm]").hidden=v.wave!=="fm";
-    for(const key of ["power","iterations"])show(key,["julia","mandelbrot"].includes(v.sourceA));
-    for(const key of ["juliaReal","juliaImag"])show(key,v.sourceA==="julia");
-    for(const key of ["mandelX","mandelY"])show(key,v.sourceA==="mandelbrot");
-    show("depth",["sierpinski","carpet"].includes(v.sourceA));show("blendA",v.layerB);show("opacityA",v.layerB);
-    for(const key of ["sourceB","frequencyB","blendB","opacity","lowB","highB"])show(key,v.layerB);
+    for(const id of ["A","B"]){
+      const enabled=id==="A"||v.layerB,source=v["source"+id],suffix=id==="A"?"":"B",procedural=E.procedural(source),specific=new Set(E.sourceParameterKeys(id,source));
+      for(const key of ["frequency","angle","distortion"])show(key+suffix,enabled&&procedural);
+      show("low"+suffix,enabled&&(procedural||source==="image"));show("high"+suffix,enabled&&(procedural||source==="solid"));
+      for(const k of new Set(E.parameterDefs.map(([key])=>E.parameterKey(id,key))))show(k,enabled&&specific.has(k));
+    }
+    show("blendA",v.layerB);show("opacityA",v.layerB);
+    for(const key of ["sourceB","blendB","opacity"])show(key,v.layerB);
+    if(routingSignature!==sourceSignature())drawRoutes();
     show("motion",v.mode==="graph");show("x",v.mode==="pad");show("y",v.mode==="pad");
     q("[data-graph-tools]").hidden=v.mode!=="graph";
     q("[data-adsr]").setAttribute("d",P.adsrCurve(v));
@@ -67,15 +73,21 @@
     for(const [group,keys] of groups){const g=create("optgroup",{label:group});for(const key of keys)g.append(create("option",{value:key},options[key]));s.append(g);}
     s.value=value;return s;
   }
+  const sourceSignature=()=>JSON.stringify([state.values.sourceA,state.values.sourceB,state.values.layerB]);
   function drawRoutes(){
+    routingSignature=sourceSignature();
     const container=q("[data-routes]");container.replaceChildren();
     const sourceGroups=[["Shared signals",["x","y","lfoA","lfoB","lfo","step","gate","beat"]],["Sound",["rms","bass","mid","treble","note"]],["Image",["brightness","hue","contrast"]]];
-    const targetGroups=[["Sound",Object.keys(E.TARGET_LABELS).filter(k=>E.TARGET_LABELS[k].startsWith("Sound"))],["Image",Object.keys(E.TARGET_LABELS).filter(k=>E.TARGET_LABELS[k].startsWith("Image"))]];
+    const targetGroups=E.targetGroups(state.values).map(([group,keys])=>[group.startsWith("Channel ")?group+" · "+title(state.values["source"+group.slice(-1)]):group,keys]),available=E.activeTargets(state.values);
     state.routes.forEach((r,i)=>{
       const row=create("div",{class:"st-route"}),label=(name,input)=>{const l=create("label",{},name);l.append(input);return l;};
-      const source=groupedSelect(E.SOURCE_LABELS,sourceGroups,r.source,"Route "+(i+1)+" source"),target=groupedSelect(E.TARGET_LABELS,targetGroups,r.target,"Route "+(i+1)+" target");
-      source.addEventListener("input",()=>{r.source=source.value;invalidate();});target.addEventListener("input",()=>{r.target=target.value;invalidate();});
-      row.append(label("Source",source),label("Target",target));
+      const source=groupedSelect(E.SOURCE_LABELS,sourceGroups,r.source,"Route "+(i+1)+" source"),active=available.has(r.target),target=groupedSelect(E.TARGET_LABELS,targetGroups,active?r.target:"","Route "+(i+1)+" target");
+      const notice=create("small",{class:"st-route-paused","aria-live":"polite"},active?"":"Paused · "+E.TARGET_LABELS[r.target]);notice.hidden=active;
+      let placeholder;
+      if(!active){placeholder=create("option",{value:""},"Choose available target");placeholder.disabled=true;target.append(placeholder);target.value="";}
+      source.addEventListener("input",()=>{r.source=source.value;invalidate();});
+      target.addEventListener("input",()=>{if(!available.has(target.value))return;r.target=target.value;placeholder?.remove();notice.hidden=true;notice.textContent="";invalidate();});
+      const targetLabel=label("Target",target);targetLabel.append(notice);row.append(label("Source",source),targetLabel);
       for(const [key,name] of [["lo","From %"],["hi","To %"],["depth","Depth %"]]){
         const input=create("input",{type:"number",min:0,max:100,step:1,value:Math.round(r[key]*100),"aria-label":"Route "+(i+1)+" "+name});
         input.addEventListener("change",()=>{r[key]=E.clamp(Number(input.value)||0,0,100)/100;input.value=Math.round(r[key]*100);invalidate();});row.append(label(name,input));
@@ -220,7 +232,7 @@
   function render(advance=false){
     const b=currentBeats(),v=state.values,t=E.timing(v,b);
     if(graph&&playing){const a=E.audioFeatures(graph.analyser,context.sampleRate,waveSamples,bins);Object.assign(features,E.smoothFeatures(features,a,v.smooth));}
-    const p=E.signals(state,b,features),effective=E.routed(state,p),image=E.visualState(effective,!!upload);
+    const p=E.signals(state,b,features),effective=E.routed(state,p),image=E.visualState(effective,!!upload,t.phase);
     const [w,h]=v.resolution.split("x").map(Number);renderer.resize(w,h);
     const frame=renderer.render(image,t.phase,advance);
     // When paused, refresh only if settings change; while running, sample one
@@ -293,7 +305,7 @@
     record:startRecording,"stop-record":()=>stopRecording(),"download":()=>take&&download(take,"signal-toys-"+timestamp()+".webm"),
     save:()=>{download(new Blob([JSON.stringify(E.project(state),null,2)],{type:"application/json"}),"signal-toys-"+timestamp()+".json");projectStatus("Project settings saved · media files are separate.");},
     open:()=>q("[data-project-file]").click(),
-    "add-route":()=>{if(state.routes.length<16){state.routes.push(E.route("lfo","distortion",0,1,.5));drawRoutes();invalidate();}},
+    "add-route":()=>{if(state.routes.length<16){state.routes.push(E.route("lfo",E.activeTargets(state.values).has("distortion")?"distortion":"rgb",0,1,.5));drawRoutes();invalidate();}},
     "reset-routes":()=>{state.routes=E.defaults().routes;drawRoutes();invalidate();},
     "add-point":()=>{if(state.points.length<32){state.points.push({x:state.values.x,y:state.values.y});selected=state.points.length-1;drawPath();invalidate();}},
     "delete-point":deletePoint,"clear-points":()=>{state.points=[];selected=-1;drawPath();invalidate();},"reset-points":()=>{state.points=E.defaults().points;selected=-1;drawPath();invalidate();},

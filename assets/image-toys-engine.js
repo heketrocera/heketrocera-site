@@ -24,6 +24,7 @@
     ["frequency","Spatial frequency",1,24,""],["distortion","Distortion",0,100,"%"],
     ["angle","Angle",0,360,"°"],["cycles","Cycles per loop",0,8,""],["opacity","Opacity",0,100,"%"]
   ];
+  const TUNNEL_SOURCES=["tunnel","polygon-tunnel","spiral-tunnel","checker-tunnel"];
   // Definition order also determines the source-specific modulation menu.
   // [key, label, min, max, unit, step, default, applicable sources]
   const SOURCE_PARAMETER_DEFS=[
@@ -38,7 +39,15 @@
     ["noiseOctaves","Noise octaves",1,6,"",1,3,["noise"]],
     ["hexRings","Hexagon rings",1,12,"",1,5,["hexagonal"]],
     ["tileWidth","Arc thickness",1,20,"%",.5,4.5,["truchet"]],
-    ["tileSeed","Pattern seed",0,99,"",1,0,["truchet"]]
+    ["tileSeed","Pattern seed",0,99,"",1,0,["truchet"]],
+    ["tunnelDepth","Tunnel depth",0.5,4,"",0.05,1.25,TUNNEL_SOURCES],
+    ["tunnelAperture","Vanishing aperture",0.03,0.35,"",0.01,0.08,TUNNEL_SOURCES],
+    ["tunnelTravel","Travel cycles",-4,4,"",1,1,TUNNEL_SOURCES],
+    ["tunnelTwist","Tunnel twist",-2,2,"",0.05,0,TUNNEL_SOURCES],
+    ["tunnelRibs","Ribs / arms",2,16,"",1,8,TUNNEL_SOURCES],
+    ["tunnelSides","Polygon sides",3,12,"",1,6,["polygon-tunnel"]],
+    ["tunnelX","Vanishing point X",-0.4,0.4,"",0.01,0,TUNNEL_SOURCES],
+    ["tunnelY","Vanishing point Y",-0.4,0.4,"",0.01,0,TUNNEL_SOURCES]
   ];
   const SOURCE_PARAMETERS=Object.fromEntries(SOURCE_PARAMETER_DEFS.map(def=>[def[0],def]));
   const sourceParameterDefs=source=>SOURCE_PARAMETER_DEFS.filter(def=>def[7].includes(source));
@@ -53,7 +62,7 @@
     ...["low","high"].flatMap(colour=>COLOUR_COMPONENTS.map(([key,label,min,max])=>
       [id+"."+colour+"."+key,[id.toUpperCase()+" · "+(colour==="low"?"Shadow":"Highlight")+" "+label.toLowerCase(),min,max]]))
   ]));
-  const SOURCE_LABELS={interference:"Wave interference",stripes:"Sine stripes",radial:"Radial waves",spiral:"Spiral",grid:"Geometric grid",checker:"Checkerboard",noise:"Fractal noise",grain:"Grain",sierpinski:"Sierpiński triangle",carpet:"Sierpiński carpet",mandelbrot:"Mandelbrot",julia:"Julia set",hexagonal:"Hexagonal lattice",truchet:"Truchet tiles",solid:"Solid colour",text:"Typography",image:"Imported image"};
+  const SOURCE_LABELS={interference:"Wave interference",stripes:"Sine stripes",radial:"Radial waves",spiral:"Spiral",grid:"Geometric grid",checker:"Checkerboard",noise:"Fractal noise",grain:"Grain",sierpinski:"Sierpiński triangle",carpet:"Sierpiński carpet",mandelbrot:"Mandelbrot",julia:"Julia set",hexagonal:"Hexagonal lattice",truchet:"Truchet tiles",tunnel:"Circular tunnel","polygon-tunnel":"Polygonal tunnel","spiral-tunnel":"Spiral tunnel","checker-tunnel":"Checker tunnel",solid:"Solid colour",text:"Typography",image:"Imported image"};
   const GLOBAL_TARGETS={
     "text.amount":["Text animation amount",0,100],
     "effects.displacement.amount":["Displacement amount",0,100],"effects.rgb.amount":["RGB split amount",0,100],"effects.rgb.feather":["RGB feather",0,5],
@@ -311,6 +320,38 @@
     const r=Math.min(Math.abs(Math.hypot(px,v)-.5),Math.abs(Math.hypot(1-px,1-v)-.5));
     return 1-clamp((r-width/100)*22);
   }
+  // Perspective projection onto a tubular wall. The bounded logarithmic
+  // distance gives diminishing rings towards the vanishing point, without
+  // the singularity and high-frequency aliasing of 1/r at the centre.
+  // A signed integer travel count makes both directions loop seamlessly.
+  function tunnelPixel(x,y,source,f,dist,travel,depth,aperture,twist,ribs,sides){
+    const radius=Math.hypot(x,y),angle=Math.atan2(y,x);
+    let a=angle+dist*.45*Math.sin(angle*3+radius*4);
+    let r=radius*(1+dist*.17*Math.cos(a*3));
+    if(source==="polygon-tunnel"){
+      const sector=TAU/sides;
+      r*=Math.cos(mod(a+sector/2,sector)-sector/2)/Math.cos(sector/2);
+    }
+    const z=Math.log2(1+.65/(r+aperture*.65)),
+      axial=z*f*depth/4+travel,around=(a/TAU+twist*z*.33)*ribs,
+      ring=.5+.5*Math.cos(axial*TAU),rib=.5+.5*Math.cos(around*TAU);
+    // The shadow/vanishing aperture tapers the innermost fine detail even
+    // at extremes of density. It also maintains a dark centre in every mode.
+    const edge=clamp((r-aperture*.38)/(.11+aperture*.6)),fade=edge*edge*(3-2*edge);
+    let shade;
+    if(source==="checker-tunnel"){
+      shade=.5+.5*Math.tanh(3.4*Math.cos(axial*TAU)*Math.cos(around*TAU));
+    }else if(source==="spiral-tunnel"){
+      const helix=.5+.5*Math.cos((around-axial)*TAU);
+      shade=(.08+.92*helix*helix)*(.4+.6*ring);
+    }else if(source==="polygon-tunnel"){
+      const sector=TAU/sides,facet=.55+.45*Math.cos(Math.floor((a+Math.PI)/sector)*sector+.8);
+      shade=(.12+.88*ring*ring)*(.55+.45*rib)*(.6+.4*facet);
+    }else{
+      shade=(.12+.88*ring*ring)*(.55+.45*rib)+.18*rib*(1-ring);
+    }
+    return clamp(shade*fade);
+  }
   const NOISE_BANDS=[[1,0,0,.64],[2.1,19,0,.25],[4.3,0,13,.11],[8.7,37,0,.05],[17.5,0,31,.025],[35.1,73,0,.0125]];
   function procedural(out,w,h,s,phase){
     const theta=s.angle*Math.PI/180,co=Math.cos(theta),si=Math.sin(theta),t=mod(phase)*TAU*s.cycles,
@@ -322,11 +363,20 @@
       mandelX=sourceParameter(s,"mandelX")+shiftX,mandelY=sourceParameter(s,"mandelY")+shiftY,
       juliaReal=sourceParameter(s,"juliaReal")+shiftX,juliaImag=sourceParameter(s,"juliaImag")+shiftY,juliaBailout=Math.max(4,juliaReal*juliaReal+juliaImag*juliaImag),
       octaves=sourceParameter(s,"noiseOctaves"),noiseWeight=NOISE_BANDS.slice(0,octaves).reduce((sum,b)=>sum+b[3],0),
-      rings=sourceParameter(s,"hexRings"),tileWidth=sourceParameter(s,"tileWidth"),tileSeed=sourceParameter(s,"tileSeed");
+      rings=sourceParameter(s,"hexRings"),tileWidth=sourceParameter(s,"tileWidth"),tileSeed=sourceParameter(s,"tileSeed"),
+      isTunnel=TUNNEL_SOURCES.includes(s.source),
+      travel=sourceParameter(s,"tunnelTravel")*t/TAU,tunnelDepth=sourceParameter(s,"tunnelDepth"),
+      aperture=sourceParameter(s,"tunnelAperture"),twist=sourceParameter(s,"tunnelTwist"),
+      ribs=sourceParameter(s,"tunnelRibs"),sides=sourceParameter(s,"tunnelSides"),
+      centreX=sourceParameter(s,"tunnelX"),centreY=sourceParameter(s,"tunnelY");
     for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i+=4){
       const u=(x/w-.5)*aspect,v=y/h-.5,px=(u*co-v*si)*f,py=(u*si+v*co)*f;
-      const a=px+Math.sin(py*1.7+t)*dist*1.7,b=py+Math.sin(px*1.5-t)*dist*1.7;
       let k;
+      if(isTunnel){
+        const x0=u-centreX,y0=v-centreY;
+        k=tunnelPixel(x0*co-y0*si,x0*si+y0*co,s.source,f,dist,travel,tunnelDepth,aperture,twist,ribs,sides);
+      }else{
+      const a=px+Math.sin(py*1.7+t)*dist*1.7,b=py+Math.sin(px*1.5-t)*dist*1.7;
       switch(s.source){
         case "radial":k=.5+.5*Math.sin(Math.hypot(a,b)*TAU+t);break;
         case "spiral":k=.5+.5*Math.sin(Math.hypot(a,b)*TAU+Math.atan2(b,a)*3+t);break;
@@ -355,6 +405,7 @@
         case "truchet":k=truchet(a*.7+ct*.25,b*.7+st*.25,tileWidth,tileSeed);break;
         case "solid":k=1;break;
         case "interference":default:k=.5+.25*(Math.sin(a*TAU+t)+Math.sin(b*TAU-t));break;
+      }
       }
       out[i]=low[0]+(high[0]-low[0])*k;out[i+1]=low[1]+(high[1]-low[1])*k;out[i+2]=low[2]+(high[2]-low[2])*k;out[i+3]=255;
     }
@@ -873,5 +924,5 @@
     }
     finish(){if(!this.frames)throw Error("No GIF frames");return new Blob([...this.parts,Uint8Array.of(0x3b)],{type:"image/gif"});}
   }
-  return {defaults,WORDS,FONTS,CHANNEL_IDS,BLEND_MODES,SOURCE_PARAMETER_DEFS,sourceParameterDefs,ARP_PATTERNS,arpPlan,visualArp,xyPosition,TARGETS,channelDefaults,activeTargets,targetGroups,repairTargets,hexToHsl,hslToHex,addLayer,removeLayer,randomOther,randomColour,contrastRatio,randomContrastPair,get,set,parameters,wave,procedural,paintText,composite,effect,flattenBackground,Renderer,TimeHistory,MAX_DELAY_SECONDS,GifWriter,clamp,mod,path};
+  return {defaults,WORDS,FONTS,CHANNEL_IDS,BLEND_MODES,TUNNEL_SOURCES,SOURCE_PARAMETER_DEFS,sourceParameterDefs,ARP_PATTERNS,arpPlan,visualArp,xyPosition,TARGETS,channelDefaults,activeTargets,targetGroups,repairTargets,hexToHsl,hslToHex,addLayer,removeLayer,randomOther,randomColour,contrastRatio,randomContrastPair,get,set,parameters,wave,procedural,paintText,composite,effect,flattenBackground,Renderer,TimeHistory,MAX_DELAY_SECONDS,GifWriter,clamp,mod,path};
 });

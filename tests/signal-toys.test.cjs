@@ -32,6 +32,45 @@ test('routes support multiple targets, inversion, ordered blending and inactive 
   assert.equal(s.values.fmIndex,2);assert.equal(E.routed(s,{x:.25,rms:10}).volume,.4);
   s.routes[2].enabled=false;assert.equal(E.routed(s,{x:.25,rms:1}).volume,.1);
 });
+test('target groups expose only the selected sources, active layers and relevant shared controls',()=>{
+  const {values:v}=E.defaults();
+  const sourceKeys=id=>new Set(E.parameterDefs.map(([key])=>E.parameterKey(id,key)));
+  for(const source of E.schema.sourceA.options){
+    Object.assign(v,{sourceA:source,sourceB:source,layerB:true});
+    const targets=E.activeTargets(v),groups=E.targetGroups(v);
+    for(const id of ['A','B']){
+      const expected=new Set(E.parameterDefs.filter(def=>def[7].includes(source)).map(([k])=>E.parameterKey(id,k)));
+      for(const key of sourceKeys(id))assert.equal(targets.has(key),expected.has(key),source+' '+key);
+      assert.ok(groups.some(([name])=>name==='Channel '+id));
+    }
+    assert.equal(targets.has('frequency'),E.procedural(source));
+    assert.equal(targets.has('frequencyB'),E.procedural(source));
+    assert.equal(targets.has('textAmount'),source==='text');
+    assert.equal(targets.has('hue'),E.procedural(source)||source==='solid');
+    assert.ok(targets.has('opacityA')&&targets.has('opacity')&&targets.has('pitch')&&targets.has('rgb')&&targets.has('pixel'));
+    assert.equal(groups.flatMap(([,keys])=>keys).length,targets.size);
+    v.layerB=false;
+    const solo=E.activeTargets(v);
+    for(const key of sourceKeys('B'))assert.ok(!solo.has(key));
+    assert.ok(!solo.has('frequencyB')&&!solo.has('opacity')&&!solo.has('opacityA'));
+  }
+});
+test('incompatible routes pause without resetting their settings, then resume independently',()=>{
+  const s=E.defaults(),v=s.values;
+  Object.assign(v,{sourceA:'julia',sourceB:'mandelbrot',layerB:true});
+  s.routes=[E.route('x','juliaReal',.1,.9,.5),E.route('y','mandelXB',1,0),E.route('x','opacity'),E.route('x','textAmount'),E.route('x','rgb')];
+  const signal={x:1,y:0},original=structuredClone(s.routes);
+  const before=E.routed(s,signal);
+  assert.notEqual(before.juliaReal,v.juliaReal);assert.equal(before.mandelXB,1);assert.equal(before.opacity,1);
+  assert.equal(before.textAmount,v.textAmount);assert.equal(before.rgb,100);
+  assert.equal(E.visualState(before,false).b.mandelX,1);
+  Object.assign(v,{sourceA:'text',layerB:false});
+  const paused=E.routed(s,signal);
+  assert.equal(paused.juliaReal,v.juliaReal);assert.equal(paused.mandelXB,v.mandelXB);assert.equal(paused.opacity,v.opacity);assert.equal(paused.textAmount,100);
+  assert.deepEqual(s.routes,original);assert.deepEqual(E.validate(E.project(s)).routes,original);
+  Object.assign(v,{sourceA:'julia',layerB:true});
+  assert.deepEqual(E.routed(s,signal),before);
+});
 test('image scanline samples luminance, hue and contrast safely, including transparent pixels',()=>{
   const frame={width:2,height:2,data:Uint8ClampedArray.from([255,0,0,255,255,0,0,255,0,0,0,255,255,255,255,255])};
   const a=E.sampleImage(frame,0),b=E.sampleImage(frame,.75);assert.equal(a.brightness,.2126);assert.equal(a.hue,0);assert.equal(a.contrast,0);assert.ok(Math.abs(b.brightness-.5)<1e-9);assert.ok(Math.abs(b.contrast-1)<1e-9);
@@ -51,6 +90,44 @@ test('actual raster engine produces changing fractal and layered effects frames 
   const b=E.visualState(E.routed(s,E.signals(s,2,{rms:.9,brightness:.8})),false);assert.deepEqual(b.layerOrder,['a','b']);assert.equal(b.a.opacity,75);assert.ok(b.effects.rgb.enabled);assert.ok(b.effects.bitcrusher.enabled);
   const second=r.render(b,.25).data;assert.notDeepEqual(first,second);assert.ok(second.some((v,i)=>i%4!==3&&v>0));
   assert.equal(E.visualState({...v,sourceA:'image'},false).a.source,'solid');
+});
+
+test('both image channels can animate tunnels and route travel, vanishing point and geometry independently',()=>{
+  const s=E.defaults();Object.assign(s.values,{sourceA:'spiral-tunnel',sourceB:'polygon-tunnel',layerB:true,tunnelTravel:-2,tunnelTravelB:3,tunnelDepth:1.6,tunnelDepthB:3,tunnelSidesB:8,tunnelTwistB:.75});
+  for(const source of I.TUNNEL_SOURCES){assert.ok(E.schema.sourceA.options.includes(source));assert.ok(E.schema.sourceB.options.includes(source));}
+  s.routes=[E.route('x','tunnelX'),E.route('bass','tunnelSidesB'),E.route('rms','tunnelTravelB')];
+  const v=E.routed(s,{x:1,bass:0,rms:0}),visual=E.visualState(v,false);
+  assert.equal(visual.a.tunnelX,.4);assert.equal(visual.a.tunnelDepth,1.6);assert.equal(visual.a.tunnelTravel,-2);assert.equal(visual.a.cycles,1);
+  assert.equal(visual.b.tunnelDepth,3);assert.equal(visual.b.tunnelSides,3);assert.equal(visual.b.tunnelTravel,-4);assert.equal(visual.b.tunnelTwist,.75);assert.equal(visual.b.cycles,1);
+  assert.deepEqual(E.validate(JSON.parse(JSON.stringify(E.project(s)))),s);
+  const old=E.project(s);delete old.values.tunnelTravel;delete old.values.tunnelTravelB;assert.equal(E.validate(old).values.tunnelTravel,1);
+  const draw=(cfg,phase)=>I.procedural(new Uint8ClampedArray(72*48*4),72,48,cfg,phase);
+  for(const cfg of [visual.a,visual.b]){
+    assert.notDeepEqual(draw(cfg,.125),draw(cfg,.1875));assert.deepEqual(draw(cfg,.1875),draw(cfg,1.1875));
+  }
+  assert.equal(E.visualState({...v,sourceA:'julia'},false).a.cycles,0);
+  assert.equal(E.visualState({...v,sourceB:'radial'},false).b.cycles,0);
+});
+test('Julia seeds orbit independently of rotation and zoom, following the shared bar phase',()=>{
+  const s=E.defaults(),v=s.values,at=beat=>E.visualState(E.routed(s,E.signals(s,beat)),false,E.timing(v,beat).phase).a;
+  const first=at(0),quarter=at(v.bars),half=at(v.bars*2),end=at(v.bars*4);
+  assert.equal(first.cycles,0);assert.equal(first.angle,quarter.angle);assert.equal(first.frequency,quarter.frequency);
+  assert.ok(Math.abs(first.juliaReal-half.juliaReal-.36)<1e-9);
+  assert.ok(Math.abs(quarter.juliaImag-first.juliaImag-.18)<1e-9);
+  assert.deepEqual(first,end);
+  const draw=cfg=>I.procedural(new Uint8ClampedArray(80*60*4),80,60,cfg,0);
+  assert.notDeepEqual(draw(first),draw(quarter));assert.deepEqual(draw(first),draw(end));
+  v.juliaOrbit=0;assert.deepEqual(at(0),at(v.bars));
+  assert.equal(at(0).juliaReal,E.routed(s,E.signals(s,0)).juliaReal);
+  Object.assign(v,{sourceB:'julia',layerB:true,juliaOrbit:.12,juliaCycles:2,juliaOrbitB:.3,juliaCyclesB:1});
+  const a=E.visualState(v,false,0),b=E.visualState(v,false,.5),c=E.visualState(v,false,1);
+  assert.deepEqual(a.a,b.a);assert.notEqual(a.b.juliaReal,b.b.juliaReal);assert.deepEqual(a,c);
+  const targets=E.activeTargets(v);
+  for(const key of ['juliaOrbit','juliaCycles','juliaOrbitB','juliaCyclesB'])assert.ok(targets.has(key));
+  s.routes=[E.route('x','juliaOrbit'),E.route('y','juliaCyclesB')];
+  const routed=E.routed(s,{x:1,y:1});assert.equal(routed.juliaOrbit,.6);assert.equal(routed.juliaCyclesB,8);
+  const old=E.project(s);delete old.values.juliaOrbit;delete old.values.juliaCyclesB;
+  assert.equal(E.validate(old).values.juliaOrbit,.18);assert.equal(E.validate(old).values.juliaCyclesB,1);
 });
 test('generated pitch remains key-constrained and note scheduling uses the existing arp',()=>{
   const s=E.defaults();for(let i=0;i<16;i++){const v={...s.values,key:'0:minor',octaves:4,steps:16};const n=E.noteFor(v,i);assert.ok([0,2,3,5,7,8,10].includes(n.midi%12));assert.ok(n.midi<=119);assert.ok(Number.isFinite(n.frequency));}
@@ -77,7 +154,7 @@ function harness(){
     emit(k,extra={}){for(const fn of this.events[k]||[])fn({target:this,preventDefault(){},stopPropagation(){},...extra});}
     click(){this.emit('click');}
     focus(){} setPointerCapture(){} getBoundingClientRect(){return{left:0,top:0,width:300,height:300};}
-    getContext(){return {createImageData(w,h){return{width:w,height:h,data:new Uint8ClampedArray(w*h*4)};},putImageData(frame){this.frame=frame;},fillRect(){},beginPath(){},moveTo(){},lineTo(){},stroke(){}};}
+    getContext(){const node=this;return {createImageData(w,h){return{width:w,height:h,data:new Uint8ClampedArray(w*h*4)};},putImageData(frame){this.frame=frame;node.lastFrame=frame;},fillRect(){},beginPath(){},moveTo(){},lineTo(){},stroke(){}};}
     captureStream(){return{getVideoTracks:()=>[video]};}
     toBlob(cb){cb(new Blob(['png'],{type:'image/png'}));}
   }
@@ -120,6 +197,56 @@ test('page starts paused and silent, live graph edits, explicit enable, and AV c
   h.q('[data-project-file]').files=[new Blob([JSON.stringify(project)])];h.q('[data-project-file]').emit('change');await flush();assert.equal(h.action('sound').textContent,'Enable sound');assert.equal(h.action('play').textContent,'Play');assert.ok(h.calls.includes('disposed'));
 });
 
+test('tunnel-specific controls follow the selected source and enabled channel in the Synaesthetic UI',()=>{
+  const h=harness(),field=key=>h.q('[data-field="'+key+'"]'),choose=(key,value)=>{const input=field(key).querySelector('select');input.value=value;input.emit('input');};
+  assert.equal(field('tunnelDepth').hidden,true);assert.equal(field('tunnelDepthB').hidden,true);
+  choose('sourceA','polygon-tunnel');assert.equal(field('tunnelDepth').hidden,false);assert.equal(field('tunnelSides').hidden,false);
+  choose('sourceA','spiral-tunnel');assert.equal(field('tunnelSides').hidden,true);assert.equal(field('tunnelTwist').hidden,false);
+  const enable=field('layerB').querySelector('input');enable.checked=true;enable.emit('input');
+  choose('sourceB','checker-tunnel');assert.equal(field('tunnelTravelB').hidden,false);assert.equal(field('tunnelSidesB').hidden,true);
+  choose('sourceB','polygon-tunnel');assert.equal(field('tunnelSidesB').hidden,false);
+  enable.checked=false;enable.emit('input');assert.equal(field('tunnelSidesB').hidden,true);
+  choose('sourceA','julia');assert.equal(field('tunnelDepth').hidden,true);
+});
+
+test('routing matrix refreshes live, preserves paused routes across project saves and permits retargeting',async()=>{
+  const h=harness(),field=k=>h.q('[data-field="'+k+'"]'),choose=(k,value)=>{const input=field(k).querySelector('select');input.value=value;input.emit('input');};
+  const target=i=>h.q('[aria-label="Route '+i+' target"]'),options=i=>target(i).querySelectorAll('option').map(n=>n.value).filter(Boolean);
+  const enable=field('layerB').querySelector('input');
+  assert.equal(target(3).value,'juliaReal');assert.ok(options(3).includes('juliaImag'));assert.ok(!options(3).includes('mandelX')&&!options(3).includes('tunnelSides')&&!options(3).includes('angleB'));
+  h.action('play').click();h.advance(30);
+  choose('sourceA','polygon-tunnel');assert.equal(h.action('play').textContent,'Pause');
+  assert.equal(target(3).value,'');assert.ok(!options(3).includes('juliaReal')&&options(3).includes('tunnelSides'));
+  const paused=target(3).parent.querySelector('.st-route-paused');assert.equal(paused.hidden,false);assert.match(paused.textContent,/Paused.*julia real/i);
+  assert.equal(target(3).querySelectorAll('option').find(o=>o.value==='').disabled,true);
+  assert.equal(h.q('[aria-label="Route 3 Depth %"]').value,'80');
+  enable.checked=true;enable.emit('input');choose('sourceB','mandelbrot');
+  assert.ok(options(3).includes('mandelXB')&&options(3).includes('iterationsB')&&!options(3).includes('juliaRealB'));
+  assert.equal(field('mandelXB').hidden,false);assert.equal(field('juliaRealB').hidden,true);
+  const b=target(4);b.value='mandelXB';b.emit('input');assert.equal(b.parent.querySelector('.st-route-paused').hidden,true);
+  enable.checked=false;enable.emit('input');assert.equal(target(4).value,'');assert.ok(!options(4).includes('mandelXB'));
+  h.action('save').click();const saved=JSON.parse(await h.downloads.at(-1).text());
+  assert.equal(saved.routes[2].target,'juliaReal');assert.equal(saved.routes[3].target,'mandelXB');
+  choose('sourceA','julia');assert.equal(target(3).value,'juliaReal');
+  enable.checked=true;enable.emit('input');assert.equal(target(4).value,'mandelXB');
+  choose('sourceB','text');assert.ok(options(4).includes('textAmount')&&!options(4).includes('mandelXB'));
+  choose('sourceA','solid');assert.ok(!options(4).includes('distortion')&&options(4).includes('rgb'));
+  h.action('add-route').click();assert.equal(target(10).value,'rgb');
+  h.q('[data-project-file]').files=[new Blob([JSON.stringify(saved)])];h.q('[data-project-file]').emit('change');await flush();
+  assert.equal(target(3).value,'');assert.equal(target(4).value,'');assert.ok(options(3).includes('tunnelSides')&&!options(3).includes('mandelXB'));
+});
+test('Julia seed controls appear only when Julia is selected and the live preview morphs with a stationary pad',()=>{
+  const h=harness(),field=k=>h.q('[data-field="'+k+'"]'),choose=(k,value)=>{const input=field(k).querySelector('select');input.value=value;input.emit('input');};
+  assert.equal(field('juliaOrbit').hidden,false);assert.equal(field('juliaOrbitB').hidden,true);
+  h.action('play').click();h.advance(50);
+  const readout=h.q('[data-pad-readout]').textContent,first=h.q('[data-preview]').lastFrame.data.slice();
+  h.advance(600);assert.notDeepEqual(h.q('[data-preview]').lastFrame.data,first);assert.equal(h.q('[data-pad-readout]').textContent,readout);assert.equal(h.action('play').textContent,'Pause');
+  choose('sourceA','radial');assert.equal(field('juliaOrbit').hidden,true);
+  const enable=field('layerB').querySelector('input');enable.checked=true;enable.emit('input');
+  choose('sourceB','julia');assert.equal(field('juliaOrbitB').hidden,false);assert.equal(field('juliaCyclesB').hidden,false);
+  const targets=h.q('[aria-label="Route 1 target"]').querySelectorAll('option').map(o=>o.value);
+  assert.ok(targets.includes('juliaOrbitB')&&!targets.includes('juliaOrbit'));
+});
 test('arp cursor follows the musical pattern, preserves the base XY anchor and returns to it on rests',()=>{
   const state=E.defaults(),v={...state.values,pattern:'octaves',octaves:3,steps:3,direction:'up',division:'8',gate:50},base={x:.4,y:.6};
   const first=E.arpDisplay(v,base,E.timing(v,0),true),second=E.arpDisplay(v,base,E.timing(v,.5),true),third=E.arpDisplay(v,base,E.timing(v,1),true);
