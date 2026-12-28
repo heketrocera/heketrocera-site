@@ -588,6 +588,34 @@
     let p=44;for(const c of chunks)for(const s of c){v.setInt16(p,s,true);p+=2;}
     return out;
   }
+  // Decode local audio, including supported container soundtracks, without
+  // enabling an AudioContext, permissions, playback or recording.
+  async function decodeLocalAudio(file,env,maxSeconds=MAX_TAKE_SECONDS){
+    if(file.size>64*1024*1024)throw Error("File exceeds 64 MiB. Choose a smaller excerpt.");
+    const Offline=env.OfflineAudioContext||env.webkitOfflineAudioContext;
+    if(!Offline)throw Error("Local audio decoding is unavailable in this browser.");
+    const media=env.document.createElement(file.type?.startsWith("audio/")?"audio":"video"),url=env.URL.createObjectURL(file);
+    media.preload="metadata";media.muted=true;
+    try{
+      await new Promise((resolve,reject)=>{
+        let timer;const clear=()=>{env.clearTimeout(timer);media.onloadedmetadata=media.onerror=null;};
+        media.onloadedmetadata=()=>{clear();resolve();};
+        media.onerror=()=>{clear();reject(Error("Browser cannot read this audio or video container."));};
+        timer=env.setTimeout(()=>{clear();reject(Error("Media metadata timed out."));},10000);
+        media.src=url;media.load();
+      });
+      if(!Number.isFinite(media.duration)||media.duration<=0||media.duration>maxSeconds)throw Error("Choose a media excerpt of "+maxSeconds+" seconds or less.");
+    }finally{media.removeAttribute("src");media.load();env.URL.revokeObjectURL(url);}
+    let buffer;try{buffer=await new Offline(1,1,44100).decodeAudioData(await file.arrayBuffer());}
+    catch{throw Error("This container's audio track could not be decoded locally. Try a WAV, MP3 or supported audio-only export.");}
+    if(!buffer.length||!buffer.numberOfChannels||buffer.duration>maxSeconds+.05)throw Error("No usable audio track within the duration limit.");
+    return buffer;
+  }
+  function decodedWav(buffer){
+    const channels=Math.min(2,buffer.numberOfChannels),tracks=Array.from({length:channels},(_,i)=>buffer.getChannelData(i)),pcm=new Int16Array(buffer.length*channels);
+    for(let i=0;i<buffer.length;i++)for(let c=0;c<channels;c++){const n=clamp(tracks[c][i],-1,1);pcm[i*channels+c]=Math.round(n*(n<0?32768:32767));}
+    return new Blob([encodeWav([pcm],buffer.sampleRate,channels)],{type:"audio/wav"});
+  }
   class Recorder{
     constructor(graph,env,url){this.graph=graph;this.env=env;this.url=url;this.chunks=[];this.frames=0;this.node=null;this.stopped=false;}
     async start(onTime,onLimit,options={}){
@@ -715,6 +743,8 @@
         if(this.held&&this.arp.checked)this.refreshPerformanceMode();
       });
       this.download.addEventListener("click",()=>this.save());
+      this.importEpoch=0;this.importFile=get("import-file");
+      this.importFile?.addEventListener("change",()=>{const f=this.importFile.files?.[0];this.importFile.value="";if(f)this.importTake(f);});
       this.consent.addEventListener("change",()=>this.updateUI());
       for(const name of ["wave","filter","effect","resonance","feedback","wet","volume","attack","decay","sustain","release","octave"])this[name].addEventListener("input",()=>this.apply());
       this.surface.addEventListener("pointerdown",e=>this.pointerDown(e));
@@ -1174,6 +1204,7 @@
       this.record.disabled=!this.active||recording||this.loopBusy||!permission||tooLong;
       this["record-stop"].disabled=!this.recorder||this.recordStopAt!==null;this["record-stop"].textContent=this.recordMode==="overdub"?"Cancel overdub":this.fixedRecording?"Cancel quantised take":"■ Stop recording";
       this.download.disabled=!this.blob||recording;
+      if(this.importFile)this.importFile.disabled=recording||this.loopBusy||this.stopping;
       this.consent.disabled=!mic||recording;
       this["loop-play"].disabled=!this.active||!this.blob||this.loopBusy||recording;
       this["loop-play"].textContent=this.loopPlaying?"Ⅱ Pause":this.loopPaused?"▶ Resume":"▶ Play loop";
@@ -1480,6 +1511,17 @@
       if(this.loopRate)this.loopRate.value=1;
       this.loopOffset=0;this.loopPaused=false;this.updateTransport();
     }
+    async importTake(file){
+      if(this.recorder||this.recordPreparing||this.loopBusy||this.stopping)return;
+      const token=++this.importEpoch;this.loopBusy=true;this.updateUI();this.status.textContent="Decoding local audio track…";
+      try{
+        const buffer=await decodeLocalAudio(file,this.env);if(token!==this.importEpoch)return;const blob=decodedWav(buffer);
+        this.stopLoop();this.previousBlob=this.blob;this.previousDuration=this.takeDuration;this.previousBeats=this.takeBeats;
+        this.blob=blob;this.takeDuration=buffer.duration;this.takeBeats=null;this.loopBuffer=null;this.resetTransportSettings();
+        this.timer.textContent=formatTime(this.takeDuration);this.status.textContent="Imported "+file.name+" · enable the pad to play or process the loop.";
+      }catch(error){if(token===this.importEpoch)this.status.textContent=(error.message||"Import failed.")+" Previous take retained.";}
+      finally{if(token===this.importEpoch){this.loopBusy=false;this.updateUI();}}
+    }
     undoTake(){
       if(!this.previousBlob||this.recorder||this.recordPreparing||this.loopBusy)return;
       this.stopLoop();this.blob=this.previousBlob;this.takeDuration=this.previousDuration;this.takeBeats=this.previousBeats;
@@ -1609,7 +1651,7 @@
       this.stopping=true;++this.generation;this.active=false;this.starting=false;this.crusherEnabled=false;this.crusherPending=false;this.crusherError="";this.audio.muted=true;this.releaseNote({cancelPending:true});this.updateUI();
       this.stopFollow(release&&!this.micHeld);if(release)this.input.release(this);this.micHeld=false;
       await this.stopRecording(this.recordMode!=="overdub"&&!this.fixedRecording&&!this.snapRecording);
-      this.recordPreparing=false;this.recordMode=null;this.fixedRecording=false;this.snapRecording=false;this.recordStart=null;this.recordGrid=null;this.recordStopAt=null;this.loopBusy=false;this.stopLoop();this.loopBuffer=null;this.arpeggiator=null;
+      this.importEpoch++;this.recordPreparing=false;this.recordMode=null;this.fixedRecording=false;this.snapRecording=false;this.recordStart=null;this.recordGrid=null;this.recordStopAt=null;this.loopBusy=false;this.stopLoop();this.loopBuffer=null;this.arpeggiator=null;
       if(this.graph)this.scope?.clearPad?.(this.graph.analyser);
       this.audio.pause();this.audio.srcObject=null;
       this.graph?.dispose();this.graph=null;
@@ -1620,5 +1662,5 @@
   const timeNow=env=>env.performance.now();
   const formatLoopTime=seconds=>seconds<60?Math.max(0,seconds).toFixed(2)+" s":formatTime(seconds);
   const formatTime=seconds=>String(Math.floor(seconds/60)).padStart(2,"0")+":"+String(Math.floor(seconds%60)).padStart(2,"0");
-  return {Pad,PadGraph,Recorder,Arpeggiator,Metronome,envelopeBlend,pinkNoise,fmParameters,adsrCurve,pathHandle,pathSegment,pathSegmentCommand,pathPosition,arpNote,arpInterval,padNote,manualKey,cutoff,encodeWav,tempoGrid,barLength,gridTime,gridPosition,loopPosition,loopBoundary,reverseAudioBuffer};
+  return {Pad,PadGraph,Recorder,Arpeggiator,Metronome,envelopeBlend,pinkNoise,fmParameters,adsrCurve,pathHandle,pathSegment,pathSegmentCommand,pathPosition,arpNote,arpInterval,padNote,manualKey,cutoff,encodeWav,decodeLocalAudio,decodedWav,tempoGrid,barLength,gridTime,gridPosition,loopPosition,loopBoundary,reverseAudioBuffer};
 });

@@ -95,6 +95,7 @@
       this.layout=this.load();this.apply();
       this.loadFree();
       this.setArranging(false);this.syncFreeMode();
+      this.env.HeketroceraCookies?.subscribe?.((choice,previous)=>{if(choice?.workspace&&!previous?.workspace){try{if(!this.env.localStorage.getItem(STORAGE))this.save();if(!this.env.localStorage.getItem(FREE_STORAGE))this.saveFree();}catch{}}});
       this.env.addEventListener?.("resize",()=>{this.syncFreeMode();if(this.freeActive)this.applyFree();});
       if(this.env.ResizeObserver&&this.board){
         this.observer=new this.env.ResizeObserver(()=>{

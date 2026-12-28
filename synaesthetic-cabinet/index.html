@@ -22,6 +22,8 @@
   <link rel="stylesheet" href="../assets/toy-graph.css">
   <link rel="icon" type="image/png" href="../assets/images/HeketroceraFavicon.png">
   <script src="../assets/cookie-consent.js" defer></script>
+  <link rel="stylesheet" href="../assets/cabinet-session.css">
+  <script src="../assets/cabinet-session.js" defer></script>
   <script src="../assets/kaoss-pad.js" defer></script>
   <script src="../assets/image-toys-engine.js" defer></script>
   <script src="../assets/audio-workspace.js" defer></script>
@@ -71,6 +73,13 @@
       </div>
     </div>
     <p class="it-flash-warning" id="st-warning"><strong>Photosensitivity warning:</strong> The Synaesthetic Cabinet can produce flashing, flickering and high-contrast imagery and sudden sounds. Playback starts paused and sound disabled. Take care when playing or sharing outputs.</p>
+    <div class="cabinet-session" data-cabinet-session aria-label="Session controls">
+          <button type="button" data-session-action="remember" aria-pressed="false" title="Remember settings in this browser for all cabinets">Remember session</button>
+          <button type="button" data-session-action="reset">Reset session</button>
+          <button type="button" data-session-action="randomise">Randomise</button>
+          <details><summary>Lock functions</summary><div data-session-locks></div></details>
+          <p data-session-status role="status"></p>
+        </div>
     <p class="it-status st-project-status" data-layout-status role="status"></p>
     <p class="it-status st-project-status" data-project-status role="status"></p>
     <div class="it-grid st-grid" data-panels data-layout-mode="docked">

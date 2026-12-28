@@ -1,0 +1,11 @@
+.cabinet-session{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;margin:.6rem 0 1rem;padding:.65rem;border:1px solid currentColor}
+.cabinet-session button,.cabinet-session summary{font:inherit;cursor:pointer}
+.cabinet-session button{padding:.35rem .55rem;border:1px solid currentColor;background:transparent;color:inherit}
+.cabinet-session button:focus-visible,.cabinet-session summary:focus-visible{outline:2px solid #f4d997;outline-offset:2px}
+.cabinet-session button[aria-pressed="true"]{background:#f4d997;color:#100d14;border-color:#f4d997}
+.cabinet-session details{position:relative}
+.cabinet-session details[open]{flex-basis:100%}
+.cabinet-session [data-session-locks]{display:flex;flex-wrap:wrap;gap:.5rem 1rem;margin-top:.6rem}
+.cabinet-session label{display:inline-flex;align-items:center;gap:.25rem}
+.cabinet-session [data-session-status]{flex-basis:100%;margin:0;font-size:.82rem}
+.cabinet-session [data-session-status]:empty{display:none}

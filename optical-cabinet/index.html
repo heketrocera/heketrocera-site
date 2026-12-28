@@ -22,6 +22,8 @@
   <link rel="stylesheet" href="../assets/toy-graph.css">
   <link rel="icon" type="image/png" href="../assets/images/HeketroceraFavicon.png">
   <script src="../assets/cookie-consent.js" defer></script>
+  <link rel="stylesheet" href="../assets/cabinet-session.css">
+  <script src="../assets/cabinet-session.js" defer></script>
   <script src="../assets/kaoss-pad.js" defer></script>
   <script src="../assets/image-toys-engine.js" defer></script>
   <script src="../assets/image-toys-export.js" defer></script>
@@ -69,6 +71,14 @@
       </div>
     </div>
     <p class="it-flash-warning" id="flash-warning"><strong>Photosensitivity warning:</strong> The Optical Cabinet can produce rapid flashing, flickering and high-contrast patterns that may trigger seizures or discomfort in people with photosensitivity. Playback starts paused. Take care when playing or sharing animated outputs.</p>
+    <div class="cabinet-session" data-cabinet-session aria-label="Session controls">
+          <button type="button" data-session-action="remember" aria-pressed="false" title="Remember settings in this browser for all cabinets">Remember session</button>
+          <button type="button" data-session-action="layout" aria-pressed="false">Remember layout</button>
+          <button type="button" data-session-action="reset">Reset session</button>
+          <button type="button" data-session-action="randomise">Randomise</button>
+          <details><summary>Lock functions</summary><div data-session-locks></div></details>
+          <p data-session-status role="status"></p>
+        </div>
     <p class="it-note it-layout-help" data-layout-help hidden>Drag window grips or use the arrow buttons to arrange windows.</p>
     <div class="it-grid" data-panels data-layout-mode="docked">
       <section class="it-panel it-preview" data-panel="preview" aria-labelledby="preview-title">

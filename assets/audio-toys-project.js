@@ -121,6 +121,16 @@
         this.file.click();
       });
       this.file.addEventListener("change",()=>this.open());
+      const groups={"Oscillator":["wave","octave","manual-key"],"Filter & effects":["filter","effect","resonance","feedback","wet"],"Note & pitch envelope":["attack","decay","sustain","release","pitch-amount","pitch-decay"],"FM":["fm-wave","fm-ratio","fm-index","fm-high","fm-low"],"Dual envelope":["env-a-shape","env-a-rate","env-b-shape","env-b-rate","env-mix"],"Arpeggiator":["arp","arp-bpm","arp-division","arp-direction","arp-pattern","arp-steps","arp-octaves","arp-gate"],"Bitcrusher":["crusher-bits","crusher-rate","crusher-mix"],"Pad / graph":["path-beats","path-motion"]};
+      const capture=()=>projectData(this.root,this.pad,this.key,this.spectrum),restore=document=>applyProject(readProject(document,this.root),this);
+      this.session=this.env.CabinetSession?.attach({root:this.root,env:this.env,kind:"acoustic",capture,restore,reset:restore,busy:()=>audioBusy(this),
+        groups:Object.keys(groups),randomise:locks=>{
+          const doc=capture(),S=this.env.CabinetSession;
+          S.randomise(doc.controls,fields(this.root),key=>Object.keys(groups).find(g=>groups[g].includes(key.replace("data-pad-",""))),locks);
+          if(!locks.has("Pad / graph")){doc.pad.position={x:Math.random(),y:Math.random()};if(doc.pad.surfaceMode==="graph")doc.pad.pathPoints=Array.from({length:4},()=>({x:.1+.8*Math.random(),y:.1+.8*Math.random()}));}
+          if(!locks.has("Bitcrusher"))doc.pad.crusherEnabled=Math.random()<.5;
+          restore(doc);
+        }});
     }
     save(){
       try{
@@ -139,7 +149,7 @@
         if(file.size>1024*1024)throw Error("Project JSON exceeds 1 MB.");
         const project=readProject(JSON.parse(await file.text()),this.root);
         if(token!==this.epoch)return;
-        applyProject(project,this);
+        applyProject(project,this);this.session?.save();
         this.status.textContent="Project opened. Audio remains off."+ (this.pad.blob?" Existing WAV take retained; the project does not contain audio.":"");
       }catch(error){if(token===this.epoch)this.status.textContent="Could not open project: "+(error.message||"Invalid JSON");}
     }

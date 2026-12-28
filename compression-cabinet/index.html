@@ -22,6 +22,8 @@
   <link rel="stylesheet" href="../assets/toy-graph.css">
   <link rel="icon" type="image/png" href="../assets/images/HeketroceraFavicon.png">
   <script src="../assets/cookie-consent.js" defer></script>
+  <link rel="stylesheet" href="../assets/cabinet-session.css">
+  <script src="../assets/cabinet-session.js" defer></script>
   <script src="../assets/kaoss-pad.js" defer></script>
   <script src="../assets/image-toys-engine.js" defer></script>
   <script src="../assets/audio-workspace.js" defer></script>
@@ -75,6 +77,13 @@
       </div>
     </div>
     <p class="it-flash-warning" id="cc-warning"><strong>Photosensitivity warning:</strong> Compression and corrupted data can produce rapid changes, flashing images and abrupt sounds. Playback starts paused and silent.</p>
+    <div class="cabinet-session" data-cabinet-session aria-label="Session controls">
+          <button type="button" data-session-action="remember" aria-pressed="false" title="Remember settings in this browser for all cabinets">Remember session</button>
+          <button type="button" data-session-action="reset">Reset session</button>
+          <button type="button" data-session-action="randomise">Randomise</button>
+          <details><summary>Lock functions</summary><div data-session-locks></div></details>
+          <p data-session-status role="status"></p>
+        </div>
     <p class="it-status cc-layout-status" data-layout-status role="status"></p>
     <div class="it-export"><button type="button" data-action="cancel" hidden disabled>Cancel export</button></div><progress data-progress value="0" max="1" aria-label="Export progress" hidden></progress><p class="it-status" data-export-status role="status"></p>
     <div class="it-grid cc-grid" data-panels data-layout-mode="docked">
@@ -89,7 +98,8 @@
           </div>
         </header>
         <div class="it-panel-body"><div class="it-pair"><label>Built-in source<select data-key="pattern"><option value="bars" selected>Colour bars</option><option value="gradient">Colour / tonal gradient</option><option value="chroma">Chroma resolution chart</option><option value="zone">Zone plate</option><option value="noise">Seeded noise</option><option value="alpha">Transparency ramp</option><option value="tone">Audio · 440 Hz tone</option><option value="sweep">Audio · frequency sweep</option><option value="synth">Audio · synth patch</option></select></label><label>Working longest edge<select data-key="resolution"><option value="160">160 px</option><option value="320" selected>320 px</option><option value="480">480 px</option><option value="640">640 px</option></select></label></div><button type="button" data-action="pattern" >Use test source</button>
-<label>Import media or project JSON <input type="file" data-source-file accept="image/*,audio/*,video/*,.json,.qoi,.ppm,.pgm,.pbm,.pnm,.tga,.pcx,.hdr,.rgbe,.flif,.jxl,.jp2,.bpg,.mkv,.ogg,.wav,.flac"></label>
+<label>Import image, audio, video or project JSON <input type="file" data-source-file accept="image/*,audio/*,video/*,.json,.qoi,.ppm,.pgm,.pbm,.pnm,.tga,.pcx,.hdr,.rgbe,.flif,.jxl,.jp2,.bpg,.mkv,.ogg,.wav,.flac"></label>
+<div class="it-export"><button type="button" data-action="video-audio" hidden>Use video soundtrack</button><button type="button" data-action="return-video" hidden>Return to video</button></div>
 <dl class="cc-inspector" data-inspector aria-label="Source metadata"></dl>
 <div data-attach-group hidden><label>Project image channel<select data-attach-channel></select></label><label>Reattach local image <input type="file" data-attach-file accept="image/*,.qoi,.ppm,.pgm,.pbm,.tga,.pcx,.hdr,.rgbe"></label></div>
 <div class="it-export" data-project-audio hidden><button type="button" data-action="patch-audio" >Render patch audio</button><button type="button" data-action="patch-image" >Return to project image</button></div><p class="it-note" data-source-note></p></div>

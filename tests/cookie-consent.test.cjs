@@ -1,7 +1,7 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path');
-const {KEY,TTL,VERSION,CATEGORIES,WORKSPACE_KEYS,IMAGE_WORKSPACE_KEY,SIGNAL_WORKSPACE_KEY,COMPRESSION_WORKSPACE_KEY,all,createConsent,applyMedia}=require('../assets/cookie-consent.js');
+const {KEY,TTL,VERSION,CATEGORIES,WORKSPACE_KEYS,IMAGE_WORKSPACE_KEY,SIGNAL_WORKSPACE_KEY,COMPRESSION_WORKSPACE_KEY,CABINET_SESSION_KEYS,all,createConsent,applyMedia}=require('../assets/cookie-consent.js');
 
 function storageHarness(){
   const values=new Map(),read=[],written=[],removed=[];
@@ -19,7 +19,7 @@ test('no decision is fail-closed: only essential choice is inspected or saved',(
   assert.deepEqual(h.read,[KEY]);assert.deepEqual(h.written,[]);
   consent.set(all(false));
   assert.deepEqual(h.written,[KEY]);
-  assert.deepEqual(h.removed,[...WORKSPACE_KEYS,IMAGE_WORKSPACE_KEY,SIGNAL_WORKSPACE_KEY,COMPRESSION_WORKSPACE_KEY]);
+  assert.deepEqual(h.removed,[...WORKSPACE_KEYS,IMAGE_WORKSPACE_KEY,SIGNAL_WORKSPACE_KEY,COMPRESSION_WORKSPACE_KEY,...CABINET_SESSION_KEYS]);
   const next=createConsent(h.storage,()=>2000);
   assert.equal(next.get().expiresAt,1000+TTL);
   assert.equal(next.allows('youtube'),false);

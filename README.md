@@ -543,3 +543,9 @@ both may be modulated.
 In free-position arranging mode, the Acoustic, Optical, Synaesthetic and
 Compression Cabinets use matching 24-pixel workspace grids. The grid is a
 layout guide, not a snap constraint, and disappears when arranging is done.
+
+### Cabinet sessions and randomisation
+
+All four Cabinets offer **Remember session**, **Reset session**, and **Randomise** with a function-group lock menu. Session permission is separate from the existing per-Cabinet layout permissions. Sessions restore validated local project settings and locks, with playback and sound off; uploaded media and recorded takes are not stored. Reset restores initial settings and clears randomisation locks without resetting window geometry. It does not delete an Acoustic recording.
+
+The Acoustic loop deck accepts local audio files and supported video soundtracks (up to 64 MiB / five minutes), which it converts to PCM WAV for looping, effects and downloading. Compression accepts local image, audio, video and JSON inputs; **Use video soundtrack** and **Return to video** switch between the two tracks of a supported video. Its audio processing retains the existing 30-second duration limit. Browser support determines which source containers and codecs can be decoded.

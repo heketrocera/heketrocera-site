@@ -330,7 +330,7 @@
       // Remove the previous project's imported image rather than treating it
       // as part of a newly opened JSON file.
       ++uploadEpoch;upload?.close?.();upload=null;renderer.uploads.a=renderer.uploads.b=null;q("[data-upload]").value="";q("[data-upload-note]").textContent="If this project uses an imported image, choose the file again.";
-      state=next;selected=-1;features={};reanchor(0);tunnelTransport=E.tunnelClock();renderer.reset();updateControls();drawPath();drawRoutes();invalidate();projectStatus("Project opened · motion and sound off.");
+      state=next;selected=-1;features={};reanchor(0);tunnelTransport=E.tunnelClock();renderer.reset();updateControls();drawPath();drawRoutes();invalidate();session?.save();projectStatus("Project opened · motion and sound off.");
     }catch(error){if(token===projectEpoch)projectStatus("Could not open project: "+error.message);}
     finally{if(token===projectEpoch){opening=false;updateTransport();}}
   }
@@ -411,4 +411,26 @@
   q("[data-scan-toggle]").addEventListener("change",()=>q("[data-scanline]").hidden=!q("[data-scan-toggle]").checked);
   env.addEventListener("pagehide",()=>{if(layout.gesture)layout.finish();pause();disableSound();});doc.addEventListener("visibilitychange",()=>{if(doc.hidden&&playing)pause("Paused because the page is hidden.");});
   reflectLayout();updateTransport();invalidate();
+  const S=env.CabinetSession;
+  const groupFor=k=>{
+    if(["wave","key","octave","pitch"].includes(k))return "Oscillator";
+    if(k.startsWith("crusher"))return "Audio bitcrusher";
+    if(k.startsWith("fm")&&k!=="fmTrimDb")return "FM";
+    if(["filter","cutoff","resonance","effect","wet","feedback"].includes(k))return "Filter & effects";
+    if(["attack","decay","sustain","release","pitchAmount","pitchDecay"].includes(k))return "Note & pitch envelope";
+    if(["arp","steps","octaves","division","direction","pattern","gate"].includes(k))return "Arpeggiator";
+    if(["shapeA","shapeB","rateA","rateB","blend","smooth"].includes(k))return "Dual envelope";
+    if(["mode","motion","x","y"].includes(k))return "XY pad / graph";
+    if(["rgb","pixel","pixelBits"].includes(k))return "Visual effects";
+    if(["textMode","textAmount"].includes(k))return "Typography";
+    if(["sourceA","frequency","low","high","angle","distortion","blendA","opacityA","power","iterations","juliaReal","juliaImag","mandelX","mandelY","depth"].includes(k)||E.parameterDefs.some(([name])=>E.parameterKey("A",name)===k))return "Channel A";
+    if(["sourceB","layerB","frequencyB","blendB","opacity","lowB","highB","angleB","distortionB"].includes(k)||E.parameterDefs.some(([name])=>E.parameterKey("B",name)===k)||["powerB","iterationsB","juliaRealB","juliaImagB","mandelXB","mandelYB"].includes(k))return "Channel B";
+  };
+  const restore=doc=>{state=E.validate(doc);selected=-1;gesture=null;features={};reanchor(0);tunnelTransport=E.tunnelClock();renderer.reset();updateControls();drawPath();drawRoutes();updateTransport();invalidate();};
+  const session=S?.attach({root,env,kind:"synaesthetic",capture:()=>E.project(state),restore,reset:restore,busy:()=>!!(playing||graph||starting||opening||recording),
+    groups:[...new Set(Object.keys(E.schema).map(groupFor).filter(Boolean))],randomise:locks=>{
+      const doc=E.project(state);S.randomise(doc.values,Object.entries(E.schema).map(([key,d])=>({key,...d})),groupFor,locks);
+      if(!locks.has("XY pad / graph")&&doc.values.mode==="graph")doc.points=Array.from({length:4},()=>({x:.1+.8*Math.random(),y:.1+.8*Math.random()}));
+      restore(doc);
+    }});
 })();

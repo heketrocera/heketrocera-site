@@ -108,6 +108,33 @@
       this.env.HeketroceraCookies?.subscribe((choice,previous)=>this.onConsentChange(choice,previous));
       this.updateFontPermission();this.sync();this.render(false);
       this.doc.fonts?.ready.then(()=>this.mark(true)).catch(()=>{});
+      const S=this.env.CabinetSession,groups=["Channel A","Channel B","Channel C","Channel D","Typography","Dual modulation","XY modulation","Output background",...Object.keys(this.state.effects).map(k=>"Effect: "+k)];
+      const capture=()=>{const d=X.projectData(this.state,{});if(this.pendingProjectFont)d.state.text.font=this.pendingProjectFont;return d;};
+      const restore=doc=>{
+        const {state}=X.readProject(doc,X.rulesFromControls(this.all("[data-key]")));
+        this.pendingProjectFont=E.FONTS.includes(state.text.font)?state.text.font:null;
+        if(this.pendingProjectFont){state.text.font=E.defaults().text.font;}
+        this.fontEpoch++;this.pendingFontSheet?.remove();this.pendingFontSheet=null;this.fontSheet?.remove();this.fontSheet=null;this.fontBusy=false;
+        this.state=state;this.playing=false;this.phase=0;this.selected=-1;this.gesture=null;this.xyKeyHeld=false;
+        this.renderer.reset();this.updateFontPermission();this.sync();this.render(false);
+        if(this.pendingProjectFont&&this.env.HeketroceraCookies?.allows("googleFonts"))this.shuffleFont(this.pendingProjectFont);
+      };
+      this.session=S?.attach({root:this.root,env:this.env,kind:"optical",capture,restore,reset:restore,groups,busy:()=>!!(this.exporting||this.liveRecording),
+        randomise:locks=>{
+          const next=capture().state,groupFor=k=>{
+            if(/^[abcd]\./.test(k))return next.layerOrder.includes(k[0])&&!["visible","transparent"].includes(k.split(".")[1])?"Channel "+k[0].toUpperCase():null;
+            if(k.startsWith("effects."))return "Effect: "+k.split(".")[1];
+            if(k.startsWith("text.")&&k!=="text.word")return "Typography";
+            if(k.startsWith("mod."))return "Dual modulation";
+            if(k.startsWith("xy."))return "XY modulation";
+            if(["output.colour","output.background"].includes(k))return "Output background";
+          };
+          S.randomise(next,X.rulesFromControls(this.all("[data-key]")),groupFor,locks,E.get,E.set);
+          if(!locks.has("XY modulation")){next.xy.x=Math.random();next.xy.y=Math.random();if(next.xy.mode==="graph")next.xy.points=Array.from({length:4},()=>({x:Math.random(),y:Math.random()}));}
+          next.text.font=this.state.text.font;E.repairTargets(next);this.state=next; // Keep the current external font and local media.
+          if(this.pendingProjectFont)this.state.text.font=E.defaults().text.font;
+          this.renderer.reset();this.sync();this.render(false);
+        }});
       this.env.requestAnimationFrame(now=>this.tick(now));
     }
     panelIds(){return this.initialPanels.map(panel=>panel.dataset.panel);}
@@ -416,7 +443,7 @@
         const faces=await Promise.race([this.doc.fonts.load('32px "'+font+'"',"Aa"),timeout]);
         if(!faces.length||!faces.some(face=>face.status==="loaded"))throw Error("Typeface was not available");
         if(token!==this.fontEpoch||consent.allows("googleFonts")!==true){link.remove();return;}
-        this.fontSheet?.remove();this.fontSheet=link;this.state.text.font=font;this.pendingProjectFont=null;status.textContent="Google Fonts · loaded";
+        this.fontSheet?.remove();this.fontSheet=link;this.state.text.font=font;this.pendingProjectFont=null;status.textContent="Google Fonts · loaded";this.session?.save();
       }catch(err){link.remove();if(token===this.fontEpoch)status.textContent="Could not load "+font+". Kept the previous typeface; press Font to try another.";}
       finally{if(this.pendingFontSheet===link)this.pendingFontSheet=null;if(token===this.fontEpoch){this.fontBusy=false;this.sync();}}
     }
@@ -431,7 +458,7 @@
         if(image.naturalWidth*image.naturalHeight>40_000_000)throw Error("Image exceeds 40 megapixels");
         if(token!==this.uploadEpoch[id])return;
         // Only publish a decoded image. Animation exports snapshot the upload references.
-        this.uploads[id]=image;(this.projectAssets??={})[id]=file.name;label.textContent=file.name;this.renderer.reset();if(!this.exporting)this.status("Image loaded locally into channel "+id.toUpperCase()+".");this.mark();
+        this.uploads[id]=image;(this.projectAssets??={})[id]=file.name;this.session?.save();label.textContent=file.name;this.renderer.reset();if(!this.exporting)this.status("Image loaded locally into channel "+id.toUpperCase()+".");this.mark();
       }catch(err){if(token===this.uploadEpoch[id])this.status("Could not open that image. Try a PNG, JPEG or WebP.");}
       finally{this.env.URL.revokeObjectURL(url);}
     }
@@ -462,7 +489,7 @@
         for(const [id,name] of Object.entries(data.assets))this.q('[data-upload-name="'+id+'"]').textContent="Reattach: "+name;
         this.state=data.state;this.playing=false;this.phase=0;this.selected=-1;this.gesture=null;this.xyKeyHeld=false;
         this.renderer.reset();this.updateFontPermission();this.sync();this.render(false);
-        this.status("Project opened"+(Object.keys(data.assets).length?" · reattach the named media":"")+(this.pendingProjectFont?" · load saved typeface if wanted":"")+".");
+        this.session?.save();this.status("Project opened"+(Object.keys(data.assets).length?" · reattach the named media":"")+(this.pendingProjectFont?" · load saved typeface if wanted":"")+".");
       }catch(err){this.status("Could not open project: "+(err.message||"Invalid JSON"));}
     }
     syncPanelTools(){

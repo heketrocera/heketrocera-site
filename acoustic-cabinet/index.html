@@ -19,6 +19,8 @@
   <script src="../assets/site-navigation.js" defer></script>
   <link rel="stylesheet" href="../assets/cookie-consent.css">
   <script src="../assets/cookie-consent.js" defer></script>
+  <link rel="stylesheet" href="../assets/cabinet-session.css">
+  <script src="../assets/cabinet-session.js" defer></script>
   <link rel="stylesheet" href="../assets/audio-toys.css">
   <link rel="stylesheet" href="../assets/toy-graph.css">
   <script src="../assets/audio-toys-analysis.js" defer></script>
@@ -105,6 +107,14 @@
         <p data-workspace-help hidden>Drag a window by its grip into any dock, or choose a dock and use the arrow buttons.</p>
         <p data-workspace-status role="status" class="workspace-status"></p>
       </div>
+      <div class="cabinet-session" data-cabinet-session aria-label="Session controls">
+          <button type="button" data-session-action="remember" aria-pressed="false" title="Remember settings in this browser for all cabinets">Remember session</button>
+          <button type="button" data-session-action="layout" aria-pressed="false">Remember layout</button>
+          <button type="button" data-session-action="reset">Reset session</button>
+          <button type="button" data-session-action="randomise">Randomise</button>
+          <details><summary>Lock functions</summary><div data-session-locks></div></details>
+          <p data-session-status role="status"></p>
+        </div>
       <div class="audio-dock dock-wide" data-dock-zone="top" aria-label="Top full-width dock">
         <section class="audio-instrument audio-module" data-audio-module="key" data-key-instrument data-state="idle" aria-labelledby="key-title">
               <h2 id="key-title">Chromatic Key Visualiser</h2>
@@ -479,6 +489,8 @@
                                 <output class="pad-instruction" data-pad-grid-duration hidden></output>
                                 <p class="pad-instruction">Quantise captures whole 4/4 bars and snaps synth notes. Snap recording replaces the fixed length with grid-aligned manual start and stop. A playing loop defines the grid.</p>
                               </fieldset>
+                              <label>Import audio or video soundtrack <input type="file" data-pad-import-file accept="audio/*,video/*,.wav,.mp3,.flac,.ogg,.opus,.m4a,.mp4,.webm,.mov,.mkv"></label>
+                              <p class="pad-instruction">Loads a local audio track into the loop deck (up to five minutes; browser-supported codecs).</p>
                               <div class="pad-record-controls">
                                 <button type="button" data-pad-record disabled>● Record</button>
                                 <button type="button" data-pad-record-stop disabled>■ Stop recording</button>

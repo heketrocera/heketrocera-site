@@ -7,13 +7,14 @@
 })(typeof window==="object"?window:globalThis,function(){
   "use strict";
   const KEY="heketrocera.cookie-preferences.v1";
-  const VERSION=4,TTL=90*24*60*60*1000;
-  const CATEGORIES=["youtube","adobe","workspace","imageWorkspace","signalWorkspace","compressionWorkspace","googleFonts"];
-  const LEGACY_CATEGORIES={1:["youtube","adobe","workspace"],2:["youtube","adobe","workspace","imageWorkspace","googleFonts"],3:["youtube","adobe","workspace","imageWorkspace","signalWorkspace","googleFonts"]};
+  const VERSION=5,TTL=90*24*60*60*1000;
+  const CATEGORIES=["youtube","adobe","workspace","imageWorkspace","signalWorkspace","compressionWorkspace","googleFonts","cabinetSessions"];
+  const LEGACY_CATEGORIES={1:["youtube","adobe","workspace"],2:["youtube","adobe","workspace","imageWorkspace","googleFonts"],3:["youtube","adobe","workspace","imageWorkspace","signalWorkspace","googleFonts"],4:["youtube","adobe","workspace","imageWorkspace","signalWorkspace","compressionWorkspace","googleFonts"]};
   const WORKSPACE_KEYS=["heketrocera.audio-workspace.layout.v1","heketrocera.audio-workspace.free.v1"];
   const IMAGE_WORKSPACE_KEY="heketrocera.image-workspace.layout.v1";
   const SIGNAL_WORKSPACE_KEY="heketrocera.signal-workspace.layout.v1";
   const COMPRESSION_WORKSPACE_KEY="heketrocera.compression-workspace.layout.v1";
+  const CABINET_SESSION_KEYS=["acoustic","optical","synaesthetic","compression"].map(kind=>"heketrocera.cabinet-session."+kind+".v1");
   const all=value=>Object.fromEntries(CATEGORIES.map(key=>[key,value===true]));
   function createConsent(storage,now=Date.now){
     const subscribers=new Set();
@@ -23,6 +24,7 @@
       if(!value?.imageWorkspace)remove(IMAGE_WORKSPACE_KEY);
       if(!value?.signalWorkspace)remove(SIGNAL_WORKSPACE_KEY);
       if(!value?.compressionWorkspace)remove(COMPRESSION_WORKSPACE_KEY);
+      if(!value?.cabinetSessions)CABINET_SESSION_KEYS.forEach(remove);
     };
     function read(){
       let raw;
@@ -147,6 +149,7 @@
           <label><input type="checkbox" data-cookie-category-choice="imageWorkspace"> Remember Optical Cabinet layout</label>
           <label><input type="checkbox" data-cookie-category-choice="signalWorkspace"> Remember Synaesthetic Cabinet layout</label>
           <label><input type="checkbox" data-cookie-category-choice="compressionWorkspace"> Remember Compression Cabinet layout</label>
+          <label><input type="checkbox" data-cookie-category-choice="cabinetSessions"> Remember Cabinet sessions (settings and locks only)</label>
           <label><input type="checkbox" data-cookie-category-choice="googleFonts"> Google Fonts typeface requests</label>
           <button type="button" data-cookie-save>Save preferences</button>
         </div>
@@ -201,5 +204,5 @@
     applyMedia(document,consent,env);scheduleExpiry();
     return Object.assign(consent,{openPreferences:trigger=>open(trigger,true)});
   }
-  return {KEY,TTL,VERSION,CATEGORIES,WORKSPACE_KEYS,IMAGE_WORKSPACE_KEY,SIGNAL_WORKSPACE_KEY,COMPRESSION_WORKSPACE_KEY,all,createConsent,applyMedia,mount};
+  return {KEY,TTL,VERSION,CATEGORIES,WORKSPACE_KEYS,IMAGE_WORKSPACE_KEY,SIGNAL_WORKSPACE_KEY,COMPRESSION_WORKSPACE_KEY,CABINET_SESSION_KEYS,all,createConsent,applyMedia,mount};
 });
