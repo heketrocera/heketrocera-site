@@ -81,7 +81,9 @@
 .cc-parameter-axes { display:flex; justify-content:space-between; gap:.5rem; color:var(--it-muted); font-size:.72rem; }
 .cc-parameter-chart output { display:block; margin:0; font-size:.78rem; }
 
-.cc-audio-transport { display:grid; gap:.5rem; min-width:0; padding:.6rem; border:1px solid #655033; border-radius:.25rem; background:#100e0b; }
+.cc-audio-excerpt, .cc-audio-transport { display:grid; gap:.5rem; min-width:0; padding:.6rem; border:1px solid #655033; border-radius:.25rem; background:#100e0b; }
 .cc-import-status { padding:.5rem; border-left:2px solid #c5ac75; overflow-wrap:anywhere; }
 .cc-import-status:empty { display:none; }
 .cc-import-status[data-state="error"] { color:#ffd0a0; border-color:#e6a36a; }
+
+.cc-audio-excerpt h3, .cc-audio-excerpt p { margin:0; }

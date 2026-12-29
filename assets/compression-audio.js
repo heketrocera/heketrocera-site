@@ -68,7 +68,7 @@
     }
     throw Error("Unsupported audio codec");
   }
-  function readWav(bytes){
+  function readWav(bytes,start=0,duration=C.MAX_AUDIO){
     const tag=(i,s)=>bytes.length>=i+s.length&&Array.from(s,(c,j)=>bytes[i+j]===c.charCodeAt(0)).every(Boolean);
     if(!tag(0,"RIFF")||!tag(8,"WAVE"))return null;
     const v=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);let fmt=null,data=null,fact=null;
@@ -80,19 +80,19 @@
     const {format,ch,rate,align,bits,spb}=fmt;if(ch<1||ch>2||rate<4000||rate>192000||!align)throw Error("Unsupported WAV channel or rate");
     if(format!==17){
       if(align!==ch||bits!==8)throw Error("Invalid G.711 framing");
-      const count=Math.floor(data.length/ch),n=Math.min(count,Math.floor(rate*C.MAX_AUDIO),fact??Infinity),channels=Array.from({length:ch},()=>new Float32Array(n)),fn=format===7?muDecode:aDecode;
-      for(let i=0;i<n;i++)for(let c=0;c<ch;c++)channels[c][i]=fn(data[i*ch+c]);
-      return {rate,channels,sourceBits:8,duration:count/rate,sourceCodec:format===7?"G.711 μ-law":"G.711 A-law"};
+      const count=Math.min(Math.floor(data.length/ch),fact??Infinity),{first,n}=C.audioRange(count,rate,start,duration),channels=Array.from({length:ch},()=>new Float32Array(n)),fn=format===7?muDecode:aDecode;
+      for(let i=0;i<n;i++)for(let c=0;c<ch;c++)channels[c][i]=fn(data[(first+i)*ch+c]);
+      return {rate,channels,sourceBits:8,duration:count/rate,start:first/rate,sourceCodec:format===7?"G.711 μ-law":"G.711 A-law"};
     }
     if(bits!==4||align<4*ch||(align-4*ch)%(4*ch)!==0||spb!==1+(align-4*ch)*2/ch)throw Error("Invalid IMA ADPCM block geometry");
-    const total=Math.floor(data.length/align)*spb,n=Math.min(total,fact??Infinity,rate*C.MAX_AUDIO),channels=Array.from({length:ch},()=>new Float32Array(n)),d=new DataView(data.buffer,data.byteOffset,data.byteLength);
-    for(let b=0;b*spb<n;b++){
-      const at=b*align,states=[];for(let c=0;c<ch;c++){const pred=d.getInt16(at+c*4,true),index=data[at+c*4+2];if(index>88)throw Error("Invalid IMA ADPCM index");states.push({pred,index});channels[c][b*spb]=pred/32768;}
+    const total=Math.min(Math.floor(data.length/align)*spb,fact??Infinity),{first,n}=C.audioRange(total,rate,start,duration),channels=Array.from({length:ch},()=>new Float32Array(n)),d=new DataView(data.buffer,data.byteOffset,data.byteLength);
+    for(let b=Math.floor(first/spb);n&&b*spb<first+n;b++){
+      const at=b*align,states=[];for(let c=0;c<ch;c++){const pred=d.getInt16(at+c*4,true),index=data[at+c*4+2];if(index>88)throw Error("Invalid IMA ADPCM index");states.push({pred,index});if(b*spb>=first)channels[c][b*spb-first]=pred/32768;}
       let i=at+4*ch;for(let off=1;off<spb;off+=8)for(let c=0;c<ch;c++)for(let j=0;j<8;j+=2){
-        const packed=data[i++],state=states[c];for(let k=0;k<2;k++){const val=imaStep(state,(packed>>(k*4))&15),p=b*spb+off+j+k;if(p<n)channels[c][p]=val/32768;}
+        const packed=data[i++],state=states[c];for(let k=0;k<2;k++){const val=imaStep(state,(packed>>(k*4))&15),p=b*spb+off+j+k-first;if(p>=0&&p<n)channels[c][p]=val/32768;}
       }
     }
-    return {rate,channels,sourceBits:4,duration:(fact??total)/rate,sourceCodec:"IMA ADPCM"};
+    return {rate,channels,sourceBits:4,duration:total/rate,start:first/rate,sourceCodec:"IMA ADPCM"};
   }
   function decode(bytes,codec,template){
     if(/^pcm/.test(codec))return C.readWav(bytes);

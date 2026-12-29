@@ -409,13 +409,19 @@
       else{const z=Math.round(x*(x<0?8388608:8388607));bytes[pos++]=z&255;bytes[pos++]=z>>8&255;bytes[pos++]=z>>16&255;}
     }return bytes;
   }
-  function readWav(bytes){
+  // Select a bounded, sample-aligned range without copying the entire track.
+  function audioRange(total,rate,start=0,duration=MAX_AUDIO){
+    const n=Math.min(total,Math.max(1,Math.round(clamp(Number.isFinite(duration)?duration:MAX_AUDIO,0,MAX_AUDIO)*rate)));
+    const first=clamp(Math.round((Number.isFinite(start)?start:0)*rate),0,total-n);
+    return {first,n};
+  }
+  function readWav(bytes,start=0,duration=MAX_AUDIO){
     if(!has(bytes,"RIFF")||!has(bytes,"WAVE",8)||bytes.length<44)return null;const v=view(bytes);let fmt,data;
     for(let i=12;i+8<=bytes.length;){const tag=text(bytes,i,4),len=v.getUint32(i+4,true),at=i+8;if(at+len>bytes.length)throw Error("Truncated WAV chunk.");if(tag==="fmt "&&len>=16)fmt={type:v.getUint16(at,true),channels:v.getUint16(at+2,true),rate:v.getUint32(at+4,true),align:v.getUint16(at+12,true),bits:v.getUint16(at+14,true)};if(tag==="data")data={at,len};i=at+len+(len&1);}
     if(!fmt||!data||fmt.type!==1||![8,16,24,32].includes(fmt.bits)||fmt.channels<1||fmt.channels>2||fmt.rate<4000||fmt.rate>192000||fmt.align!==fmt.channels*fmt.bits/8)return null;
-    const n=Math.min(Math.floor(data.len/fmt.align),fmt.rate*MAX_AUDIO),out=Array.from({length:fmt.channels},()=>new Float32Array(n)),stride=fmt.bits/8;
-    for(let i=0;i<n;i++)for(let c=0;c<fmt.channels;c++){const p=data.at+i*fmt.align+c*stride,x=stride===1?(bytes[p]-128)/128:stride===2?v.getInt16(p,true)/32768:stride===3?((bytes[p]|bytes[p+1]<<8|bytes[p+2]<<16)<<8>>8)/8388608:v.getInt32(p,true)/2147483648;out[c][i]=x;}
-    return {rate:fmt.rate,channels:out,sourceBits:fmt.bits,duration:data.len/(fmt.align*fmt.rate)};
+    const total=Math.floor(data.len/fmt.align),{first,n}=audioRange(total,fmt.rate,start,duration),out=Array.from({length:fmt.channels},()=>new Float32Array(n)),stride=fmt.bits/8;
+    for(let i=0;i<n;i++)for(let c=0;c<fmt.channels;c++){const p=data.at+(first+i)*fmt.align+c*stride,x=stride===1?(bytes[p]-128)/128:stride===2?v.getInt16(p,true)/32768:stride===3?((bytes[p]|bytes[p+1]<<8|bytes[p+2]<<16)<<8>>8)/8388608:v.getInt32(p,true)/2147483648;out[c][i]=x;}
+    return {rate:fmt.rate,channels:out,sourceBits:fmt.bits,duration:total/fmt.rate,start:first/fmt.rate};
   }
   function batchStages(s,medium){
     if(medium==="audio")return s.batchAudioCodec&&s.batchAudioCodec!=="chain"?[s.batchAudioCodec]:Array.from({length:s.audioStages},(_,i)=>s["audioStage"+(i+1)]).filter(x=>x!=="none");
@@ -477,5 +483,5 @@
       lp+=alpha*(value-lp);out[i]=clamp((signal?v.filter:read("filter","lowpass"))==="highpass"?value-lp:lp,-1,1)*Math.min(.35,volume*(overrides.patchLevel??100)/100)*env*Math.min(1,i/128,(n-i)/128);
     }return {rate,channels:[out]};
   }
-  return {MAX_PIXELS,MAX_FILE,MAX_AUDIO,MAX_FRAME_PIXELS,imageFormats,nativeMimes,portableMimes,patterns,spaces,spaceLabels,rangeLabels,formats,effects,choices,ranges,targetDefs,measurementSources,measurementTargets,routeSettings,identify,size,frame,pattern,forward,inverse,planes,subsample,colourProcess,bitplaneImage,blend,detailRegion,cropFrame,monitorPoint,difference,metrics,artefact,mutate,mutationBounds,defaults,validateSettings,project,readRecipe,wave,modulation,effective,animationPlan,animationPhase,generationInput,encodeQoi,decodeQoi,encodePnm,decodePnm,encodeTga,decodeTga,encodePcx,decodePcx,encodeRgbe,decodeRgbe,encodePortable,decodePortable,tone,processAudio,wav,readWav,batchStages,packYCoCg,unpackYCoCg,patchProfile,patchEnvelopeValue,renderPatch,clamp,mod};
+  return {MAX_PIXELS,MAX_FILE,MAX_AUDIO,MAX_FRAME_PIXELS,imageFormats,nativeMimes,portableMimes,patterns,spaces,spaceLabels,rangeLabels,formats,effects,choices,ranges,targetDefs,measurementSources,measurementTargets,routeSettings,identify,size,frame,pattern,forward,inverse,planes,subsample,colourProcess,bitplaneImage,blend,detailRegion,cropFrame,monitorPoint,difference,metrics,artefact,mutate,mutationBounds,defaults,validateSettings,project,readRecipe,wave,modulation,effective,animationPlan,animationPhase,generationInput,encodeQoi,decodeQoi,encodePnm,decodePnm,encodeTga,decodeTga,encodePcx,decodePcx,encodeRgbe,decodeRgbe,encodePortable,decodePortable,tone,processAudio,wav,audioRange,readWav,batchStages,packYCoCg,unpackYCoCg,patchProfile,patchEnvelopeValue,renderPatch,clamp,mod};
 });

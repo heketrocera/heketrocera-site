@@ -99,10 +99,19 @@
         </header>
         <div class="it-panel-body"><div class="it-pair"><label>Built-in source<select data-key="pattern"><option value="bars" selected>Colour bars</option><option value="gradient">Colour / tonal gradient</option><option value="chroma">Chroma resolution chart</option><option value="zone">Zone plate</option><option value="noise">Seeded noise</option><option value="alpha">Transparency ramp</option><option value="tone">Audio · 440 Hz tone</option><option value="sweep">Audio · frequency sweep</option><option value="synth">Audio · synth patch</option></select></label><label>Working longest edge<select data-key="resolution"><option value="160">160 px</option><option value="320" selected>320 px</option><option value="480">480 px</option><option value="640">640 px</option></select></label></div><button type="button" data-action="pattern" >Use test source</button>
 <label>Import image, audio, video or project JSON <input type="file" data-source-file accept="image/*,audio/*,video/*,.json,.qoi,.ppm,.pgm,.pbm,.pnm,.tga,.pcx,.hdr,.rgbe,.flif,.jxl,.jp2,.bpg,.mkv,.ogg,.opus,.wav,.flac,.mp3,.m4a,.aac,.aiff,.mp4,.webm,.mov" aria-describedby="cc-import-help cc-import-status"></label>
-<p class="it-note" id="cc-import-help">Local files up to 64 MiB. Compressed audio and extracted soundtracks: 30-second excerpts; supported WAV formats retain up to the first 30 seconds. MP3, AAC and other native codecs depend on the browser.</p>
+<p class="it-note" id="cc-import-help">Local files up to 64 MiB. Choose an audio excerpt of up to 30 seconds from WAV, compressed audio or a video soundtrack. Browser-decoded audio has a 10-minute source limit; native codec support varies.</p>
 <p class="it-status cc-import-status" id="cc-import-status" data-import-status role="status" aria-live="polite"></p>
 <div class="it-export"><button type="button" data-action="video-audio" hidden>Use video soundtrack</button><button type="button" data-action="return-video" hidden>Return to video</button></div>
 <dl class="cc-inspector" data-inspector aria-label="Source metadata"></dl>
+<div class="cc-audio-excerpt" data-audio-excerpt hidden>
+  <h3>Audio excerpt</h3>
+  <p class="it-note">Source duration: <output data-excerpt-total>0.00 s</output></p>
+  <label class="it-slider"><span>Start <output data-excerpt-start-value>0.00 s</output></span><input type="range" min="0" max="0" step="any" value="0" data-excerpt-start aria-label="Excerpt start in seconds"></label>
+  <label class="it-slider"><span>Length <output data-excerpt-length-value>30.00 s</output></span><input type="range" min="0.1" max="30" step="any" value="30" data-excerpt-length aria-label="Excerpt length in seconds"></label>
+  <p class="it-note">End: <output data-excerpt-end>30.00 s</output></p>
+  <button type="button" data-action="apply-excerpt" aria-describedby="cc-excerpt-status">Apply excerpt</button>
+  <p class="it-status" id="cc-excerpt-status" data-excerpt-status role="status" aria-live="polite"></p>
+</div>
 <div data-attach-group hidden><label>Project image channel<select data-attach-channel></select></label><label>Reattach local image <input type="file" data-attach-file accept="image/*,.qoi,.ppm,.pgm,.pbm,.tga,.pcx,.hdr,.rgbe"></label></div>
 <div class="it-export" data-project-audio hidden><button type="button" data-action="patch-audio" >Render patch audio</button><button type="button" data-action="patch-image" >Return to project image</button></div><p class="it-note" data-source-note></p></div>
       </section>

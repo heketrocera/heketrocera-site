@@ -69,3 +69,22 @@ test('worker entry point runs the same audio chain and transfers analysis data',
  await env.onmessage({data:{audio:signal,settings:{...C.defaults(),audioRate:8000,audioStage1:'mulaw'}}});
  assert.ok(message.data.result);assert.equal(message.data.result.stream.codec,'mulaw');assert.ok(message.transfers.length>5);
 });
+
+
+test('PCM, G.711 and IMA WAV readers select sample-aligned ranges, including across ADPCM blocks',()=>{
+  const rate=8000,channel=Float32Array.from({length:18000},(_,i)=>Math.sin(i*.016)*.8),signal={rate,channels:[channel,Float32Array.from(channel,x=>-x)]};
+  for(const codec of ['pcm16','mulaw','alaw','ima']){
+    const bytes=codec==='pcm16'?C.wav(signal,16):A.encode(signal,codec);
+    const read=codec==='pcm16'?C.readWav:A.readWav,full=read(bytes),part=read(bytes,.1375,.31);
+    assert.equal(part.start,.1375,codec);assert.equal(part.duration,2.25,codec);
+    assert.equal(part.channels[0].length,2480,codec);
+    for(let c=0;c<2;c++)assert.deepEqual(part.channels[c],full.channels[c].slice(1100,3580),codec);
+    const tail=read(bytes,100,.125);assert.equal(tail.start,2.125,codec);assert.deepEqual(tail.channels[0],full.channels[0].slice(-1000),codec);
+  }
+});
+test('range selection bounds processing to 30 seconds and clamps to the last sample',()=>{
+  assert.deepEqual(C.audioRange(8000*180,8000,168,300),{first:8000*150,n:8000*30});
+  assert.deepEqual(C.audioRange(200,8000,1,30),{first:0,n:200});
+  assert.deepEqual(C.audioRange(0,8000),{first:0,n:0});
+  assert.deepEqual(C.audioRange(8000,8000,-1,.1),{first:0,n:800});
+});

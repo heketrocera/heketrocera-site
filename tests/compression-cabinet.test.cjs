@@ -164,20 +164,39 @@ test('instrument UI starts paused, processes portable stages, changes to audio a
   ws.state.batchImageCodec='ycocg-png';ws.sync();assert.equal(q('[data-batch-quality]').hidden,true);assert.match(q('[data-batch-codec-note]').textContent,/not a normal image or FLIF/);
   ws.state.batchImageCodec='chain';ws.state.stages=[{codec:'qoi',quality:100}];
   const chroma=q('[data-param-chart="chroma"]'),before=chroma.querySelector('[data-param-line="main"]').getAttribute('d');ws.state.c1x=4;ws.sync();assert.notEqual(chroma.querySelector('[data-param-line="main"]').getAttribute('d'),before);
-  // A rejected import must stay visible after the old preview has rendered again.
-  const previousSource=ws.source,mp3=new File([Uint8Array.of(73,68,51,4)],"long.mp3",{type:"audio/mpeg"});
-  let metadataDuration=187.25;ws.loadMediaElement=async()=>({el:{duration:metadataDuration,removeAttribute(){},load(){}},url:"blob:metadata"});
-  await ws.loadFile(mp3);assert.equal(ws.source,previousSource);
-  const importFeedback=q('[data-import-status]'),failure=importFeedback.textContent;
-  assert.match(failure,/long\.mp3.*187\.25 seconds.*30 seconds.*Current source retained/);assert.equal(importFeedback.dataset.state,'error');
+  const mp3=new File([Uint8Array.of(73,68,51,4)],"long.mp3",{type:"audio/mpeg"});
+  let metadataDuration=187.25,decodeCalls=0;ws.loadMediaElement=async()=>({el:{duration:metadataDuration,removeAttribute(){},load(){}},url:"blob:metadata"});
+  // A realistic-duration fixture with a cheap sample rate makes the selected offset observable.
+  const rate=8000,samples=Float32Array.from({length:Math.round(metadataDuration*rate)},(_,i)=>i/(metadataDuration*rate));
+  env.OfflineAudioContext=class{async decodeAudioData(){decodeCalls++;return{length:samples.length,numberOfChannels:1,sampleRate:rate,duration:metadataDuration,getChannelData:()=>samples};}};
+  const importFeedback=q('[data-import-status]');
+  await ws.loadFile(mp3);
+  assert.equal(ws.source.kind,'audio');assert.equal(ws.source.file,mp3);assert.equal(importFeedback.dataset.state,'success');
+  assert.match(importFeedback.textContent,/First 30 seconds selected/);
+  assert.equal(ws.source.excerpt.total,187.25);assert.equal(ws.source.audio.channels[0].length,30*rate);
+  assert.equal(ws.source.audio.channels[0][0],samples[0]);assert.equal(q('[data-audio-excerpt]').hidden,false);
+  assert.equal(q('[data-excerpt-total]').textContent,'187.25 s');assert.equal(ws.action('apply-excerpt').disabled,true);
+  const startInput=q('[data-excerpt-start]'),lengthInput=q('[data-excerpt-length]');
+  lengthInput.value='12.5';ws.input({target:lengthInput});startInput.value='91.25';ws.input({target:startInput});
+  assert.match(q('[data-excerpt-status]').textContent,/Selection not applied/);assert.equal(ws.source.audio.channels[0][0],samples[0]);assert.equal(ws.action('apply-excerpt').disabled,false);
+  await ws.applyExcerpt();assert.equal(decodeCalls,1);assert.equal(ws.source.file,mp3);assert.equal(ws.source.audio.channels[0].length,12.5*rate);
+  assert.equal(ws.source.audio.channels[0][0],samples[91.25*rate]);assert.equal(ws.source.audio.channels[0].at(-1),samples[103.75*rate-1]);
+  assert.match(q('[data-excerpt-status]').textContent,/Processing 91.25–103.75 s/);
+  startInput.value='174.75';ws.input({target:startInput});lengthInput.value='30';ws.input({target:lengthInput});assert.equal(ws.source.excerpt.selected.start,157.25);
+  await ws.applyExcerpt();assert.equal(ws.source.audio.channels[0].at(-1),samples.at(-1));assert.equal(decodeCalls,1);
+  // Long native files still have a separate memory cap; failed imports retain the previous excerpt and feedback.
+  lengthInput.value='2';ws.input({target:lengthInput});await ws.applyExcerpt();
+  const retained=ws.source;metadataDuration=601;await ws.loadFile(mp3);assert.equal(ws.source,retained);
+  const failure=importFeedback.textContent;assert.match(failure,/long\.mp3.*10 minutes.*Current source retained/);assert.equal(importFeedback.dataset.state,'error');
   await ws.processPreview();assert.equal(importFeedback.textContent,failure);
   const empty=new File([],"empty.mp3",{type:"audio/mpeg"});await ws.loadFile(empty);assert.match(importFeedback.textContent,/empty\.mp3.*empty/);
   // A supported short MP3 passes through the browser decoder; a rejected decoder has its own explanation.
   metadataDuration=1;env.OfflineAudioContext=class{async decodeAudioData(){throw Error("EncodingError");}};
   const short=new File([Uint8Array.of(73,68,51,4)],"short.mp3",{type:"audio/mpeg"});await ws.loadFile(short);
-  assert.match(importFeedback.textContent,/short\.mp3.*metadata was readable.*could not decode/);assert.equal(ws.source,previousSource);
+  assert.match(importFeedback.textContent,/short\.mp3.*metadata was readable.*could not decode/);assert.equal(ws.source,retained);
   const pcm=C.tone('tone',1,8000);env.OfflineAudioContext=class{async decodeAudioData(){return{length:pcm.channels[0].length,numberOfChannels:1,sampleRate:pcm.rate,duration:1,getChannelData:()=>pcm.channels[0]};}};
   await ws.loadFile(short);assert.equal(ws.source.kind,'audio');assert.equal(ws.source.name,'short.mp3');assert.equal(importFeedback.dataset.state,'success');
+  assert.equal(startInput.disabled,true);assert.equal(lengthInput.disabled,false);assert.equal(ws.source.audio.channels[0].length,8000);
   assert.equal(q('[data-visual-transport]').hidden,true);assert.equal(q('[data-audio-transport]').hidden,false);
   assert.equal(ws.action('listen-original').disabled,false);assert.equal(ws.action('listen-processed').disabled,true);
   assert.match(q('[data-audio-readiness]').textContent,/Preparing.*original/);
@@ -190,7 +209,17 @@ test('instrument UI starts paused, processes portable stages, changes to audio a
   assert.equal(ws.action('listen-original').disabled,false);assert.equal(ws.action('listen-processed').disabled,true);
   ws.runAudio=runAudio;ws.renderSoon();await ws.processPreview();
   assert.equal(ws.action('listen-processed').disabled,false);assert.match(q('[data-audio-readiness]').textContent,/Ready to listen/);
-  ws.state.pattern='tone';ws.usePattern();await ws.processPreview();assert.ok(ws.audioResult);assert.equal(q('[data-panel="audio"]').hidden,false);assert.equal(q('[data-panel="colour"]').hidden,true);assert.equal(q('[data-detail-panel]').hidden,true);assert.equal(outline.getAttribute('visibility'),'hidden');
+  // Video soundtrack uses exactly the same selection mechanism; the video file remains available.
+  const videoFile=new File([Uint8Array.of(0,0,0,24,102,116,121,112)],"clip.mp4",{type:"video/mp4"});
+  const fakeVideo={duration:187.25,videoWidth:320,videoHeight:180,pause(){},removeAttribute(){},load(){}};
+  ws.loadMediaElement=async()=>({el:fakeVideo,url:"blob:video"});
+  metadataDuration=187.25;
+  env.OfflineAudioContext=class{async decodeAudioData(){return{length:samples.length,numberOfChannels:1,sampleRate:rate,duration:metadataDuration,getChannelData:()=>samples};}};
+  await ws.loadFile(videoFile);assert.equal(ws.source.kind,'video');assert.equal(q('[data-audio-excerpt]').hidden,true);
+  await ws.videoAudio();assert.equal(ws.source.videoFile,videoFile);assert.equal(ws.source.excerpt.total,187.25);assert.equal(ws.source.audio.channels[0].length,30*rate);
+  startInput.value='45';ws.input({target:startInput});await ws.applyExcerpt();assert.equal(ws.source.audio.channels[0][0],samples[45*rate]);assert.equal(ws.source.videoFile,videoFile);
+  await ws.loadFile(ws.source.videoFile);assert.equal(ws.source.kind,'video');
+    ws.state.pattern='tone';ws.usePattern();await ws.processPreview();assert.ok(ws.audioResult);assert.equal(q('[data-panel="audio"]').hidden,false);assert.equal(q('[data-panel="colour"]').hidden,true);assert.equal(q('[data-detail-panel]').hidden,true);assert.equal(outline.getAttribute('visibility'),'hidden');
   assert.ok(ws.audioDetail.spectra.processed);assert.ok(q('[data-compression-visualiser]').lastFrame);assert.equal(q('[data-panel="audio-generations"]').hidden,false);
   ws.state.audioLoop=true;ws.listen("processed");assert.equal(playback.created,1);assert.equal(playback.starts.length,1);assert.ok(ws.loopPlayback.node.loop);
   ws.loopPlayback.ctx.currentTime=.5;ws.state.audioBits=3;ws.renderSoon();await ws.processPreview();
@@ -221,4 +250,16 @@ test('Compression metadata errors distinguish decode failure from an unsupported
  await assert.rejects(fail(3),/found the media.*could not decode.*damaged/);
  await assert.rejects(fail(4),/does not recognise or support.*container or codec/);
  assert.equal(revoked,2);
+});
+
+
+test('a 45-second local PCM WAV reads the selected excerpt without a browser decoder or re-reading the file',async()=>{
+  const rate=8000,source={rate,channels:[Float32Array.from({length:45*rate},(_,i)=>i/(45*rate)*.8)]},bytes=C.wav(source,16);
+  let reads=0;const file={async arrayBuffer(){reads++;return bytes.buffer;}};
+  const workspace=Object.create(B.Workspace.prototype);workspace.env={};
+  const opened=await workspace.getAudio(file,{format:'WAV'});
+  assert.equal(opened.excerpt.total,45);assert.equal(opened.audio.channels[0].length,30*rate);
+  const selected=opened.excerpt.read(40,5);assert.equal(selected.start,40);assert.equal(selected.channels[0].length,5*rate);
+  assert.equal(selected.channels[0][0],C.readWav(bytes,40,5).channels[0][0]);assert.equal(reads,1);
+  assert.ok(Math.abs(selected.channels[0][0]-source.channels[0][40*rate])<.0001);
 });
