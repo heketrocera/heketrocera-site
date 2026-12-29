@@ -46,13 +46,16 @@
   class Workspace{
     constructor(root,env){
       this.root=root;this.env=env;this.doc=root.ownerDocument;this.q=s=>root.querySelector(s);this.all=s=>Array.from(root.querySelectorAll(s));this.action=s=>this.q('[data-action="'+s+'"]');
-      this.state=C.defaults();this.batchRun=null;this.batchResult=null;this.measurements={};this.mediumTargets={audio:"audioBits",image:"quality1"};this.temporalHistory={};this.temporalIndex=0;this.audioDetail=null;this.loopPlayback=null;this.monitorMode=null;this.audioWorker=null;this.audioDirtyAt=0;this.lastAudioVisual=-Infinity;this.source={kind:"pattern",pattern:"bars",name:"Colour bars",width:16,height:9,info:{Type:"Generated image"}};this.projectSource=null;this.phase=0;this.playing=false;this.last=env.performance.now();this.lastRender=-Infinity;this.dirty=true;this.revision=0;this.rendering=false;this.loading=false;this.loadEpoch=0;this.exporting=null;this.live=null;this.take=null;this.pixel={x:.5,y:.5};
+      this.state=C.defaults();this.batchRun=null;this.batchResult=null;this.measurements={};this.mediumTargets={audio:"audioBits",image:"quality1"};this.temporalHistory={};this.temporalIndex=0;this.audioDetail=null;this.audioProcessingError="";this.loopPlayback=null;this.monitorMode=null;this.audioWorker=null;this.audioDirtyAt=0;this.lastAudioVisual=-Infinity;this.source={kind:"pattern",pattern:"bars",name:"Colour bars",width:16,height:9,info:{Type:"Generated image"}};this.projectSource=null;this.phase=0;this.playing=false;this.last=env.performance.now();this.lastRender=-Infinity;this.dirty=true;this.revision=0;this.rendering=false;this.loading=false;this.loadEpoch=0;this.exporting=null;this.live=null;this.take=null;this.pixel={x:.5,y:.5};
       this.rawCanvas=this.doc.createElement("canvas");this.encodeCanvas=this.doc.createElement("canvas");this.decodeCanvas=this.doc.createElement("canvas");this.captureCanvas=this.doc.createElement("canvas");this.originalCanvas=this.q("[data-original]");this.processedCanvas=this.q("[data-processed]");
       this.stageList=this.q("[data-stage-list]");this.grid=this.q("[data-panels]");this.panels=Array.from(this.grid.children);this.panelIds=this.panels.map(p=>p.dataset.panel);this.arranging=false;
       this.stageList.addEventListener("input",e=>this.stageInput(e));
       root.addEventListener("input",e=>this.input(e));root.addEventListener("click",e=>this.click(e));
       this.q("[data-source-file]").addEventListener("change",e=>{const file=e.target.files?.[0];e.target.value="";if(file)this.loadFile(file);});
       this.q("[data-attach-file]").addEventListener("change",e=>{const file=e.target.files?.[0];e.target.value="";if(file)this.attach(file);});
+      const player=this.q("[data-audio-player]");
+      player.addEventListener("ended",()=>{if(this.monitorMode&&!this.loopPlayback){this.audioStop();this.syncAudioTransport();}});
+      player.addEventListener("error",()=>{if(this.monitorMode&&this.audioURL)this.playbackStatus("Audio player could not play this decoded WAV. Try Listen again or export WAV.");});
       for(const canvas of [this.originalCanvas,this.processedCanvas]){
         canvas.addEventListener("pointerdown",e=>{
           if(!this.result?.original||!isVisual(this.source)||e.button>0)return;
@@ -84,6 +87,18 @@
     }
     create(tag,value){const el=this.doc.createElement(tag);if(value!==undefined)el.textContent=value;return el;}
     status(message){this.q("[data-process-status]").textContent=message;}
+    importStatus(message,state="info"){const el=this.q("[data-import-status]");if(el){el.textContent=message;el.dataset.state=state;}}
+    playbackStatus(message){const el=this.q("[data-loop-status]");if(el)el.textContent=message;}
+    importBlocked(){
+      if(this.loading)return "Another file is being imported. Wait for it to finish.";
+      if(this.batchRun)return "Stop the long-run encoding experiment before importing a file.";
+      if(this.exporting||this.live)return "Stop the recording or export before importing a file.";
+      return "";
+    }
+    checkFile(file){
+      if(!file.size)throw Error("The file is empty. Select a non-empty file.");
+      if(file.size>C.MAX_FILE)throw Error("File is "+bytesLabel(file.size)+"; the maximum is 64 MiB. Choose a smaller file or excerpt.");
+    }
     exportStatus(message){this.q("[data-export-status]").textContent=message;}
     mime(codec){return this.env.MediaRecorder?.isTypeSupported?mimeCandidates[codec]?.find(m=>this.env.MediaRecorder.isTypeSupported(m))||"":"";}
     writeFrame(canvas,frame){
@@ -148,9 +163,9 @@
     async loadMediaElement(file,video=true){
       const el=this.doc.createElement(video?"video":"audio"),url=this.env.URL.createObjectURL(file);el.preload=video?"auto":"metadata";el.muted=true;el.playsInline=true;
       try{
-        await new Promise((resolve,reject)=>{let timer;const clear=()=>{this.env.clearTimeout(timer);el.onloadeddata=el.onloadedmetadata=el.onerror=null;},done=()=>{clear();resolve();},fail=()=>{clear();reject(Error("Browser cannot decode this media container."));};
-          if(video)el.onloadeddata=done;else el.onloadedmetadata=done;el.onerror=fail;timer=this.env.setTimeout(fail,10000);el.src=url;el.load();});
-        if((!video&&!Number.isFinite(el.duration))||Number.isNaN(el.duration)||el.duration<=0)throw Error("Media duration could not be determined.");
+        await new Promise((resolve,reject)=>{let timer;const clear=()=>{this.env.clearTimeout(timer);el.onloadeddata=el.onloadedmetadata=el.onerror=null;},done=()=>{clear();resolve();},fail=()=>{clear();const code=el.error?.code;reject(Error(code===2?"Browser could not read the local file.":code===3?"Browser found the media but could not decode it; it may be damaged.":"Browser does not recognise or support this container or codec."));};
+          if(video)el.onloadeddata=done;else el.onloadedmetadata=done;el.onerror=fail;timer=this.env.setTimeout(()=>{clear();reject(Error("Timed out while reading media metadata or the first frame."));},10000);el.src=url;el.load();});
+        if((!video&&!Number.isFinite(el.duration))||Number.isNaN(el.duration)||el.duration<=0)throw Error("Media duration could not be determined; the file may be incomplete.");
         return {el,url};
       }catch(e){el.removeAttribute("src");el.load();this.env.URL.revokeObjectURL(url);throw e;}
     }
@@ -161,7 +176,7 @@
       if(source.renderer)for(const image of new Set(Object.values(source.renderer.uploads)))image?.close?.();
     }
     audioStop(){
-      this.monitorMode=null;const player=this.q("[data-audio-player]");player?.pause();if(player){player.loop=false;player.hidden=false;}
+      this.monitorMode=null;const player=this.q("[data-audio-player]");player?.pause();if(player){player.loop=false;player.hidden=true;}
       if(this.audioURL){this.env.URL.revokeObjectURL(this.audioURL);this.audioURL=null;player.removeAttribute("src");player.load();}
       if(this.loopPlayback){const loop=this.loopPlayback;this.loopPlayback=null;try{loop.node?.stop();}catch{}try{loop.ctx.close()?.catch(()=>{});}catch{}}
       if(this.q("[data-loop-status]"))this.q("[data-loop-status]").textContent="";
@@ -177,8 +192,9 @@
       const oldMedium=old.kind==="audio"?"audio":"image",nextMedium=source.kind==="audio"?"audio":"image",isAudioTarget=/^(audio|spectral|packet|buffer|midBits|sideBits)/.test(this.state.target);
       if((oldMedium==="audio")===isAudioTarget)this.mediumTargets[oldMedium]=this.state.target;
       if((nextMedium==="audio")!==isAudioTarget)this.state.target=this.mediumTargets[nextMedium];
-      this.source=source;this.phase=0;this.playing=false;this.result=null;this.audioResult=null;this.audioDetail=null;this.prior=null;this.temporalHistory={};this.temporalIndex=0;
+      this.source=source;this.phase=0;this.playing=false;this.result=null;this.audioResult=null;this.audioDetail=null;this.audioProcessingError="";this.prior=null;this.temporalHistory={};this.temporalIndex=0;
       if(source.kind==="pattern")this.state.pattern=source.pattern;
+      if(source.kind==="audio")this.drawAudio(source.audio,null);
       this.sync(true);this.inspect();this.drawVisualiser();this.renderSoon();
     }
     usePattern(){
@@ -216,36 +232,50 @@
       return {image,width,height};
     }
     async getAudio(file,detected){
-      const buffer=await file.arrayBuffer();
-      if(detected.format==="WAV"){const wav=C.readWav(new Uint8Array(buffer))||CA.readWav(new Uint8Array(buffer));if(wav)return wav;}
-      // A metadata check avoids decoding an arbitrarily long compressed take.
-      let media;try{media=await this.loadMediaElement(file,false);if(media.el.duration>C.MAX_AUDIO)throw Error("Select an audio excerpt of 30 seconds or less.");}
-      finally{if(media){media.el.removeAttribute("src");media.el.load();this.env.URL.revokeObjectURL(media.url);}}
+      const buffer=await file.arrayBuffer(),format=detected.format||"Audio";
+      if(format==="WAV"){
+        const wav=C.readWav(new Uint8Array(buffer))||CA.readWav(new Uint8Array(buffer));
+        if(wav){if(!wav.channels[0]?.length)throw Error("WAV contains no audio samples.");return wav;}
+      }
+      // Inspect duration before decoding compressed audio. The audio
+      // decoder may allocate a full uncompressed track, even for an excerpt.
+      let media;
+      try{
+        try{media=await this.loadMediaElement(file,false);}catch(error){throw Error(format+" detected. "+error.message+" Try a PCM WAV or another browser-supported audio format.");}
+        const duration=media.el.duration;
+        if(duration>C.MAX_AUDIO+.05)throw Error(format+" is "+duration.toFixed(2)+" seconds long. Compressed audio is limited to "+C.MAX_AUDIO+" seconds per file; trim it to an excerpt or export a PCM WAV.");
+      }finally{if(media){media.el.removeAttribute("src");media.el.load();this.env.URL.revokeObjectURL(media.url);}}
       const Offline=this.env.OfflineAudioContext||this.env.webkitOfflineAudioContext;
-      if(!Offline)throw Error("Local audio decoding is unavailable.");
-      const ctx=new Offline(1,1,44100),decoded=await ctx.decodeAudioData(buffer),n=Math.min(decoded.length,decoded.sampleRate*C.MAX_AUDIO);
+      if(!Offline)throw Error("This browser does not provide local Web Audio decoding. Try a PCM WAV.");
+      let decoded;
+      try{decoded=await new Offline(1,1,44100).decodeAudioData(buffer);}
+      catch{throw Error(format+" metadata was readable, but the browser could not decode its audio track. The codec may be unsupported or the data damaged. Try a PCM WAV.");}
+      if(!decoded.length||!decoded.numberOfChannels||!Number.isFinite(decoded.duration))throw Error(format+" contains no usable audio samples.");
+      const n=Math.min(decoded.length,decoded.sampleRate*C.MAX_AUDIO);
       return {rate:decoded.sampleRate,channels:Array.from({length:Math.min(2,decoded.numberOfChannels)},(_,i)=>decoded.getChannelData(i).slice(0,n)),duration:decoded.duration};
     }
     async loadFile(file){
-      if(this.exporting||this.live||this.loading)return;
-      if(file.size>C.MAX_FILE){this.status("Source file exceeds 64 MiB. Use a smaller excerpt.");return;}
-      const token=++this.loadEpoch;this.loading=true;this.playing=false;this.revision++;this.cancelAudioJob();this.sync();this.status("Inspecting local file…");let source;
+      const blocked=this.importBlocked();if(blocked){this.importStatus(file.name+" · "+blocked,"error");return;}
+      try{this.checkFile(file);}catch(e){this.importStatus(file.name+" · "+e.message+" Current source retained.","error");return;}
+      const token=++this.loadEpoch;this.loading=true;this.playing=false;this.revision++;this.cancelAudioJob();this.sync();this.importStatus("Inspecting "+file.name+" ("+bytesLabel(file.size)+")…","loading");let source;
       try{
         await this.waitForPreview();
         // A header is inspected before type-specific decoding. Container
         // detection does not pretend to determine an ambiguous track type.
         const d=C.identify(new Uint8Array(await file.slice(0,4096).arrayBuffer()),file.name,file.type),info={Type:d.kind,Format:d.format||"Unknown",Codec:d.codec||"Not identified",Detection:d.confidence,"File size":bytesLabel(file.size)};
+        this.importStatus(file.name+" · "+(d.format||"Unknown format")+" detected. Decoding locally…","loading");
         if(d.kind==="project"){
           if(file.size>1024*1024)throw Error("Project JSON exceeds 1 MiB.");
-          source=await this.patchProject(JSON.parse(await file.text()),file);
+          let data;try{data=JSON.parse(await file.text());}catch{throw Error("This is not valid JSON. Select a Cabinet project exported as JSON.");}
+          source=await this.patchProject(data,file);
           if(source)source.info={...source.info,"File size":bytesLabel(file.size)};
         }else if(d.kind==="image"){
           const decoded=await this.getImage(file,d);source={kind:decoded.portableFrame?"raster":"image",name:file.name,...decoded,frame:decoded.portableFrame,info,note:d.format==="RGBE"?"Radiance shared-exponent linear RGB is decoded to the SDR working raster; high dynamic range and alpha cannot be preserved.":["GIF","WebP","PNG"].includes(d.format)?"Still-image import uses the browser-decoded frame; use a video source for temporal imports.":""};
         }else if(d.kind==="audio"){
-          const audio=await this.getAudio(file,d);source={kind:"audio",name:file.name,audio,info:{...info,Type:"Audio"},note:audio.duration>C.MAX_AUDIO?"First 30 seconds retained.":"Non-PCM media is decoded at the browser's working sample rate."};
+          const audio=await this.getAudio(file,d);source={kind:"audio",name:file.name,audio,info:{...info,Type:"Audio"},note:audio.duration>C.MAX_AUDIO?"First 30 seconds retained from "+audio.duration.toFixed(2)+" s.":audio.sourceBits||audio.sourceCodec?"Audio decoded locally.":"Non-PCM media is decoded at the browser's working sample rate."};
         }else if(d.kind==="video"||d.kind==="media"){
           let media;
-          try{media=await this.loadMediaElement(file,true);}catch(error){if(d.kind==="video")throw error;}
+          try{media=await this.loadMediaElement(file,true);}catch(error){if(d.kind==="video")throw Error((d.format||"Video")+" detected. "+error.message+" Try a browser-supported MP4 or WebM.");}
           if(media?.el.videoWidth){
             try{C.size(media.el.videoWidth,media.el.videoHeight);}catch(e){media.el.removeAttribute("src");media.el.load();this.env.URL.revokeObjectURL(media.url);throw e;}
             source={kind:"video",name:file.name,file,video:media.el,url:media.url,width:media.el.videoWidth,height:media.el.videoHeight,info:{...info,Type:"Video",Duration:Number.isFinite(media.el.duration)?media.el.duration.toFixed(2)+" s":"Unknown · selected excerpt"},note:"Preview uses the first selected loop duration of video. Original audio is not included in processed video exports. Use video soundtrack to experiment with its audio separately."};
@@ -253,31 +283,37 @@
             if(media){media.el.removeAttribute("src");media.el.load();this.env.URL.revokeObjectURL(media.url);}
             const audio=await this.getAudio(file,d);source={kind:"audio",name:file.name,audio,info:{...info,Type:"Audio"}};
           }
-        }else throw Error("Unrecognised media signature.");
-        if(token!==this.loadEpoch){this.disposeSource(source);return;}if(source){this.setSource(source);this.status("Source loaded · "+source.name);}this.session?.save();
-      }catch(e){if(token===this.loadEpoch)this.status("Import unavailable: "+e.message);}
+        }else throw Error("Unrecognised media signature"+(d.format?" for ."+d.format.toLowerCase():"")+". The file may be damaged or unsupported. Select a supported image, audio or video file, or Cabinet project JSON.");
+        if(token!==this.loadEpoch){this.disposeSource(source);return;}
+        if(source){this.setSource(source);const note=source.kind==="audio"&&source.audio.duration>C.MAX_AUDIO?" First "+C.MAX_AUDIO+" seconds retained.":"";this.importStatus("Loaded "+source.name+" · "+(source.info?.Format||source.kind)+"."+note,"success");}
+        else this.importStatus("Recipe imported · "+file.name+". Existing media retained.","success");
+        this.session?.save();
+      }catch(e){if(token===this.loadEpoch)this.importStatus("Could not import "+file.name+" · "+(e.message||"Unknown decoding error.")+" Current source retained.","error");}
       finally{if(token===this.loadEpoch){this.loading=false;this.sync();this.dirty=true;}}
     }
     async videoAudio(){
-      const file=this.source.file;if(this.source.kind!=="video"||!file||this.loading||this.exporting||this.live||this.batchRun)return;
-      this.loading=true;this.playing=false;this.sync();this.status("Decoding video soundtrack locally…");
+      const file=this.source.file;if(this.source.kind!=="video"||!file)return;
+      const blocked=this.importBlocked();if(blocked){this.importStatus(blocked,"error");return;}
+      this.loading=true;this.playing=false;this.sync();this.importStatus("Decoding soundtrack from "+file.name+"…","loading");
       try{
         const decoded=await this.env.AudioToysPad.decodeLocalAudio(file,this.env,C.MAX_AUDIO);
         const n=decoded.length,audio={rate:decoded.sampleRate,channels:Array.from({length:Math.min(2,decoded.numberOfChannels)},(_,i)=>decoded.getChannelData(i).slice(0,n)),duration:decoded.duration};
         this.setSource({kind:"audio",name:file.name+" · soundtrack",videoFile:file,audio,info:{Type:"Video soundtrack",Format:"Decoded PCM"},note:"Processed independently from the video. Return to video to work with its image frames."});
-        this.status("Soundtrack loaded. Press Listen to audition.");
-      }catch(e){this.status("Soundtrack unavailable: "+e.message);}
+        this.importStatus("Soundtrack loaded · "+file.name+". Listen in the Comparison monitor.","success");
+      }catch(e){this.importStatus("Could not import soundtrack from "+file.name+" · "+e.message+" Video retained.","error");}
       finally{this.loading=false;this.sync();}
     }
     async attach(file){
-      if(!this.projectSource||file.size>C.MAX_FILE||this.exporting||this.live||this.loading)return;
-      const project=this.projectSource,id=this.q("[data-attach-channel]").value,token=++this.loadEpoch;this.loading=true;this.revision++;this.sync();
+      const blocked=this.importBlocked();if(blocked){this.importStatus(file.name+" · "+blocked,"error");return;}
+      if(!this.projectSource){this.importStatus("Open a Cabinet image project before reattaching an image.","error");return;}
+      try{this.checkFile(file);}catch(e){this.importStatus(file.name+" · "+e.message,"error");return;}
+      const project=this.projectSource,id=this.q("[data-attach-channel]").value,token=++this.loadEpoch;this.loading=true;this.revision++;this.sync();this.importStatus("Reading "+file.name+"…","loading");
       try{await this.waitForPreview();const d=C.identify(new Uint8Array(await file.slice(0,64).arrayBuffer()),file.name,file.type);if(d.kind!=="image")throw Error("Select an image file.");
         const result=await this.getImage(file,d);if(project!==this.projectSource||token!==this.loadEpoch){result.image.close?.();return;}
         if(project.kind==="signal"){project.renderer.uploads.a?.close?.();project.renderer.uploads.a=project.renderer.uploads.b=result.image;}
         else{project.renderer.uploads[id]?.close?.();project.renderer.uploads[id]=result.image;}
-        project.renderer.reset();this.status("Image reattached · "+file.name);this.renderSoon();
-      }catch(e){this.status("Could not reattach image: "+e.message);}finally{if(token===this.loadEpoch){this.loading=false;this.sync();this.renderSoon();}}
+        project.renderer.reset();this.importStatus("Image reattached · "+file.name,"success");this.renderSoon();
+      }catch(e){this.importStatus("Could not reattach "+file.name+" · "+e.message+" Previous image retained.","error");}finally{if(token===this.loadEpoch){this.loading=false;this.sync();this.renderSoon();}}
     }
     inspect(){
       const source=this.source,info={Name:source.name,...source.info};
@@ -340,6 +376,28 @@
       const m=r.metrics;this.q("[data-audio-generation-log]").replaceChildren(...r.log.map(x=>this.create("li",CA.names[x.codec]+" · "+(x.bytes===null?"unencoded":bytesLabel(x.bytes))+" · error "+x.err.toFixed(4)+(Number.isFinite(x.snr)?" · "+x.snr.toFixed(1)+" dB SNR":" · identical"))));
       this.list(this.q("[data-audio-metrics]"),{"Working PCM":r.processed.rate.toLocaleString("en-GB")+" Hz / "+r.processed.channels.length+" ch","Reference rate":r.original.rate.toLocaleString("en-GB")+" Hz","RMS error":m.err.toFixed(5),"SNR":Number.isFinite(m.snr)?m.snr.toFixed(2)+" dB":"∞","High-band energy loss":(100*m.highBandLoss).toFixed(1)+"%","Last stream ratio":m.ratio.toFixed(2)+" : 1","Last packet loss":(100*m.packetLoss).toFixed(1)+"%"});
     }
+    syncAudioTransport(){
+      const audio=this.source.kind==="audio",blocked=this.loading?"Wait for the file import to finish.":this.exporting||this.live?"Stop the export or recording before starting audio playback.":"",original=audio&&!!this.source.audio?.channels[0]?.length,processed=audio&&!!this.audioDetail,updating=this.dirty||this.rendering;
+      for(const name of ["visual-comparison","visual-transport","visual-scrub"])this.q("[data-"+name+"]").hidden=audio;
+      this.q("[data-audio-transport]").hidden=!audio;
+      this.action("render").textContent=audio?(this.audioProcessingError?"Retry audio processing":"Process audio"):"Process frame";
+      let readiness="";
+      if(audio){
+        if(blocked)readiness=blocked;
+        else if(this.audioProcessingError)readiness="Audio processing failed: "+this.audioProcessingError+". "+(processed?"The last completed result is still available. ":"Original audio is available; processed and residual audio are not ready. ")+"Adjust settings or choose Retry audio processing.";
+        else if(!processed)readiness="Preparing the processed audio. Listen to the original while the first result is calculated.";
+        else if(updating&&this.audioRevision!==this.revision)readiness="Updating processed audio · the last completed result remains available.";
+        else readiness="Ready to listen. Residual is the difference between original and processed audio.";
+      }
+      const note=this.q("[data-audio-readiness]");if(note.textContent!==readiness)note.textContent=readiness;
+      for(const mode of ["original","processed","residual"]){
+        const b=this.action("listen-"+mode),reason=blocked||(!audio?"Select an audio source.":mode==="original"&&!original?"No decoded original audio available.":mode!=="original"&&!processed?readiness:"");
+        b.disabled=!!reason;
+        b.setAttribute("title",reason||"Listen to "+mode+" audio");
+        b.setAttribute("aria-pressed",String(this.monitorMode===mode));
+      }
+      const stop=this.action("stop-listen");stop.disabled=!this.monitorMode;stop.setAttribute("title",this.monitorMode?"Stop listening":"No audio is playing");
+    }
     sync(rebuild=false,redrawGraph=true){
       const s=this.state,audio=this.source.kind==="audio",busy=!!this.exporting,live=!!this.live;if(/^(audio|spectral|packet|buffer|midBits|sideBits)/.test(s.target)!==audio){this.mediumTargets[audio?"image":"audio"]=s.target;s.target=this.mediumTargets[audio?"audio":"image"];}
       for(const el of this.all("[data-key]")){
@@ -352,14 +410,14 @@
       this.q("[data-chroma-preset]").value=sampling;this.q("[data-chroma-preset]").disabled=busy;
       this.q("[data-envelope-controls]").hidden=s.modMode!=="envelope";this.q("[data-mod-graph-tools]").hidden=s.modMode==="envelope";
       this.q("[data-mod-graph]").dataset.editable=String(s.modMode!=="envelope"&&!busy);if(redrawGraph)this.drawGraph();
-      this.action("play").textContent=this.playing?"Pause":"Play";this.action("play").setAttribute("aria-pressed",String(this.playing));this.action("play").disabled=audio||busy||this.loading;
+      this.action("play").textContent=this.playing?"Pause animation":"Play animation";this.action("play").setAttribute("aria-pressed",String(this.playing));this.action("play").disabled=audio||busy||this.loading;
       this.q("[data-scrub]").disabled=audio||busy||this.loading;this.action("restart").disabled=audio||busy;
       this.action("render").disabled=busy||this.loading;this.action("stream").disabled=busy||!this.result?.stream;
       this.action("add-stage").disabled=busy||s.stages.length>=4;
       for(const el of this.stageList.querySelectorAll("button,select,input"))el.disabled=busy||(el.dataset.stageRemove!==undefined&&s.stages.length===1);
       for(const el of this.all("[data-source-file],[data-attach-file]"))el.disabled=busy||live||this.loading;
-      for(const action of ["pattern","patch-audio","patch-image"])this.action(action).disabled=busy||live||this.loading;
-      for(const action of ["still-export","animation-export","audio-export","listen-original","listen-processed"])this.action(action).disabled=busy||live||this.loading||(action.startsWith("listen")||action==="audio-export"? !this.audioResult:!this.result);
+      for(const action of ["pattern","patch-audio","patch-image","video-audio","return-video"])if(this.action(action))this.action(action).disabled=busy||live||this.loading;
+      for(const action of ["still-export","animation-export","audio-export"])this.action(action).disabled=busy||live||this.loading||(action==="audio-export"? !this.audioResult:!this.result);
       this.q('[data-key="compare"]').disabled=audio||busy;
       const vc=this.q('[data-key="videoCodec"]');for(const o of Array.from(vc.options))o.disabled=s.animFormat==="mp4"?o.value!=="avc":o.value==="avc";
       const video=["webm","mp4"].includes(s.animFormat),codec=s.animFormat==="mp4"?"avc":s.videoCodec==="avc"?"vp8":s.videoCodec;
@@ -370,11 +428,11 @@
       this.q("[data-export-note]").textContent=video?"Native "+(s.animFormat==="mp4"?"MP4 / AVC":codec.toUpperCase()+" / WebM")+" video · "+(this.mime(codec)?"available":"unavailable in this browser")+". Exports are silent; transparency is not guaranteed, and timing depends on encoding performance.":s.loop==="continuous"?"Continuous mode requires WebM or MP4.":"Linked and Ping-pong render modulated frames; the latter doubles duration.";
       const ac=this.q('[data-key="audioCodec"]');for(const o of Array.from(ac.options))o.disabled=o.value!=="wav"&&!CA.portable.includes(o.value)&&!this.mime(o.value);
       if(audio&&s.audioCodec!=="wav"&&!CA.portable.includes(s.audioCodec)&&!this.mime(s.audioCodec))this.action("audio-export").disabled=true;
-      this.q("[data-processed-label]").textContent=s.compare==="split"?"Original | processed":s.compare==="difference"?"Absolute difference × 3":"Processed";
+      this.q("[data-processed-label]").textContent=audio?(this.audioDetail?"Processed":"Processed · waiting"):s.compare==="split"?"Original | processed":s.compare==="difference"?"Absolute difference × 3":"Processed";
       const hasAudio=!!this.audioDetail&&audio,hasPreview=audio?hasAudio:!!this.result;
-      for(const a of ["listen-residual","residual-source","residual-export"])this.action(a).disabled=busy||live||!hasAudio||this.loading;
+      for(const a of ["residual-source","residual-export"])this.action(a).disabled=busy||live||!hasAudio||this.loading;
       this.action("audio-stream").disabled=busy||!hasAudio||!this.audioDetail?.stream;
-      this.action("stop-listen").disabled=!this.monitorMode;
+      this.syncAudioTransport();
       for(const a of ["visualiser-still","visualiser-animation"])this.action(a).disabled=busy||live||!hasPreview||this.loading;
       for(let i=1;i<=4;i++)this.q('[data-key="audioStage'+i+'"]').disabled=busy||i>s.audioStages;
       const patch=audio&&!!this.source.patch;this.q("[data-patch-fields]").hidden=!patch;this.q("[data-patch-empty]").hidden=patch;
@@ -443,7 +501,7 @@
       if(this.exporting)return;
       if(a==="video-audio")this.videoAudio();
       else if(a==="return-video"&&this.source.videoFile)this.loadFile(this.source.videoFile);
-      else if(a==="pattern")this.usePattern();
+      else if(a==="pattern"){this.usePattern();this.importStatus("");}
       else if(a==="play"){if(this.playing&&this.live)this.stopLive();this.playing=!this.playing;this.last=this.env.performance.now();this.sync();this.renderSoon();}
       else if(a==="restart"){this.phase=0;this.prior=null;this.temporalHistory={};this.temporalIndex=0;this.source.renderer?.reset();this.renderSoon();}
       else if(a==="render")this.renderSoon();
@@ -497,7 +555,7 @@
       svg.addEventListener("keydown",e=>{if(this.exporting||this.state.modMode==="envelope")return;if(e.key==="Delete"||e.key==="Backspace"){e.preventDefault();if(this.state.points.length>1)this.state.points.pop();this.drawGraph();this.renderSoon();}});
     }
     cancelAudioJob(){if(this.audioWorker){const job=this.audioWorker;this.audioWorker=null;job.worker.terminate();job.reject(Error("Cancelled"));}}
-    renderSoon(){this.dirty=true;this.revision++;this.audioDirtyAt=this.env.performance.now();this.cancelAudioJob();}
+    renderSoon(){this.dirty=true;this.revision++;this.audioDirtyAt=this.env.performance.now();this.audioProcessingError="";this.cancelAudioJob();this.syncAudioTransport();}
     runAudio(audio,settings,token){
       if(!this.env.Worker)return CA.process(audio,settings,token,()=>delay(this.env));
       return new Promise((resolve,reject)=>{
@@ -513,12 +571,12 @@
     async processPreview(){
       if(this.rendering||this.exporting||this.loading)return;
       const revision=this.revision,source=this.source,medium=source.kind==="audio"?"audio":"image",settings=this.routeSettings(clone(this.state),medium),phase=this.phase,owner=this;
-      this.dirty=false;this.rendering=true;const token={get cancelled(){return revision!==owner.revision||source!==owner.source;}};
+      this.dirty=false;this.rendering=true;this.syncAudioTransport();const token={get cancelled(){return revision!==owner.revision||source!==owner.source;}};
       try{
         if(source.kind==="audio"){
           const input=this.currentAudio(source,settings),detail=await this.runAudio(input,settings,token);
           if(token.cancelled)return;
-          source.audio=input;if(source.patch)this.inspect();this.audioDetail=detail;this.audioResult=detail.processed;this.audioRevision=revision;
+          source.audio=input;if(source.patch)this.inspect();this.audioDetail=detail;this.audioResult=detail.processed;this.audioRevision=revision;this.audioProcessingError="";
           this.drawAudio(detail.original,detail.aligned);this.drawAudioDetails(detail);this.updateMeasurements(detail,"audio");this.drawVisualiser();
           this.status("Audio ready · "+detail.processed.rate.toLocaleString("en-GB")+" Hz · "+detail.log.length+" generation"+(detail.log.length===1?"":"s"));
           if(this.loopPlayback&&(this.loopPlayback.mode!=="original"||source.patch))this.refreshLoop();
@@ -531,8 +589,8 @@
           if(this.live&&!this.live.stopping)this.writeFrame(this.captureCanvas,result.processed);
         }
         this.sync(false,false);
-      }catch(e){if(!token.cancelled)this.status("Processing failed: "+e.message);}
-      finally{this.rendering=false;}
+      }catch(e){if(!token.cancelled){if(medium==="audio")this.audioProcessingError=e.message||"Unknown processing error";this.status("Processing failed: "+e.message);}}
+      finally{this.rendering=false;this.syncAudioTransport();}
     }
     tick(now){
       const elapsed=Math.max(0,(now-this.last)/1000);this.last=now;
@@ -630,13 +688,14 @@
       this.q("[data-scope-note]").textContent=scope==="waveform"?"Luma vs horizontal position · full-range code values 0–255":scope==="vectorscope"?"Cb horizontal / Cr vertical · neutral chroma at centre":"Red · Green · Blue · code values 0–255";
     }
     drawAudio(original,processed){
-      const draw=(canvas,audio,color)=>{const w=480,h=160;canvas.width=w;canvas.height=h;const ctx=canvas.getContext("2d");ctx.fillStyle="#090705";ctx.fillRect(0,0,w,h);ctx.strokeStyle="#58462d";ctx.beginPath();ctx.moveTo(0,h/2);ctx.lineTo(w,h/2);ctx.stroke();ctx.strokeStyle=color;ctx.beginPath();
+      const draw=(canvas,audio,color)=>{const w=480,h=160;canvas.width=w;canvas.height=h;const ctx=canvas.getContext("2d");ctx.fillStyle="#090705";ctx.fillRect(0,0,w,h);ctx.strokeStyle="#58462d";ctx.beginPath();ctx.moveTo(0,h/2);ctx.lineTo(w,h/2);ctx.stroke();if(!audio?.channels[0])return;ctx.strokeStyle=color;ctx.beginPath();
         const channel=audio.channels[0],step=Math.max(1,Math.ceil(channel.length/w));for(let x=0;x<w;x++){let lo=0,hi=0;for(let i=x*step;i<Math.min(channel.length,(x+1)*step);i++){lo=Math.min(lo,channel[i]);hi=Math.max(hi,channel[i]);}ctx.moveTo(x,h/2-hi*h*.46);ctx.lineTo(x,h/2-lo*h*.46);}ctx.stroke();};
-      draw(this.originalCanvas,original,"#c4b584");draw(this.processedCanvas,processed,"#f4d997");this.q("[data-original-pane]").hidden=false;this.q("[data-processed-label]").textContent="Processed";this.q("[data-monitors]").dataset.compare="side";this.q("[data-phase-label]").textContent=(processed.channels[0].length/processed.rate).toFixed(2)+" s";
+      draw(this.originalCanvas,original,"#c4b584");draw(this.processedCanvas,processed,"#f4d997");this.q("[data-original-pane]").hidden=false;this.q("[data-processed-label]").textContent=processed?"Processed":"Processed · waiting";this.q("[data-monitors]").dataset.compare="side";const a=processed||original;this.q("[data-phase-label]").textContent=(a.channels[0].length/a.rate).toFixed(2)+" s";
     }
     monitorAudio(mode){
-      if(!this.audioDetail)return null;
+      if(this.source.kind!=="audio")return null;
       if(mode==="original")return this.source.audio;
+      if(!this.audioDetail)return null;
       if(mode==="residual")return CA.amplify(this.audioDetail.residual,this.state.residualGain);
       return this.audioDetail.processed;
     }
@@ -654,18 +713,27 @@
       try{this.loopBuffer(loop,this.monitorAudio(loop.mode));}catch(e){this.q("[data-loop-status]").textContent="Loop update unavailable · "+e.message;}
     }
     listen(mode){
-      if(!this.audioDetail||this.source.kind!=="audio")return;
-      if(typeof mode==="boolean")mode=mode?"original":"processed";this.audioStop();this.monitorMode=mode;
-      const a=this.monitorAudio(mode),player=this.q("[data-audio-player]"),Audio=this.env.AudioContext||this.env.webkitAudioContext;
+      if(typeof mode==="boolean")mode=mode?"original":"processed";
+      if(this.source.kind!=="audio"){this.playbackStatus("Select an audio source first.");return;}
+      if(this.loading||this.exporting||this.live){this.playbackStatus("Wait for import or stop the export before listening.");return;}
+      const a=this.monitorAudio(mode);
+      if(!a?.channels[0]?.length){this.playbackStatus("No "+mode+" audio is ready. "+(this.audioProcessingError?"Retry audio processing.":"Wait for processing to finish."));return;}
+      this.audioStop();this.monitorMode=mode;
+      const player=this.q("[data-audio-player]"),Audio=this.env.AudioContext||this.env.webkitAudioContext;
       if(this.state.audioLoop&&Audio){
         try{const ctx=new Audio(),loop={ctx,mode,node:null};this.loopPlayback=loop;
           const ready=ctx.resume();this.loopBuffer(loop,a);player.hidden=true;
-          Promise.resolve(ready).catch(e=>{if(this.loopPlayback===loop){this.audioStop();this.status("Loop playback unavailable: "+e.message);this.sync(false,false);}});
-          this.sync(false,false);return;
+          Promise.resolve(ready).catch(e=>{if(this.loopPlayback===loop){this.audioStop();this.playbackStatus("Loop playback unavailable: "+e.message+". Try turning off Loop listening.");this.syncAudioTransport();}});
+          this.syncAudioTransport();return;
         }catch(e){this.audioStop();this.monitorMode=mode;}
       }
-      this.audioURL=this.env.URL.createObjectURL(new Blob([C.wav(a)],{type:"audio/wav"}));player.src=this.audioURL;player.loop=this.state.audioLoop;
-      player.play().catch(()=>this.status("Use the audio player's Play control to listen."));if(this.state.audioLoop)this.q("[data-loop-status]").textContent="Native loop · live buffer replacement unavailable.";this.sync(false,false);
+      try{
+        const audition=a.rate<8000?CA.grid(a,8000,a.channels.length,"hold"):a;
+        const url=this.env.URL.createObjectURL(new Blob([C.wav(audition)],{type:"audio/wav"}));this.audioURL=url;player.src=url;player.loop=this.state.audioLoop;player.hidden=false;
+        this.playbackStatus(this.state.audioLoop?"Native loop · live buffer replacement unavailable.":"Listening to "+mode+" audio.");
+        Promise.resolve(player.play()).catch(()=>{if(this.audioURL===url)this.playbackStatus("Playback was blocked. Press Play on the audio player below.");});
+      }catch(e){this.audioStop();this.playbackStatus("Could not prepare "+mode+" playback: "+(e.message||"Audio unavailable")+". Try exporting WAV.");}
+      this.syncAudioTransport();
     }
     download(blob,ext,prefix="compression-cabinet"){
       const url=this.env.URL.createObjectURL(blob),a=this.doc.createElement("a");a.href=url;a.download=prefix+"-"+new Date().toISOString().replace(/[:.]/g,"-")+"."+ext;this.doc.body.append(a);a.click();a.remove();this.env.setTimeout(()=>this.env.URL.revokeObjectURL(url),30000);

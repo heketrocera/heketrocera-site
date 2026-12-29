@@ -591,7 +591,9 @@
   // Decode local audio, including supported container soundtracks, without
   // enabling an AudioContext, permissions, playback or recording.
   async function decodeLocalAudio(file,env,maxSeconds=MAX_TAKE_SECONDS){
-    if(file.size>64*1024*1024)throw Error("File exceeds 64 MiB. Choose a smaller excerpt.");
+    if(!file.size)throw Error("This file is empty. Select a non-empty audio or video file.");
+    if(file.size>64*1024*1024)throw Error("File is "+(file.size/1024/1024).toFixed(1)+" MiB; maximum 64 MiB. Choose a smaller excerpt.");
+    if(file.type?.startsWith("image/"))throw Error("This is an image, not an audio file or video soundtrack.");
     const Offline=env.OfflineAudioContext||env.webkitOfflineAudioContext;
     if(!Offline)throw Error("Local audio decoding is unavailable in this browser.");
     const media=env.document.createElement(file.type?.startsWith("audio/")?"audio":"video"),url=env.URL.createObjectURL(file);
@@ -600,15 +602,17 @@
       await new Promise((resolve,reject)=>{
         let timer;const clear=()=>{env.clearTimeout(timer);media.onloadedmetadata=media.onerror=null;};
         media.onloadedmetadata=()=>{clear();resolve();};
-        media.onerror=()=>{clear();reject(Error("Browser cannot read this audio or video container."));};
-        timer=env.setTimeout(()=>{clear();reject(Error("Media metadata timed out."));},10000);
+        media.onerror=()=>{clear();const code=media.error?.code;reject(Error(code===2?"Browser could not read the local file.":code===3?"Browser recognised the media but could not decode it; it may be damaged.":"Browser does not recognise or support the container or codec. Try a PCM WAV."));};
+        timer=env.setTimeout(()=>{clear();reject(Error("Timed out reading media metadata; the file may be incomplete or unreadable."));},10000);
         media.src=url;media.load();
       });
-      if(!Number.isFinite(media.duration)||media.duration<=0||media.duration>maxSeconds)throw Error("Choose a media excerpt of "+maxSeconds+" seconds or less.");
+      if(!Number.isFinite(media.duration)||media.duration<=0)throw Error("The media has no readable duration.");
+      if(media.duration>maxSeconds+.05)throw Error("File is "+media.duration.toFixed(2)+" seconds long. Choose a media excerpt of "+maxSeconds+" seconds or less.");
     }finally{media.removeAttribute("src");media.load();env.URL.revokeObjectURL(url);}
     let buffer;try{buffer=await new Offline(1,1,44100).decodeAudioData(await file.arrayBuffer());}
-    catch{throw Error("This container's audio track could not be decoded locally. Try a WAV, MP3 or supported audio-only export.");}
-    if(!buffer.length||!buffer.numberOfChannels||buffer.duration>maxSeconds+.05)throw Error("No usable audio track within the duration limit.");
+    catch{throw Error("Media metadata was readable, but its audio track could not be decoded locally. It may have no audio track or use an unsupported codec. Try a PCM WAV or supported audio-only export.");}
+    if(!buffer.length||!buffer.numberOfChannels||!Number.isFinite(buffer.duration))throw Error("The file contains no usable audio samples.");
+    if(buffer.duration>maxSeconds+.05)throw Error("The decoded audio exceeds the "+maxSeconds+" seconds limit. Trim to an excerpt.");
     return buffer;
   }
   function decodedWav(buffer){
@@ -743,7 +747,7 @@
         if(this.held&&this.arp.checked)this.refreshPerformanceMode();
       });
       this.download.addEventListener("click",()=>this.save());
-      this.importEpoch=0;this.importFile=get("import-file");
+      this.importEpoch=0;this.importFile=get("import-file");this.importStatus=get("import-status");
       this.importFile?.addEventListener("change",()=>{const f=this.importFile.files?.[0];this.importFile.value="";if(f)this.importTake(f);});
       this.consent.addEventListener("change",()=>this.updateUI());
       for(const name of ["wave","filter","effect","resonance","feedback","wet","volume","attack","decay","sustain","release","octave"])this[name].addEventListener("input",()=>this.apply());
@@ -1512,14 +1516,16 @@
       this.loopOffset=0;this.loopPaused=false;this.updateTransport();
     }
     async importTake(file){
-      if(this.recorder||this.recordPreparing||this.loopBusy||this.stopping)return;
-      const token=++this.importEpoch;this.loopBusy=true;this.updateUI();this.status.textContent="Decoding local audio track…";
+      if(this.recorder||this.recordPreparing||this.loopBusy||this.stopping){if(this.importStatus)this.importStatus.textContent="Wait for the current loop operation or recording to finish before importing "+file.name+".";return;}
+      const token=++this.importEpoch;this.loopBusy=true;this.updateUI();
+      const report=message=>{this.status.textContent=message;if(this.importStatus)this.importStatus.textContent=message;};
+      report("Decoding "+file.name+" locally…");
       try{
         const buffer=await decodeLocalAudio(file,this.env);if(token!==this.importEpoch)return;const blob=decodedWav(buffer);
         this.stopLoop();this.previousBlob=this.blob;this.previousDuration=this.takeDuration;this.previousBeats=this.takeBeats;
         this.blob=blob;this.takeDuration=buffer.duration;this.takeBeats=null;this.loopBuffer=null;this.resetTransportSettings();
-        this.timer.textContent=formatTime(this.takeDuration);this.status.textContent="Imported "+file.name+" · enable the pad to play or process the loop.";
-      }catch(error){if(token===this.importEpoch)this.status.textContent=(error.message||"Import failed.")+" Previous take retained.";}
+        this.timer.textContent=formatTime(this.takeDuration);report("Imported "+file.name+" · "+formatTime(this.takeDuration)+". "+(this.active?"Play loop to listen.":"Enable the pad, then Play loop to listen."));
+      }catch(error){if(token===this.importEpoch)report("Could not import "+file.name+" · "+(error.message||"Unknown decoding error.")+(this.blob?" Previous take retained.":" No take was loaded."));}
       finally{if(token===this.importEpoch){this.loopBusy=false;this.updateUI();}}
     }
     undoTake(){
@@ -1651,6 +1657,7 @@
       this.stopping=true;++this.generation;this.active=false;this.starting=false;this.crusherEnabled=false;this.crusherPending=false;this.crusherError="";this.audio.muted=true;this.releaseNote({cancelPending:true});this.updateUI();
       this.stopFollow(release&&!this.micHeld);if(release)this.input.release(this);this.micHeld=false;
       await this.stopRecording(this.recordMode!=="overdub"&&!this.fixedRecording&&!this.snapRecording);
+      if(this.loopBusy&&this.importStatus?.textContent.startsWith("Decoding "))this.importStatus.textContent="Import cancelled because the pad was stopped.";
       this.importEpoch++;this.recordPreparing=false;this.recordMode=null;this.fixedRecording=false;this.snapRecording=false;this.recordStart=null;this.recordGrid=null;this.recordStopAt=null;this.loopBusy=false;this.stopLoop();this.loopBuffer=null;this.arpeggiator=null;
       if(this.graph)this.scope?.clearPad?.(this.graph.analyser);
       this.audio.pause();this.audio.srcObject=null;

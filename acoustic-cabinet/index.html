@@ -489,8 +489,9 @@
                                 <output class="pad-instruction" data-pad-grid-duration hidden></output>
                                 <p class="pad-instruction">Quantise captures whole 4/4 bars and snaps synth notes. Snap recording replaces the fixed length with grid-aligned manual start and stop. A playing loop defines the grid.</p>
                               </fieldset>
-                              <label>Import audio or video soundtrack <input type="file" data-pad-import-file accept="audio/*,video/*,.wav,.mp3,.flac,.ogg,.opus,.m4a,.mp4,.webm,.mov,.mkv"></label>
-                              <p class="pad-instruction">Loads a local audio track into the loop deck (up to five minutes; browser-supported codecs).</p>
+                              <label>Import audio or video soundtrack <input type="file" data-pad-import-file accept="audio/*,video/*,.wav,.mp3,.flac,.ogg,.opus,.m4a,.mp4,.webm,.mov,.mkv" aria-describedby="pad-import-feedback"></label>
+                              <p class="pad-instruction">Loads a local audio track into the loop deck (up to 64 MiB and five minutes; browser-supported codecs).</p>
+                              <p class="pad-instruction" id="pad-import-feedback" data-pad-import-status role="status" aria-live="polite"></p>
                               <div class="pad-record-controls">
                                 <button type="button" data-pad-record disabled>● Record</button>
                                 <button type="button" data-pad-record-stop disabled>■ Stop recording</button>

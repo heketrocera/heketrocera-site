@@ -287,7 +287,7 @@
     finishLayerDrag(){this.dragLayer=null;for(const card of this.layerCards.values())card.classList.remove("it-layer-drag-target");}
     clearUpload(id){
       this.uploadEpoch[id]++;this.uploads[id]=null;if(this.projectAssets)delete this.projectAssets[id];
-      this.q('[data-upload="'+id+'"]').value="";this.q('[data-upload-name="'+id+'"]').textContent="No file selected";
+      this.q('[data-upload="'+id+'"]').value="";this.q('[data-upload-name="'+id+'"]').textContent="No file selected";const feedback=this.q('[data-upload-status="'+id+'"]');if(feedback)feedback.textContent="";
     }
     syncTextBackground(){
       const {background,noFill}=this.state.text,swatch=this.q("[data-background-swatch]");
@@ -448,19 +448,28 @@
       finally{if(this.pendingFontSheet===link)this.pendingFontSheet=null;if(token===this.fontEpoch){this.fontBusy=false;this.sync();}}
     }
     async loadImage(input){
-      const file=input.files?.[0],id=input.dataset.upload;if(!file||this.exporting)return;
-      const token=++this.uploadEpoch[id],label=this.q('[data-upload-name="'+id+'"]');
-      if(file.size>25*1024*1024){this.status("Choose an image smaller than 25 MB.");return;}
-      const url=this.env.URL.createObjectURL(file);
+      const file=input.files?.[0],id=input.dataset.upload;input.value="";if(!file)return;
+      const feedback=this.q('[data-upload-status="'+id+'"]'),label=this.q('[data-upload-name="'+id+'"]'),token=++this.uploadEpoch[id];
+      const report=message=>{if(feedback)feedback.textContent=message;this.status(message);};
+      if(this.exporting){report("Wait for export to finish before importing "+file.name+".");return;}
+      const fail=message=>report("Could not import "+file.name+" · "+message+(this.uploads[id]?" Previous image retained.":""));
+      if(!file.size){fail("The file is empty.");return;}
+      if(file.size>25*1024*1024){fail("File is "+(file.size/1024/1024).toFixed(1)+" MiB; maximum 25 MiB.");return;}
+      if(/^(audio|video)\//.test(file.type||"")){fail("This source accepts still images, not audio or video. Export a PNG, JPEG or WebP frame.");return;}
+      report("Decoding "+file.name+"…");
+      let url;
       try{
+        url=this.env.URL.createObjectURL(file);
         const image=new this.env.Image();
-        if(image.decode){image.src=url;await image.decode();}else await new Promise((resolve,reject)=>{image.onload=resolve;image.onerror=reject;image.src=url;});
-        if(image.naturalWidth*image.naturalHeight>40_000_000)throw Error("Image exceeds 40 megapixels");
+        try{if(image.decode){image.src=url;await image.decode();}else await new Promise((resolve,reject)=>{image.onload=resolve;image.onerror=reject;image.src=url;});}
+        catch{throw Error("The browser could not decode this image format, or the file is damaged. Try PNG, JPEG or WebP.");}
+        if(!image.naturalWidth||!image.naturalHeight)throw Error("Image has no readable dimensions.");
+        if(image.naturalWidth*image.naturalHeight>40_000_000)throw Error("Image is "+image.naturalWidth+" × "+image.naturalHeight+" pixels; maximum 40 megapixels.");
         if(token!==this.uploadEpoch[id])return;
-        // Only publish a decoded image. Animation exports snapshot the upload references.
-        this.uploads[id]=image;(this.projectAssets??={})[id]=file.name;this.session?.save();label.textContent=file.name;this.renderer.reset();if(!this.exporting)this.status("Image loaded locally into channel "+id.toUpperCase()+".");this.mark();
-      }catch(err){if(token===this.uploadEpoch[id])this.status("Could not open that image. Try a PNG, JPEG or WebP.");}
-      finally{this.env.URL.revokeObjectURL(url);}
+        // Only publish a decoded image. Exports snapshot the upload references.
+        this.uploads[id]=image;(this.projectAssets??={})[id]=file.name;this.session?.save();label.textContent=file.name;this.renderer.reset();report("Loaded "+image.naturalWidth+" × "+image.naturalHeight+" pixels locally.");this.mark();
+      }catch(err){if(token===this.uploadEpoch[id])fail(err.message||"Unknown image decoding error.");}
+      finally{if(url)this.env.URL.revokeObjectURL(url);}
     }
     saveProject(){
       const document=X.projectData(this.state,this.projectAssets);
@@ -469,12 +478,16 @@
       this.status("Project saved. Uploaded media is not embedded.");
     }
     async loadProject(input){
-      if(this.liveRecording){input.value="";return;}
-      const file=input.files?.[0];input.value="";if(!file||this.exporting)return;
+      const file=input.files?.[0];input.value="";if(!file)return;
+      const feedback=this.q("[data-project-upload-status]"),report=message=>{if(feedback)feedback.textContent=message;this.status(message);};
+      if(this.exporting||this.liveRecording){report("Stop recording or export before opening "+file.name+".");return;}
+      report("Reading "+file.name+"…");
       try{
-        if(file.size>1024*1024)throw Error("Project JSON exceeds 1 MB");
-        const data=X.readProject(JSON.parse(await file.text()),X.rulesFromControls(this.all("[data-key]")));
-        if(this.exporting||this.liveRecording)return;
+        if(!file.size)throw Error("The file is empty.");
+        if(file.size>1024*1024)throw Error("Project JSON exceeds 1 MiB.");
+        let parsed;try{parsed=JSON.parse(await file.text());}catch{throw Error("Invalid JSON. Select a Cabinet project exported as JSON.");}
+        const data=X.readProject(parsed,X.rulesFromControls(this.all("[data-key]")));
+        if(this.exporting||this.liveRecording){report("Opening cancelled because recording or export started.");return;}
         const savedFont=data.state.text.font,hasFont=savedFont===this.state.text.font&&(!E.FONTS.includes(savedFont)||
           this.fontSheet&&this.env.HeketroceraCookies?.allows("googleFonts")===true);
         this.fontEpoch++;this.pendingFontSheet?.remove();this.pendingFontSheet=null;this.fontBusy=false;
@@ -489,8 +502,8 @@
         for(const [id,name] of Object.entries(data.assets))this.q('[data-upload-name="'+id+'"]').textContent="Reattach: "+name;
         this.state=data.state;this.playing=false;this.phase=0;this.selected=-1;this.gesture=null;this.xyKeyHeld=false;
         this.renderer.reset();this.updateFontPermission();this.sync();this.render(false);
-        this.session?.save();this.status("Project opened"+(Object.keys(data.assets).length?" · reattach the named media":"")+(this.pendingProjectFont?" · load saved typeface if wanted":"")+".");
-      }catch(err){this.status("Could not open project: "+(err.message||"Invalid JSON"));}
+        this.session?.save();report("Project opened"+(Object.keys(data.assets).length?" · reattach the named media":"")+(this.pendingProjectFont?" · load saved typeface if wanted":"")+".");
+      }catch(err){report("Could not open "+file.name+" · "+(err.message||"Invalid JSON")+". Current project retained.");}
     }
     syncPanelTools(){
       const free=this.free.active;

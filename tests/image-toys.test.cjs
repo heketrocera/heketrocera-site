@@ -882,3 +882,13 @@ test('image graph draws numbered Audio Toys anchors and keeps editable Bézier h
   assert.deepEqual(labels.map(n=>n.textContent),['1','2']);assert.equal(labels[0].attributes.x,anchors[0].attributes.cx);assert.equal(labels[0].attributes.y,anchors[0].attributes.cy);
   assert.deepEqual(handles.map(n=>n.attributes['data-handle']),['-1','1']);assert.match(line.attributes.d,/C/);
 });
+
+test('Optical upload errors stay beside the channel picker and preserve the previous image',async()=>{
+  const old={name:'previous'},label={textContent:'previous.png'},feedback={},monitor={};let revoked=0;
+  const ws={uploadEpoch:{a:0},uploads:{a:old},q:s=>s.includes('upload-status')?feedback:label,status:m=>monitor.textContent=m,
+    env:{URL:{createObjectURL:()=> 'blob:fixture',revokeObjectURL(){revoked++;}},Image:class{get naturalWidth(){return 9000;}get naturalHeight(){return 9000;}async decode(){}}}};
+  const upload=async (name,type,size)=>UI.Workspace.prototype.loadImage.call(ws,{files:[{name,type,size}],dataset:{upload:'a'},value:name});
+  await upload('track.mp3','audio/mpeg',100);assert.match(feedback.textContent,/track\.mp3.*still images.*Previous image retained/);
+  await upload('huge.png','image/png',100);assert.match(feedback.textContent,/9000 × 9000.*40 megapixels.*Previous image retained/);
+  assert.equal(ws.uploads.a,old);assert.equal(label.textContent,'previous.png');assert.equal(revoked,1);
+});

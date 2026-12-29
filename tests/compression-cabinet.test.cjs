@@ -99,7 +99,8 @@ test('instrument UI starts paused, processes portable stages, changes to audio a
     get options(){return this.querySelectorAll("option");}
     get selectedOptions(){return this.options.filter(o=>o.value===this.value);}
     hasAttribute(k){return this.getAttribute(k)!==null;}
-    pause(){} load(){}
+    pause(){} load(){} play(){return Promise.resolve();}
+    removeAttribute(k){delete this.attrs[k];}
     getAttribute(k){return this.attrs[k]??null;}
     append(...items){for(const n of items){if(typeof n==='string')continue;if(n.parent)n.remove();n.parent=this;this.children.push(n);}}
     get previousElementSibling(){return this.parent?.children[this.parent.children.indexOf(this)-1]||null;}
@@ -129,7 +130,7 @@ test('instrument UI starts paused, processes portable stages, changes to audio a
   const q=s=>body.querySelector(s),doc={body,createElement:t=>new Node(t),createElementNS:(_,t)=>new Node(t),addEventListener(){},hidden:false};
   const root=q('[data-compression-cabinet]');root.ownerDocument=doc;
   const values=new Map(),storage={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)},consent=require('../assets/cookie-consent.js').createConsent(storage);
-  const env={HeketroceraCookies:consent,localStorage:storage,innerWidth:1280,performance:{now:()=>0},requestAnimationFrame(){},addEventListener(){},setTimeout,clearTimeout,URL:{revokeObjectURL(){}}};
+  const env={HeketroceraCookies:consent,localStorage:storage,innerWidth:1280,performance:{now:()=>0},requestAnimationFrame(){},addEventListener(){},setTimeout,clearTimeout,URL:{createObjectURL(){return "blob:fixture";},revokeObjectURL(){}}};
   const playback={created:0,starts:[],stops:[],closed:0};class FakeAudio{
     constructor(){playback.created++;this.currentTime=0;this.destination={};this.state='running';}
     resume(){return Promise.resolve();}close(){playback.closed++;this.state='closed';return Promise.resolve();}
@@ -163,11 +164,38 @@ test('instrument UI starts paused, processes portable stages, changes to audio a
   ws.state.batchImageCodec='ycocg-png';ws.sync();assert.equal(q('[data-batch-quality]').hidden,true);assert.match(q('[data-batch-codec-note]').textContent,/not a normal image or FLIF/);
   ws.state.batchImageCodec='chain';ws.state.stages=[{codec:'qoi',quality:100}];
   const chroma=q('[data-param-chart="chroma"]'),before=chroma.querySelector('[data-param-line="main"]').getAttribute('d');ws.state.c1x=4;ws.sync();assert.notEqual(chroma.querySelector('[data-param-line="main"]').getAttribute('d'),before);
+  // A rejected import must stay visible after the old preview has rendered again.
+  const previousSource=ws.source,mp3=new File([Uint8Array.of(73,68,51,4)],"long.mp3",{type:"audio/mpeg"});
+  let metadataDuration=187.25;ws.loadMediaElement=async()=>({el:{duration:metadataDuration,removeAttribute(){},load(){}},url:"blob:metadata"});
+  await ws.loadFile(mp3);assert.equal(ws.source,previousSource);
+  const importFeedback=q('[data-import-status]'),failure=importFeedback.textContent;
+  assert.match(failure,/long\.mp3.*187\.25 seconds.*30 seconds.*Current source retained/);assert.equal(importFeedback.dataset.state,'error');
+  await ws.processPreview();assert.equal(importFeedback.textContent,failure);
+  const empty=new File([],"empty.mp3",{type:"audio/mpeg"});await ws.loadFile(empty);assert.match(importFeedback.textContent,/empty\.mp3.*empty/);
+  // A supported short MP3 passes through the browser decoder; a rejected decoder has its own explanation.
+  metadataDuration=1;env.OfflineAudioContext=class{async decodeAudioData(){throw Error("EncodingError");}};
+  const short=new File([Uint8Array.of(73,68,51,4)],"short.mp3",{type:"audio/mpeg"});await ws.loadFile(short);
+  assert.match(importFeedback.textContent,/short\.mp3.*metadata was readable.*could not decode/);assert.equal(ws.source,previousSource);
+  const pcm=C.tone('tone',1,8000);env.OfflineAudioContext=class{async decodeAudioData(){return{length:pcm.channels[0].length,numberOfChannels:1,sampleRate:pcm.rate,duration:1,getChannelData:()=>pcm.channels[0]};}};
+  await ws.loadFile(short);assert.equal(ws.source.kind,'audio');assert.equal(ws.source.name,'short.mp3');assert.equal(importFeedback.dataset.state,'success');
+  assert.equal(q('[data-visual-transport]').hidden,true);assert.equal(q('[data-audio-transport]').hidden,false);
+  assert.equal(ws.action('listen-original').disabled,false);assert.equal(ws.action('listen-processed').disabled,true);
+  assert.match(q('[data-audio-readiness]').textContent,/Preparing.*original/);
+  assert.equal(q('[data-audio-player]').hidden,true);ws.listen("original");
+  assert.equal(ws.monitorMode,'original');assert.equal(q('[data-audio-player]').hidden,false);
+  q('[data-audio-player]').emit('ended');assert.equal(ws.monitorMode,null);assert.equal(q('[data-audio-player]').hidden,true);
+  // Failure in the compression job does not disable original audition.
+  const runAudio=ws.runAudio.bind(ws);ws.runAudio=async()=>{throw Error("Test encoder unavailable");};
+  await ws.processPreview();assert.match(q('[data-audio-readiness]').textContent,/Test encoder unavailable.*Original audio.*Retry/);
+  assert.equal(ws.action('listen-original').disabled,false);assert.equal(ws.action('listen-processed').disabled,true);
+  ws.runAudio=runAudio;ws.renderSoon();await ws.processPreview();
+  assert.equal(ws.action('listen-processed').disabled,false);assert.match(q('[data-audio-readiness]').textContent,/Ready to listen/);
   ws.state.pattern='tone';ws.usePattern();await ws.processPreview();assert.ok(ws.audioResult);assert.equal(q('[data-panel="audio"]').hidden,false);assert.equal(q('[data-panel="colour"]').hidden,true);assert.equal(q('[data-detail-panel]').hidden,true);assert.equal(outline.getAttribute('visibility'),'hidden');
   assert.ok(ws.audioDetail.spectra.processed);assert.ok(q('[data-compression-visualiser]').lastFrame);assert.equal(q('[data-panel="audio-generations"]').hidden,false);
   ws.state.audioLoop=true;ws.listen("processed");assert.equal(playback.created,1);assert.equal(playback.starts.length,1);assert.ok(ws.loopPlayback.node.loop);
   ws.loopPlayback.ctx.currentTime=.5;ws.state.audioBits=3;ws.renderSoon();await ws.processPreview();
   assert.equal(playback.starts.length,2);assert.ok(playback.starts[1][1]>.49);assert.ok(playback.stops.length>=1);
+  ws.renderSoon();assert.match(q('[data-audio-readiness]').textContent,/Updating processed audio.*last completed/);assert.equal(ws.action('listen-processed').disabled,false);
   ws.audioStop();assert.equal(playback.closed,1);assert.equal(ws.loopPlayback,null);
   ws.state.batchCount=3;ws.state.batchAudioMs=20;ws.state.audioStage1='ima';await ws.startBatch();assert.equal(ws.batchResult.completed,3);assert.equal(ws.batchResult.medium,'audio');assert.equal(ws.batchResult.output.channels[0].length,Math.round(ws.state.audioRate*.02));assert.equal(ws.batchResult.stream.codec,'ima');
   ws.state.batchAudioCodec='mulaw';ws.state.audioStage1='none';ws.state.batchCount=2;ws.sync();assert.equal(q('[data-batch-image-codec]').hidden,true);assert.equal(q('[data-batch-audio-codec]').hidden,false);await ws.startBatch();assert.equal(ws.batchResult.completed,2);assert.equal(ws.batchResult.stream.codec,'mulaw');
@@ -185,4 +213,12 @@ test('instrument UI starts paused, processes portable stages, changes to audio a
 test('both Cabinet patch synth paths produce bounded original PCM without a recording or microphone',()=>{
   const signal=C.renderPatch(S.project(S.defaults()),1,8000),acoustic=C.renderPatch({format:'heketrocera-audio-toys',controls:{},pad:{position:{x:.5,y:.5}}},1,8000);
   for(const a of [signal,acoustic]){assert.equal(a.channels[0].length,8000);assert.ok(a.channels[0].every(v=>Number.isFinite(v)&&Math.abs(v)<=.35));assert.ok(a.channels[0].some(v=>v!==0));}
+});
+
+test('Compression metadata errors distinguish decode failure from an unsupported container',async()=>{
+ let media,revoked=0;const ws={doc:{createElement:()=>media},env:{URL:{createObjectURL:()=> 'blob:fixture',revokeObjectURL(){revoked++;}},setTimeout,clearTimeout}};
+ const fail=code=>{media={error:{code},removeAttribute(){},load(){this.onerror?.();}};return B.Workspace.prototype.loadMediaElement.call(ws,{},false);};
+ await assert.rejects(fail(3),/found the media.*could not decode.*damaged/);
+ await assert.rejects(fail(4),/does not recognise or support.*container or codec/);
+ assert.equal(revoked,2);
 });

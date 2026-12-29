@@ -336,13 +336,18 @@
   }
   async function importImage(file){
     if(!file)return;const token=++uploadEpoch,note=q("[data-upload-note]");
-    if(file.size>20*1024*1024){note.textContent="Choose an image smaller than 20 MB.";return;}
+    const fail=message=>{note.textContent="Could not import "+file.name+" · "+message+(upload?" Previous image retained.":"");};
+    if(!file.size){fail("The file is empty.");return;}
+    if(file.size>20*1024*1024){fail("File is "+(file.size/1024/1024).toFixed(1)+" MiB; maximum 20 MiB.");return;}
+    if(/^(audio|video)\//.test(file.type||"")){fail("This input accepts still images, not audio or video. Export a PNG, JPEG or WebP frame.");return;}
+    note.textContent="Decoding "+file.name+"…";
     let bitmap;
     try{
-      bitmap=await env.createImageBitmap(file);if(token!==uploadEpoch){bitmap.close();return;}
-      if(bitmap.width*bitmap.height>40000000){bitmap.close();throw Error("Image dimensions are too large.");}
-      upload?.close?.();upload=bitmap;renderer.uploads.a=renderer.uploads.b=bitmap;note.textContent=file.name+" · local still image";if(state.values.sourceA!=="image"&&state.values.sourceB!=="image"){state.values.sourceA="image";updateControls();}features={};invalidate();
-    }catch(error){if(token===uploadEpoch)note.textContent="Could not import image: "+error.message;}
+      try{bitmap=await env.createImageBitmap(file);}catch{throw Error("The browser could not decode this image format, or the file is damaged. Try PNG, JPEG or WebP.");}
+      if(token!==uploadEpoch){bitmap.close();return;}
+      if(!bitmap.width||!bitmap.height||bitmap.width*bitmap.height>40000000){const dimensions=bitmap.width+" × "+bitmap.height;bitmap.close();throw Error("Image dimensions "+dimensions+" are invalid or exceed 40 megapixels.");}
+      upload?.close?.();upload=bitmap;renderer.uploads.a=renderer.uploads.b=bitmap;note.textContent=file.name+" · "+bitmap.width+" × "+bitmap.height+" · local still image";if(state.values.sourceA!=="image"&&state.values.sourceB!=="image"){state.values.sourceA="image";updateControls();}features={};invalidate();
+    }catch(error){if(token===uploadEpoch)fail(error.message||"Unknown image decoding error.");}
   }
   makeControls();drawRoutes();updateControls();drawPath();
   const grid=q("[data-panels]"),initialOrder=Array.from(grid.children);
@@ -407,7 +412,7 @@
   };
   for(const [name,handler] of Object.entries(handlers))action(name).addEventListener("click",handler);
   q("[data-project-file]").addEventListener("change",event=>{const f=event.target.files[0];event.target.value="";openProject(f);});
-  q("[data-upload]").addEventListener("change",event=>importImage(event.target.files[0]));
+  q("[data-upload]").addEventListener("change",event=>{const file=event.target.files[0];event.target.value="";importImage(file);});
   q("[data-scan-toggle]").addEventListener("change",()=>q("[data-scanline]").hidden=!q("[data-scan-toggle]").checked);
   env.addEventListener("pagehide",()=>{if(layout.gesture)layout.finish();pause();disableSound();});doc.addEventListener("visibilitychange",()=>{if(doc.hidden&&playing)pause("Paused because the page is hidden.");});
   reflectLayout();updateTransport();invalidate();

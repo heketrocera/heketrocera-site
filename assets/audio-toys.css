@@ -806,3 +806,6 @@
   .note-grid-readout{font-size:.68rem}
   .note-grid-cells [data-grid-step]{height:12px}
 }
+
+[data-pad-import-status]:empty { display:none; }
+[data-pad-import-status] { overflow-wrap:anywhere; }

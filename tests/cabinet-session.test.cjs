@@ -54,7 +54,7 @@ test('audio and video tracks decode without an active audio context; duration an
  const buffer={length:3,numberOfChannels:2,sampleRate:44100,duration:3/44100,getChannelData:i=>Float32Array.from(i?[0,.5,1]:[-1,0,.5])};
  const file={size:64,type:'video/webm',arrayBuffer:async()=>new ArrayBuffer(64)};
  const valid=mediaEnv(1,buffer);assert.equal(await P.decodeLocalAudio(file,valid.env,30),buffer);assert.deepEqual(valid.stats(),{revoked:1,decodedCount:1});
- const tooLong=mediaEnv(31,buffer);await assert.rejects(P.decodeLocalAudio(file,tooLong.env,30),/30 seconds/);assert.equal(tooLong.stats().decodedCount,0);
+ const tooLong=mediaEnv(31,buffer);await assert.rejects(P.decodeLocalAudio(file,tooLong.env,30),/31\.00 seconds long.*30 seconds/);assert.equal(tooLong.stats().decodedCount,0);
  const unsupported=mediaEnv(1,buffer,true);await assert.rejects(P.decodeLocalAudio(file,unsupported.env,30),/could not be decoded/);assert.equal(unsupported.stats().revoked,1);
  const wav=await P.decodedWav(buffer).arrayBuffer(),v=new DataView(wav);assert.equal(v.getUint16(22,true),2);assert.equal(v.getUint32(24,true),44100);assert.equal(v.getInt16(44,true),-32768);assert.equal(v.getInt16(54,true),32767);
 });
@@ -71,4 +71,10 @@ test('all four cabinet pages include the shared session controls before their co
  assert.match(acoustic,/data-pad-import-file accept="audio\/\*,video\/\*/);
  const compression=fs.readFileSync(path.join(__dirname,'../compression-cabinet/index.html'),'utf8');
  assert.match(compression,/data-action="video-audio"/);assert.match(compression,/data-action="return-video"/);
+});
+
+test('Acoustic loop deck reports a rejected import beside the file picker and keeps the previous take',async()=>{
+ const previous=new Blob(['sentinel']),pad={importEpoch:0,loopBusy:false,blob:previous,status:{},importStatus:{},updateUI(){}};
+ await P.Pad.prototype.importTake.call(pad,{name:'empty.mp3',size:0,type:'audio/mpeg'});
+ assert.match(pad.importStatus.textContent,/empty\.mp3.*empty.*Previous take retained/);assert.equal(pad.blob,previous);assert.equal(pad.loopBusy,false);
 });

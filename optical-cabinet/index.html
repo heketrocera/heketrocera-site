@@ -178,6 +178,7 @@
               <input type="file" data-project-file accept=".json,application/json" hidden>
             </div>
             <p class="it-note">Settings and graph paths are saved; imported media must be reattached.</p>
+            <p class="it-status" data-project-upload-status role="status"></p>
           </fieldset>
           <button type="button" data-action="cancel-export" hidden>Cancel export</button>
           <progress data-export-progress value="0" max="1" hidden>
@@ -265,8 +266,9 @@
                 <span>Opacity <output data-value="a.opacity">65%</output></span>
                 <input type="range" data-key="a.opacity" min="0" max="100" step="1" value="65" data-unit="%">
               </label>
-              <label class="it-upload" data-upload-wrap="a" hidden>Import image<input type="file" accept="image/*" data-upload="a">
+              <label class="it-upload" data-upload-wrap="a" hidden>Import still image<input type="file" accept="image/*" data-upload="a" aria-describedby="optical-upload-a">
                 <small data-upload-name="a">No file selected</small>
+                <small class="it-status" id="optical-upload-a" data-upload-status="a" role="status" aria-live="polite"></small>
               </label>
               <label class="it-check" data-transparent-wrap="a" hidden><input type="checkbox" data-key="a.transparent"> Transparent background</label>
               <details class="it-layer-details" open>
@@ -441,8 +443,9 @@
                 <span>Opacity <output data-value="b.opacity">100%</output></span>
                 <input type="range" data-key="b.opacity" min="0" max="100" step="1" value="100" data-unit="%">
               </label>
-              <label class="it-upload" data-upload-wrap="b" hidden>Import image<input type="file" accept="image/*" data-upload="b">
+              <label class="it-upload" data-upload-wrap="b" hidden>Import still image<input type="file" accept="image/*" data-upload="b" aria-describedby="optical-upload-b">
                 <small data-upload-name="b">No file selected</small>
+                <small class="it-status" id="optical-upload-b" data-upload-status="b" role="status" aria-live="polite"></small>
               </label>
               <label class="it-check" data-transparent-wrap="b" hidden><input type="checkbox" data-key="b.transparent"> Transparent background</label>
               <details class="it-layer-details">
@@ -617,8 +620,9 @@
                 <span>Opacity <output data-value="c.opacity">50%</output></span>
                 <input type="range" data-key="c.opacity" min="0" max="100" step="1" value="50" data-unit="%">
               </label>
-              <label class="it-upload" data-upload-wrap="c" hidden>Import image<input type="file" accept="image/*" data-upload="c">
+              <label class="it-upload" data-upload-wrap="c" hidden>Import still image<input type="file" accept="image/*" data-upload="c" aria-describedby="optical-upload-c">
                 <small data-upload-name="c">No file selected</small>
+                <small class="it-status" id="optical-upload-c" data-upload-status="c" role="status" aria-live="polite"></small>
               </label>
               <label class="it-check" data-transparent-wrap="c" hidden><input type="checkbox" data-key="c.transparent"> Transparent background</label>
               <details class="it-layer-details">
@@ -793,8 +797,9 @@
                 <span>Opacity <output data-value="d.opacity">50%</output></span>
                 <input type="range" data-key="d.opacity" min="0" max="100" step="1" value="50" data-unit="%">
               </label>
-              <label class="it-upload" data-upload-wrap="d" hidden>Import image<input type="file" accept="image/*" data-upload="d">
+              <label class="it-upload" data-upload-wrap="d" hidden>Import still image<input type="file" accept="image/*" data-upload="d" aria-describedby="optical-upload-d">
                 <small data-upload-name="d">No file selected</small>
+                <small class="it-status" id="optical-upload-d" data-upload-status="d" role="status" aria-live="polite"></small>
               </label>
               <label class="it-check" data-transparent-wrap="d" hidden><input type="checkbox" data-key="d.transparent"> Transparent background</label>
               <details class="it-layer-details">

@@ -220,8 +220,8 @@
           </fieldset>
           <fieldset><legend>Typography</legend><div data-controls="text"></div><div class="it-pair" data-controls="textMode textAmount"></div></fieldset>
           <fieldset><legend>Visual effects</legend><div class="it-pair" data-controls="rgb pixel pixelBits"></div></fieldset>
-          <label class="it-upload">Local still image (choose Imported image in A or B)<input type="file" data-upload accept="image/png,image/jpeg,image/webp,image/gif,image/bmp,image/avif"></label>
-          <p class="it-note" data-upload-note>Optional. Uploads are not embedded in JSON projects.</p>
+          <label class="it-upload">Local still image (choose Imported image in A or B)<input type="file" data-upload accept="image/png,image/jpeg,image/webp,image/gif,image/bmp,image/avif" aria-describedby="signal-upload-feedback"></label>
+          <p class="it-note" id="signal-upload-feedback" data-upload-note role="status" aria-live="polite">Still images up to 20 MiB and 40 megapixels. Uploads are not embedded in JSON projects.</p>
         </div>
       </section>
       <section class="it-panel st-mod" data-panel="mod" aria-labelledby="st-mod-title">

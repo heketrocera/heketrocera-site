@@ -502,3 +502,11 @@ test('all visual cabinets share the same arranging-only free-position grid as Ac
   assert.equal(a.replace(/\s/g,''),b.replace(/\s/g,''));
   for(const cabinet of ['optical','synaesthetic','compression'])assert.match(fs.readFileSync(require.resolve('../'+cabinet+'-cabinet/index.html'),'utf8'),/assets\/image-toys\.css/);
 });
+
+test('Synaesthetic upload explains incompatible media and size limits beside the picker',()=>{
+  const h=harness(),input=h.q('[data-upload]'),feedback=h.q('[data-upload-note]');
+  input.files=[{name:'clip.webm',type:'video/webm',size:150}];input.value='clip.webm';input.emit('change');
+  assert.match(feedback.textContent,/clip\.webm.*still images.*not audio or video/);assert.equal(input.value,'');
+  input.files=[{name:'huge.png',type:'image/png',size:21*1024*1024}];input.emit('change');
+  assert.match(feedback.textContent,/huge\.png.*21\.0 MiB.*20 MiB/);
+});
